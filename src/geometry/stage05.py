@@ -28,12 +28,14 @@ def diamond(x, y):
     return Polygon([(x + r, y), (x, y + r), (x - r, y), (x, y - r)])
 
 
-def layout():
-    """Copper, port rectangles and vias. Ports: name -> list of (polygon, unit vector from - to +, width, length)."""
+def layout(lengths=None):
+    """Copper, port rectangles and vias. lengths: changes [mm] of the trace lengths against the stored design, by name (lH_mm, l1_mm, l2_mm, l3_mm, l4_mm). Ports: name -> list of (polygon, unit vector from - to +, width, length)."""
     proto = os.path.join(ROOT, "prototypes")
     sys.path.insert(0, proto)
     import output_network_printed as net
     res = json.load(open(os.path.join(ROOT, PAR["network"])))
+    for n, d in (lengths or {}).items():
+        res["values"][n] += d
     x = [res["values"][n] for n in net.NAMES]
     s, _, _ = net.build(x, {k: (d["side_mm"], d["folded"]) for k, d in res["inductors"].items()})
     t = PAR["bump_tab_mm"] / 2

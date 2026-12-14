@@ -8,8 +8,8 @@ from netgen.occ import OCCGeometry
 import cap0402 as c
 
 
-def start(kind, height=None):
-    shape, info = c.fixture(kind, height)
+def start(kind, height=None, sheet_w=None):
+    shape, info = c.fixture(kind, height, sheet_w)
     for f in shape.faces:
         if f.name in ("elec", "CAP"):
             f.maxh = 0.05
@@ -28,7 +28,7 @@ def start(kind, height=None):
         want["elec"] = (area("elec"), 2 * (bw + bt) * (L - 2 * e - s) + 2 * bw * bt)
         want["slide"] = (area("slide"), 2 * (W * H - bw * bt))
     if kind == "sheet":
-        want["CAP"] = (area("CAP"), c.PAR["body_mm"][1] * c.FIX["gap_a_mm"])
+        want["CAP"] = (area("CAP"), (sheet_w or c.PAR["body_mm"][1]) * c.FIX["gap_a_mm"])
     bad = [k for k, (g, w) in want.items() if abs(g / w - 1) > 0.01]
     print(f"{kind}: {mesh.ne} tetrahedra; areas " + ", ".join(f"{k} {g:.4f}/{w:.4f}" for k, (g, w) in want.items()) + (" PASS" if not bad else f" FAIL {bad}"))
     if bad:

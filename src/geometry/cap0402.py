@@ -4,7 +4,8 @@ Body: two solid terminations joined by a bar (the electrode stack) with a slit i
 capacitance across the ceramic is part of the capacitance that is attached to the port.
 Fixture: through line on microstrip, the part in shunt from the line edge to a ground land with a via. Axes: x along the line, y across it, part
 along y, z = 0 top of the laminate. kind "part": as measured; "short": the ground land joined directly to the line, i.e. the lands and
-the via without the part. Their difference is the part alone. "sheet": a flat port sheet, as wide as the part, across the gap at z = 0.
+the via without the part. Their difference is the part alone. "sheet": a flat port sheet of width sheet_w
+across the gap at z = 0.
 """
 import math, os, sys
 import yaml
@@ -41,7 +42,7 @@ def line_width():
     return brentq(lambda w: z0(w) - FIX["z0_ohm"], 0.1, 5)
 
 
-def fixture(kind, height=None):
+def fixture(kind, height=None, sheet_w=None):
     """OCC model. Boundaries: cu, gnd, elec (bar), slide (inner faces of the terminations), IN, OUT, CAP (slit), abc_air, abc_sub, interface."""
     from netgen.occ import Box, Cylinder, Face, Glue, Pnt, Segment, Wire, Z
     h, t, a = FIX["h_mm"], FIX["copper_mm"], 0.0 if kind == "short" else FIX["gap_a_mm"]
@@ -76,7 +77,7 @@ def fixture(kind, height=None):
         f.faces.name = nm
         return f
     parts = [air, sub] + [sheet([(x, 0, -h), (x, w, -h), (x, w, 0), (x, 0, 0)], nm) for x, nm in ((-xl, "IN"), (xl, "OUT"))]
-    ws = PAR["body_mm"][1] / 2
+    ws = (sheet_w or PAR["body_mm"][1]) / 2
     if kind == "sheet":
         parts.append(sheet([(-ws, -a, 0), (ws, -a, 0), (ws, 0, 0), (-ws, 0, 0)], "CAP"))
     if bar:
@@ -98,6 +99,6 @@ def fixture(kind, height=None):
             f.name = "CAP"
         elif near(az, 0) and near(bz, 0):
             f.name = "interface" if bx - ax > 2 * xl + 1 else "cu"
-        elif bar and near(ay, by) and (near(ay, 0) or near(ay, -a)) and az > t - 1e-4 and bx - ax < c:
+        elif bar and near(ay, by) and near(abs(ay + a / 2), PAR["body_mm"][0] / 2 - PAR["termination_mm"]) and az > t - 1e-4 and bx - ax < c:
             f.name = "slide"
     return g, dict(w=w, sheet=w, foot=sum(p.area for p in foot) + (2 * ws * a if kind == "sheet" else 0) if a else box(-c / 2, pad[0], c / 2, 0).union(foot[0]).area, box=(x0, x1, y0, y1, top))

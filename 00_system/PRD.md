@@ -76,6 +76,7 @@ Ground stitching: via fence along every RF line edge and around each stage, pitc
 | Firmware | ST vendor package for the STM32G431, under the home directory | Compiler, programmer and debugger of stage 07 |
 | Parametric geometry | Python 3.14 + OpenCASCADE 7.9 via Netgen's `netgen.occ` | One generator per stage builds the 3D model from `params.yaml` |
 | 3D FEM with adjoint (tuning loop) | **NGSolve / Netgen**, complex time-harmonic Maxwell, H(curl) Nédélec elements of order ≥ 2 | Forward and adjoint solves; shape derivative via NGSolve's automated shape differentiation, projected onto parameter velocity fields (§5) |
+| Sparse direct solver of the FEM | **MUMPS** 5.8.2 (conda-forge build: OpenMP threads, no MPI) with METIS and OpenBLAS, `src/env/install-mumps.sh` | One factorisation per frequency serves all ports; waiting threads sleep (`src/CLAUDE.md` rule 8) |
 | Adjoint alternative | Firedrake (complex build) + pyadjoint + Fireshape (ROL optimisers) | Only if NGSolve's shape-derivative path blocks progress |
 | Independent 3D FEM verification | **Palace** (awslabs/palace), driven solver, lumped and wave ports, Gmsh mesh | Re-solve the final tuned geometry; acceptance numbers come from Palace |
 | Optional FDTD cross-check | openEMS (+ gerber2ems from the KiCad Gerbers) | Post-layout broadband check up to 7 GHz |
@@ -151,7 +152,7 @@ Mesh and physics defaults:
 - **Ports:** lumped ports at SMD pads (width = pad width), or wave ports on 50 Ω feeds. De-embed the feed lines to the stated reference planes.
 - **Lumped parts:** chip capacitors and chip inductors are lumped RLC boundaries, with vendor S-parameters cascaded in scikit-rf where available.
 - **Printed loops (stage 05 output network, stage 02 tank):** meshed as 3D copper with their leads, pads and vias, because their coupling to each other and to the ground plane is part of the circuit. Start geometry and its field solution: `meander_inductor.py`; PRD 05 §4.4.
-- **Convergence:** one h- or p-refinement; the target quantity must change < 1 %.
+- **Convergence:** the estimated remaining error of the target quantity must be < 1 %: extrapolated over the last refinement passes, or from a p-refinement. A change below 1 % in one pass is not enough, because slow sequences add up.
 
 ---
 

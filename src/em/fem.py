@@ -25,7 +25,8 @@ from ngsolve import ds, dx, curl
 HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(HERE, "cache")
 C0, MU0, SIGMA = 299.792458e9, 4e-10 * math.pi, 5.8e4                     # mm/s, H/mm, S/mm
-RANKS, MEM_MB = 8, 20000
+MUMPS, MEM_MB = os.path.expanduser("~/opt/mumps"), 40000                   # src/env/install-mumps.sh; limit for MUMPS' own memory estimate
+THREADS = dict(OMP_NUM_THREADS=str(os.cpu_count()), OPENBLAS_NUM_THREADS="1", OMP_WAIT_POLICY="passive", GOMP_SPINCOUNT="0", KMP_BLOCKTIME="0")      # waiting threads sleep
 
 
 class Model:
@@ -58,7 +59,8 @@ def build_driver():
     os.makedirs(os.path.join(CACHE, "sys"), exist_ok=True)
     exe, src = os.path.join(CACHE, "mumps_ports"), os.path.join(HERE, "mumps_ports.c")
     if not os.path.exists(exe) or os.path.getmtime(exe) < os.path.getmtime(src):
-        subprocess.run(["mpicc", "-O2", src, "-o", exe, "-lzmumps", "-lmumps_common", "-lm"], check=True)
+        subprocess.run(["gcc", "-O3", "-mcpu=native", "-fopenmp", "-rdynamic", src, "-o", exe, f"-I{MUMPS}/include", f"-L{MUMPS}/lib", f"-Wl,-rpath,{MUMPS}/lib",
+                        "-lzmumps_seq", "-lmumps_common_seq", "-lopenblas", "-lm"], check=True)
     return exe
 
 
@@ -114,8 +116,7 @@ def solve(m, freqs, quiet=True):
     zs = np.array([m.zs(q) for q in w])
     np.stack([-(w / C0) ** 2 + 0j, 1j * w * MU0 / zs, 1j * w / C0], axis=1).tofile(os.path.join(tmp, "coef.bin"))
     np.array([fes.ndof, nz, len(m.names), len(freqs)], dtype=np.int64).tofile(os.path.join(tmp, "head.bin"))
-    r = subprocess.run(["mpirun", "--bind-to", "none", "-n", str(RANKS), exe, tmp, "0", str(MEM_MB)], capture_output=True, text=True,
-                       env=dict(os.environ, OPENBLAS_NUM_THREADS=str(max(1, os.cpu_count() // RANKS)), OMP_NUM_THREADS="1"))
+    r = subprocess.run([exe, tmp, "0", str(MEM_MB)], capture_output=True, text=True, env=dict(os.environ, **THREADS))
     if r.returncode:
         raise RuntimeError("MUMPS failed:\n" + r.stdout[-1500:] + r.stderr[-1500:])
     if not quiet:

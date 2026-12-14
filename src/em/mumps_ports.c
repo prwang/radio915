@@ -1,77 +1,112 @@
-/* Port solutions of a finite element model over a list of frequencies with parallel MUMPS (complex symmetric, double precision).
+/* Port solutions of a finite element model over a list of frequencies with MUMPS (complex symmetric, double precision).
  *
- * A(f) = K + c1(f) M + c2(f) S + c3(f) B with the four value arrays on one sparsity pattern (lower triangle, 1-based). The
- * pattern is analysed once; each frequency is one factorisation and one solution with all right-hand sides b (real, dense n x m).
- * Output per frequency: the m x m matrix b' A^-1 b, then the relative residual estimate and the peak memory.
+ * One process with OpenMP threads, no MPI. Waiting threads sleep: run with OMP_WAIT_POLICY=passive GOMP_SPINCOUNT=0 OPENBLAS_NUM_THREADS=1.
+ * MUMPS works on independent subtrees of the elimination tree in parallel; the large fronts at the top depend on a parallel BLAS. The
+ * threaded matrix product of OpenBLAS polls while its threads exchange blocks, so zgemm_ and ztrsm_ are defined here: they cut
+ * the product into tiles, each a one-threaded OpenBLAS call, and the only wait is the sleeping barrier at the end of the loop.
  *
- * Build: mpicc -O2 mumps_ports.c -o cache/mumps_ports -lzmumps -lmumps_common -lm
- * Run:   mpirun -n <ranks> cache/mumps_ports <dir> <low-rank tolerance> <memory limit, MB>     (dir holds head.bin, irn, jcn, K, M, S, B, rhs, coef) */
+ * A(f) = K + c1(f) M + c2(f) S + c3(f) B with the four value arrays on one sparsity pattern (lower triangle, 1-based). The pattern is
+ * analysed once (METIS nested dissection); each frequency is one factorisation and one solution with all right-hand sides b (real, dense n x m).
+ * Output per frequency: the m x m matrix b' A^-1 b. The solution of the first frequency goes to x0.bin.
+ * The printed "cores" are CPU time over wall time: with sleeping waits, the number of cores that compute.
+ *
+ * MUMPS counts complex operations; the printed flops are real ones (4 per complex operation).
+ *
+ * Build: fem.py build_driver()      Run: cache/mumps_ports <dir> <low-rank tolerance> <memory limit, MB>
+ * (dir holds head.bin, irn, jcn, K, M, S, B, rhs, coef) */
+#include <cblas.h>
 #include <math.h>
-#include <mpi.h>
+#include <omp.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/resource.h>
+#include <time.h>
 #include <zmumps_c.h>
 #define ICNTL(i) icntl[(i) - 1]
 #define INFOG(i) infog[(i) - 1]
+#define RINFOG(i) rinfog[(i) - 1]
 typedef ZMUMPS_COMPLEX Z;
+static CBLAS_TRANSPOSE tr(const char *c) { return *c == 'N' || *c == 'n' ? CblasNoTrans : *c == 'T' || *c == 't' ? CblasTrans : CblasConjTrans; }
+void zgemm_(const char *ta, const char *tb, const int *m, const int *n, const int *k, const Z *al, const Z *a, const int *la, const Z *b, const int *lb, const Z *be, Z *c, const int *lc) {
+    CBLAS_TRANSPOSE x = tr(ta), y = tr(tb);
+    if (omp_in_parallel() || (double)*m * *n * *k < 2e6) { cblas_zgemm(CblasColMajor, x, y, *m, *n, *k, al, a, *la, b, *lb, be, c, *lc); return; }
+    /* about four tiles per thread, so that the last ones to finish are short; sides of 48 or more keep the packing cost small */
+    int p = omp_get_max_threads(), ti, tj; double area = (double)*m * *n / (4 * p), t = sqrt(area);
+    if (t < 48) t = 48;
+    if (*m <= *n) { ti = *m < 1.5 * t ? *m : (int)t; tj = (int)(area / ti); } else { tj = *n < 1.5 * t ? *n : (int)t; ti = (int)(area / tj); }
+    ti = (ti < 48 ? 48 : ti + 7) / 8 * 8; tj = (tj < 48 ? 48 : tj + 7) / 8 * 8;
+#pragma omp parallel for collapse(2) schedule(dynamic)
+    for (int j = 0; j < *n; j += tj) for (int i = 0; i < *m; i += ti) {
+        int mi = *m - i < ti ? *m - i : ti, nj = *n - j < tj ? *n - j : tj;
+        cblas_zgemm(CblasColMajor, x, y, mi, nj, *k, al, x == CblasNoTrans ? a + i : a + (long)i * *la, *la, y == CblasNoTrans ? b + (long)j * *lb : b + j, *lb, be, c + i + (long)j * *lc, *lc);
+    }
+}
+void ztrsm_(const char *sd, const char *ul, const char *ta, const char *dg, const int *m, const int *n, const Z *al, const Z *a, const int *la, Z *b, const int *lb) {
+    int left = *sd == 'L' || *sd == 'l', tri = left ? *m : *n, len = left ? *n : *m;
+    CBLAS_UPLO u = *ul == 'U' || *ul == 'u' ? CblasUpper : CblasLower; CBLAS_DIAG d = *dg == 'U' || *dg == 'u' ? CblasUnit : CblasNonUnit;
+    int step = omp_in_parallel() || (double)tri * tri * len < 2e6 ? len : 128;
+    if (len < 1 || tri < 1) return;
+#pragma omp parallel for schedule(dynamic) if (step < len)
+    for (int i = 0; i < len; i += step) {
+        int s = len - i < step ? len - i : step;
+        cblas_ztrsm(CblasColMajor, left ? CblasLeft : CblasRight, u, tr(ta), d, left ? *m : s, left ? s : *n, al, a, *la, left ? b + (long)i * *lb : b + i, *lb);
+    }
+}
+static double wall(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + 1e-9 * t.tv_nsec; }
+static double cpu(void) { struct rusage r; getrusage(RUSAGE_SELF, &r); return r.ru_utime.tv_sec + r.ru_stime.tv_sec + 1e-6 * (r.ru_utime.tv_usec + r.ru_stime.tv_usec); }
 static void *load(const char *d, const char *n, size_t bytes) {
     char p[4096]; snprintf(p, sizeof p, "%s/%s.bin", d, n);
     FILE *f = fopen(p, "rb"); void *v = malloc(bytes);
-    if (!f || !v || fread(v, 1, bytes, f) != bytes) { fprintf(stderr, "cannot read %s\n", p); MPI_Abort(MPI_COMM_WORLD, 2); }
+    if (!f || !v || fread(v, 1, bytes, f) != bytes) { fprintf(stderr, "cannot read %s\n", p); exit(2); }
     fclose(f); return v;
 }
+static double job(ZMUMPS_STRUC_C *id, int j, double *cores) {
+    double w = wall(), c = cpu(); id->job = j; zmumps_c(id); w = wall() - w; *cores = (cpu() - c) / w;
+    if (id->INFOG(1) < 0) { fprintf(stderr, "MUMPS error %d %d in job %d\n", id->INFOG(1), id->INFOG(2), j); exit(3); }
+    return w;
+}
 int main(int argc, char **argv) {
-    int rank; MPI_Init(&argc, &argv); MPI_Comm_rank(MPI_COMM_WORLD, &rank);
-    const char *d = argv[1]; double eps = argc > 2 ? atof(argv[2]) : 0.0; int limit = argc > 3 ? atoi(argv[3]) : 20000;
-    long h[4] = {0, 0, 0, 0};                                   /* unknowns, entries, right-hand sides, frequencies */
-    if (!rank) { long *p = load(d, "head", sizeof h); memcpy(h, p, sizeof h); free(p); }
-    MPI_Bcast(h, 4, MPI_LONG, 0, MPI_COMM_WORLD);
-    long n = h[0], nz = h[1], m = h[2], nf = h[3];
-    Z *part[4] = {0}, *coef = 0; double *rhs = 0;
+    const char *d = argv[1]; double eps = argc > 2 ? atof(argv[2]) : 0.0, ca, cf, cs; int limit = argc > 3 ? atoi(argv[3]) : 20000;
+    long *h = load(d, "head", 4 * sizeof(long)), n = h[0], nz = h[1], m = h[2], nf = h[3];      /* unknowns, entries, right-hand sides, frequencies */
     ZMUMPS_STRUC_C id; memset(&id, 0, sizeof id);
     id.comm_fortran = -987654; id.par = 1; id.sym = 2; id.job = -1; zmumps_c(&id);
-    if (!rank) {
-        id.n = n; id.nnz = nz;
-        id.irn = load(d, "irn", nz * 4); id.jcn = load(d, "jcn", nz * 4);
-        const char *nm[4] = {"K", "M", "S", "B"};
-        for (int k = 0; k < 4; k++) part[k] = load(d, nm[k], nz * sizeof(Z));
-        coef = load(d, "coef", nf * 3 * sizeof(Z)); rhs = load(d, "rhs", n * m * 8);
-        id.a = malloc(nz * sizeof(Z)); id.rhs = malloc(n * m * sizeof(Z)); id.nrhs = m; id.lrhs = n;
-    }
+    id.n = n; id.nnz = nz; id.irn = load(d, "irn", nz * 4); id.jcn = load(d, "jcn", nz * 4);
+    const char *nm[4] = {"K", "M", "S", "B"}; Z *part[4];
+    for (int k = 0; k < 4; k++) part[k] = load(d, nm[k], nz * sizeof(Z));
+    Z *coef = load(d, "coef", nf * 3 * sizeof(Z)); double *rhs = load(d, "rhs", n * m * 8);
+    id.a = malloc(nz * sizeof(Z)); id.rhs = malloc(n * m * sizeof(Z)); id.nrhs = m; id.lrhs = n;
     id.ICNTL(1) = 6; id.ICNTL(2) = 0; id.ICNTL(3) = 0; id.ICNTL(4) = 1;
     id.ICNTL(7) = 5; id.ICNTL(14) = 40;                          /* METIS ordering; workspace reserve in per cent */
+    id.ICNTL(48) = 1;                                            /* independent subtrees in parallel */
     if (eps > 0) { id.ICNTL(35) = 2; id.cntl[6] = eps; }         /* block low-rank factors */
-    FILE *out = 0; char p[4096];
-    if (!rank) { snprintf(p, sizeof p, "%s/zout.bin", d); out = fopen(p, "wb"); }
+    char p[4096]; snprintf(p, sizeof p, "%s/zout.bin", d); FILE *out = fopen(p, "wb");
     for (long q = 0; q < nf; q++) {
-        double t0 = MPI_Wtime();
-        if (!rank) {
-            Z *c = coef + 3 * q;
-            for (long i = 0; i < nz; i++) {
-                double re = part[0][i].r, im = part[0][i].i;
-                for (int k = 0; k < 3; k++) { Z v = part[k + 1][i]; re += c[k].r * v.r - c[k].i * v.i; im += c[k].r * v.i + c[k].i * v.r; }
-                id.a[i].r = re; id.a[i].i = im;
-            }
-            for (long i = 0; i < n * m; i++) { id.rhs[i].r = rhs[i]; id.rhs[i].i = 0; }
+        double t0 = wall(); Z *c = coef + 3 * q;
+#pragma omp parallel for
+        for (long i = 0; i < nz; i++) {
+            double re = part[0][i].r, im = part[0][i].i;
+            for (int k = 0; k < 3; k++) { Z v = part[k + 1][i]; re += c[k].r * v.r - c[k].i * v.i; im += c[k].r * v.i + c[k].i * v.r; }
+            id.a[i].r = re; id.a[i].i = im;
         }
-        if (!q) { id.job = 1; zmumps_c(&id);
-            if (!rank) printf("analysis %.1f s: ordering %d, factor entries %.0f M, estimated memory %d MB in all\n", MPI_Wtime() - t0, id.INFOG(7), id.INFOG(20) < 0 ? -(double)id.INFOG(20) : id.INFOG(20) / 1e6, id.INFOG(17));
-            fflush(stdout);
-            if (id.INFOG(17) > limit) { if (!rank) fprintf(stderr, "STOP: estimate above the memory limit of %d MB\n", limit); MPI_Abort(MPI_COMM_WORLD, 4); } }
-        if (id.INFOG(1) >= 0) { id.job = 5; zmumps_c(&id); }
-        if (id.INFOG(1) < 0) { if (!rank) fprintf(stderr, "MUMPS error %d %d\n", id.INFOG(1), id.INFOG(2)); MPI_Abort(MPI_COMM_WORLD, 3); }
-        if (!rank) {
-            for (long a = 0; a < m; a++) for (long b = 0; b < m; b++) {
-                Z s = {0, 0};
-                for (long i = 0; i < n; i++) { s.r += rhs[a * n + i] * id.rhs[b * n + i].r; s.i += rhs[a * n + i] * id.rhs[b * n + i].i; }
-                fwrite(&s, sizeof s, 1, out);
-            }
-            fflush(out);
-            if (!q) { snprintf(p, sizeof p, "%s/x0.bin", d); FILE *f = fopen(p, "wb"); fwrite(id.rhs, sizeof(Z), n * m, f); fclose(f); }
-            printf("frequency %ld of %ld: %.1f s, memory used %d MB in all\n", q + 1, nf, MPI_Wtime() - t0, id.INFOG(22)); fflush(stdout);
+        for (long i = 0; i < n * m; i++) { id.rhs[i].r = rhs[i]; id.rhs[i].i = 0; }
+        if (!q) {
+            double t = job(&id, 1, &ca);
+            printf("analysis %.1f s on %.1f cores: ordering %d (5 = METIS), factor entries %.0f M, %.1f Tflop, largest front %d, estimated memory %d MB\n", t, ca, id.INFOG(7),
+                   id.INFOG(20) < 0 ? -(double)id.INFOG(20) : id.INFOG(20) / 1e6, 4 * id.RINFOG(1) / 1e12, id.INFOG(5), id.INFOG(17)); fflush(stdout);
+            if (id.INFOG(7) != 5) { fprintf(stderr, "STOP: MUMPS did not use METIS\n"); return 5; }
+            if (id.INFOG(17) > limit) { fprintf(stderr, "STOP: estimate above the memory limit of %d MB\n", limit); return 4; } }
+        double tf = job(&id, 2, &cf), ts = job(&id, 3, &cs);
+        for (long a = 0; a < m; a++) for (long b = 0; b < m; b++) {
+            double re = 0, im = 0;
+#pragma omp parallel for reduction(+ : re, im)
+            for (long i = 0; i < n; i++) { re += rhs[a * n + i] * id.rhs[b * n + i].r; im += rhs[a * n + i] * id.rhs[b * n + i].i; }
+            Z s = {re, im}; fwrite(&s, sizeof s, 1, out);
         }
+        fflush(out);
+        if (!q) { snprintf(p, sizeof p, "%s/x0.bin", d); FILE *f = fopen(p, "wb"); fwrite(id.rhs, sizeof(Z), n * m, f); fclose(f); }
+        printf("frequency %ld of %ld: %.1f s; factorisation %.1f s on %.1f cores, %.0f Gflop/s; solution %.1f s on %.1f cores; memory used %d MB\n", q + 1, nf, wall() - t0,
+               tf, cf, 4 * id.RINFOG(3) / tf / 1e9, ts, cs, id.INFOG(22)); fflush(stdout);
     }
-    if (!rank) fclose(out);
-    id.job = -2; zmumps_c(&id); MPI_Finalize(); return 0;
+    fclose(out); id.job = -2; zmumps_c(&id); return 0;
 }
