@@ -65,7 +65,7 @@ jax.config.update("jax_enable_x64", True)
 jax.config.update("jax_compilation_cache_dir", "results/.jax_cache")      # compiled model kept on disk: later runs start in seconds (src/CLAUDE.md rule 1)
 F0 = 915e6
 ER, H, TAND, SIGMA, C0, T_CU = ms.ER, ms.H, ms.TAND, ms.SIGMA, ms.C0, 35e-6
-# Component models (estimates until task 05-EM-1 measures them): 0402 C0G capacitor ESL and ESR at 1 GHz (ESR rises as sqrt(f)),
+# Component models (our estimates, not vendor data, until task 05-EM-1 gives them; Murata's data is in data/murata_gjm1555.json): 0402 C0G capacitor ESL and ESR at 1 GHz (ESR rises as sqrt(f)),
 # inductance of a pair of ground vias, inductance of the V_PA bypass path, width of the tuning traces.
 ESL, ESR_1G, L_VIAS, L_COLD, STUB_W = 0.45e-9, 0.12, 0.28e-9, 0.40e-9, 0.4e-3
 # The owner's mask at nominal values: (harmonic k, harmonic current over the fundamental, limit in dBc at the load).

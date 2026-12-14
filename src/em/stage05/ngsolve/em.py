@@ -133,7 +133,7 @@ def solve(mesh, meta, freqs, eps=0.0):
     np.stack([-k0**2 + 0j, 1j * w * MU0 / zs, 1j * k0], axis=1).tofile(os.path.join(tmp, "coef.bin"))
     np.array([fes.ndof, nz, len(PORTS), len(freqs)], dtype=np.int64).tofile(os.path.join(tmp, "head.bin"))
     subprocess.run(["mpirun", "--bind-to", "none", "-n", str(RANKS), os.path.join(HERE, "cache/mumps_ports"), tmp, str(eps), str(MEM_MB)], check=True,
-                   env=dict(os.environ, OPENBLAS_NUM_THREADS=str(32 // RANKS), OMP_NUM_THREADS="1"))
+                   env=dict(os.environ, OPENBLAS_NUM_THREADS=str(max(1, os.cpu_count() // RANKS)), OMP_NUM_THREADS="1"))
     q = np.fromfile(os.path.join(tmp, "zout.bin"), complex).reshape(len(freqs), len(PORTS), len(PORTS))
     zl = 1j * w[:, None, None] * MU0 * q                             # V = -b.E and E = -j w mu0 A^-1 b
     recip = max(np.abs(z - z.T).max() / np.abs(z).max() for z in zl)

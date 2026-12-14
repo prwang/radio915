@@ -3,9 +3,13 @@
 Field solution and circuit model are compared at the same plane: the drain land against the source lands (P1). On the circuit side
 that is RP_05_PAD plus the drain neck L_BOARD. The intrinsic impedance adds the die inductance L_DIE and the output capacitance.
 
-Capacitor model: ESR 0.12 ohm at 1 GHz rising as sqrt(f), and the 0.45 nH of a mounted 0402 (PRD 05 section 4.4). The
-field solution already contains the copper under the 0.7 mm between the pad edge and the far end of the body, so only the rest of
-the 0.45 nH is attached ("total"). The case "added" attaches all of it on top, as the pessimistic reading of the same figure.
+Capacitors: Murata's measured impedance of each part (src/circuit/murata_caps.py) across the gap of its site. Murata removes its lands and
+vias, so the data is the part alone. Two readings, neither exact, until the body itself is modelled (task 05-EM-1 b); Murata's
+fixture has its ground 0.10 to 0.16 mm below the part and our board 0.762 mm, which neither reading corrects:
+  "part"       the whole measured impedance is put across the gap. The field solution also holds the inductance of the flat
+               sheet across that gap, so this counts some inductance twice
+  "part-gap"   the line inductance of that sheet (its length and width over our ground) is taken off
+The V_PA bypass has no part number yet: 100 pF with the impedance of the 47 pF part's inductance and resistance.
 Run: python3 analyse.py
 """
 import json, math, os, sys
@@ -23,13 +27,24 @@ CAPS = [VAL["CH_pF"], VAL["C2_pF"], VAL["C3_pF"], VAL["C4_pF"], VAL["CB_pF"], g.
 run = np.load(os.path.join(HERE, "results/stage05_8port_Y.npz"))
 F, YF = run["f"], run["Y"]
 ADAPT = json.load(open(os.path.join(HERE, "results/adaption.json")))
-L_PATH = float(net.per_length(0.4e-3)[0]) * 0.7e-3
-CASES = {"total": max(0.0, net.ESL - L_PATH), "added": net.ESL}
+MUR = json.load(open("data/murata_gjm1555.json"))["parts"]
+LAY = g.layout()["ports"]
+SITES = list(zip(PORTS[2:], CAPS))
+GAP = {n: float(net.per_length(LAY[n][0][2] * 1e-3)[0]) * LAY[n][0][3] * 1e-3 for n, c in SITES}       # H
+CASES = {"part": 0.0, "part-gap": 1.0}
 
 
-def two_port(y, f, esl):
-    w = 2 * math.pi * f
-    z = [net.ESR_1G * math.sqrt(f / 1e9) + 1j * (w * esl - 1 / (w * c * 1e-12)) for c in CAPS]
+def z_cap(n, c, f, off):
+    w, m = 2 * math.pi * f, MUR[f"{c:g}" if f"{c:g}" in MUR else "47"]
+    # interpolate the smooth parts (resistance and inductance), not the reactance itself
+    fr = np.array(m["f_hz"]); wr = 2 * math.pi * fr
+    ind = (np.array(m["x_ohm"]) + 1 / (wr * m["c_pf"] * 1e-12)) / wr
+    cap = m["c_pf"] if f"{c:g}" in MUR else c
+    return np.interp(f, fr, m["r_ohm"]) + 1j * (w * (np.interp(f, fr, ind) - off * GAP[n]) - 1 / (w * cap * 1e-12))
+
+
+def two_port(y, f, off):
+    z = [z_cap(n, c, f, off) for n, c in SITES]
     yii = y[2:, 2:] + np.diag(1 / np.array(z))
     return y[:2, :2] - y[:2, 2:] @ np.linalg.solve(yii, y[2:, :2])
 
@@ -76,10 +91,10 @@ def harmonics(q):
 
 
 sets = {"circuit model": circuit(F)}
-for nm, esl in CASES.items():
-    sets[f"EM, 0.45 nH {nm}"] = [abcd_y(two_port(y, f, esl)) for y, f in zip(YF, F)]
+for nm, off in CASES.items():
+    sets[f"EM, Murata {nm}"] = [abcd_y(two_port(y, f, off)) for y, f in zip(YF, F)]
 print(f"Mesh: {int(run['tets'])} tetrahedra, {int(run['ndof'])} unknowns, order 2, adaption {'converged' if ADAPT['converged'] else 'NOT converged'}; largest reciprocity error {float(run['recip']):.1e}")
-print(f"Inductance attached to each capacitor: total case {CASES['total']*1e9:.3f} nH (copper under the body {L_PATH*1e9:.3f} nH is in the field solution), added case {CASES['added']*1e9:.3f} nH")
+print("Line inductance of the sheet across each gap (nH): " + ", ".join(f"{n} {v*1e9:.3f}" for n, v in GAP.items()))
 store = {"tets": int(run["tets"]), "unknowns": int(run["ndof"]), "f_ghz": list(F / 1e9), "cases": {}}
 for nm, ms in sets.items():
     q = quantities(ms, F); hd = harmonics(q)
@@ -90,19 +105,19 @@ for nm, ms in sets.items():
     print("  harmonics at the load (dBc): " + ", ".join(f"{k}f {v:.1f}" for k, v in hd.items()))
     store["cases"][nm] = dict(z_p1=[[z[0].real, z[0].imag] for z in q], z_intr=[[z[1].real, z[1].imag] for z in q], loss_db=[z[2] for z in q], harmonics_dbc=hd)
 json.dump(store, open(os.path.join(HERE, f"results/stage05_network.json"), "w"), indent=1)
-for nm, tag in (("EM, 0.45 nH total", "esl_total"), ("EM, 0.45 nH added", "esl_added")):
+for nm, tag in (("EM, Murata part", "murata_part"), ("EM, Murata part-gap", "murata_part_minus_gap")):
     with open(os.path.join(HERE, f"results/stage05_{tag}.s2p"), "w") as fh:
         fh.write(f"! Stage 05 output network, NGSolve order 2, adaptive mesh. Port 1: drain to both source lands. Port 2: board edge, 50 ohm line to ground plane. {nm}.\n# GHZ S RI R 50\n")
         for fi, m in zip(F, sets[nm]):
             s = s_of(m)
             fh.write(f"{fi/1e9:.6f} " + " ".join(f"{v.real:.8e} {v.imag:.8e}" for v in (s[0, 0], s[1, 0], s[0, 1], s[1, 1])) + "\n")
-print("\nConvergence of the network quantities over the passes (0.45 nH total):\n  tetrahedra   Z at P1, 915 MHz (ohm)   loss dB   Z at P1, 2745 MHz (ohm)")
+print("\nConvergence of the network quantities over the passes (Murata part):\n  tetrahedra   Z at P1, 915 MHz (ohm)   loss dB   Z at P1, 2745 MHz (ohm)")
 conv = []
 for p in ADAPT["passes"]:
     ms = []
     for q, f in zip(p["s"], ADAPT["f_adapt_ghz"]):
         sm = np.array([complex(*c) for c in q]).reshape(8, 8)
-        ms.append(abcd_y(two_port(np.linalg.solve(np.eye(8) + sm, np.eye(8) - sm) / 50, f * 1e9, CASES["total"])))
+        ms.append(abcd_y(two_port(np.linalg.solve(np.eye(8) + sm, np.eye(8) - sm) / 50, f * 1e9, CASES["part"])))
     q = quantities(ms, [f * 1e9 for f in ADAPT["f_adapt_ghz"]])
     conv.append([p["tets"], q[0][0].real, q[0][0].imag, q[0][2], q[1][0].real, q[1][0].imag])
     print("  {:9d}    {:7.2f} {:+7.2f}j        {:7.3f}     {:6.2f} {:+7.2f}j".format(*conv[-1]))
