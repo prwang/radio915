@@ -1,0 +1,17 @@
+# 0402 capacitor body and Murata's S-parameter fixture (task 05-EM-1 b)
+body_mm: [1.0, 0.5, 0.5]       # length, width, height: GJM1555 nominal
+termination_mm: 0.25           # start value: middle of the 0.15 to 0.35 mm of the 0402 outline
+electrode_mm: [0.15, 0.10]     # width and thickness of the bar that stands for the electrode stack; the width is the start point of the fit
+electrode_height_mm: 0.25      # centre of the bar above the underside: the middle, because the part has no top side
+slit_mm: 0.05                  # gap of the series port in the bar, where capacitance and resistance are attached
+fixture:                       # Murata measurement conditions, September 2022: microstrip fixture, to 8.5 GHz
+  gap_a_mm: 0.50
+  land_b_mm: 0.45
+  land_c_mm: 0.60
+  h_mm: 0.10
+  z0_ohm: 17.0
+  er: 4.4                      # start value: "glass epoxy resin", permittivity not stated
+  tand: 0.02                   # start value
+  copper_mm: 0.035             # start value
+  via_d_mm: 0.20               # start value: the via is not described; it is removed with the lands
+  line_mm: 3.0
