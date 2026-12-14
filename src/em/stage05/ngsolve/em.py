@@ -6,6 +6,7 @@ Formulation (exp(+jwt), E in V/mm): curl curl E - k0^2 er (1 - j tand) E = -j w 
   P2                matched annular sheet, eta0/sqrt(er): an exact match to the TEM wave of the coax
   ports             current sheet J = I/w along the port; the voltage is the mean over the port width of the line integral of E
 All frequency dependence is in four scalars, so the matrices are assembled once. One factorisation per frequency serves all ports.
+State: the mesh passes its checks and the matrices are assembled; no factorisation has finished, so `solve` is untested.
 
 Steps (FEM runs: outside the 45 s limit of src/CLAUDE.md rule 1; meshes, matrices and solutions are kept in cache/):
   em.py mesh [size]               mesh and check of boundary areas
