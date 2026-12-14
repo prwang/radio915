@@ -6,14 +6,13 @@ that is RP_05_PAD plus the drain neck L_BOARD. The intrinsic impedance adds the 
 Capacitor model: ESR 0.12 ohm at 1 GHz rising as sqrt(f), and the 0.45 nH of a mounted 0402 (PRD 05 section 4.4). The
 field solution already contains the copper under the 0.7 mm between the pad edge and the far end of the body, so only the rest of
 the 0.45 nH is attached ("total"). The case "added" attaches all of it on top, as the pessimistic reading of the same figure.
-Run: timeout 45 python3 analyse.py [coarse|fine]
+Run: python3 analyse.py
 """
-import glob, json, math, os, sys
+import json, math, os, sys
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "../../../geometry"))
 import stage05 as g
-size = next((a for a in sys.argv[1:] if a in ("coarse", "fine")), "coarse")
 os.chdir(os.path.join(g.ROOT, "prototypes")); sys.path.insert(0, ".")
 import output_network_printed as net
 from epc2038_sizing import R_L, C_OUT, L_DIE, L_BOARD
@@ -21,10 +20,9 @@ PORTS = ["P1", "P2", "CH", "C2", "C3", "C4", "CB", "CBY"]
 res = json.load(open(os.path.join(g.ROOT, g.PAR["network"])))
 VAL = res["values"]
 CAPS = [VAL["CH_pF"], VAL["C2_pF"], VAL["C3_pF"], VAL["C4_pF"], VAL["CB_pF"], g.PAR["bypass_pF"]]
-runs = sorted((np.load(p) for p in glob.glob(os.path.join(HERE, f"cache/Y_{size}_2_*.npz"))), key=lambda d: float(d["f"]))
-if not runs:
-    sys.exit("no field solutions: run em.py first")
-F = np.array([float(r["f"]) for r in runs]); YF = np.array([r["Y"] for r in runs])
+run = np.load(os.path.join(HERE, "results/stage05_8port_Y.npz"))
+F, YF = run["f"], run["Y"]
+ADAPT = json.load(open(os.path.join(HERE, "results/adaption.json")))
 L_PATH = float(net.per_length(0.4e-3)[0]) * 0.7e-3
 CASES = {"total": max(0.0, net.ESL - L_PATH), "added": net.ESL}
 
@@ -80,9 +78,9 @@ def harmonics(q):
 sets = {"circuit model": circuit(F)}
 for nm, esl in CASES.items():
     sets[f"EM, 0.45 nH {nm}"] = [abcd_y(two_port(y, f, esl)) for y, f in zip(YF, F)]
-print(f"Mesh '{size}': {int(runs[0]['ndof'])} unknowns, order 2; largest reciprocity error {max(float(r['recip']) for r in runs):.1e}")
+print(f"Mesh: {int(run['tets'])} tetrahedra, {int(run['ndof'])} unknowns, order 2, adaption {'converged' if ADAPT['converged'] else 'NOT converged'}; largest reciprocity error {float(run['recip']):.1e}")
 print(f"Inductance attached to each capacitor: total case {CASES['total']*1e9:.3f} nH (copper under the body {L_PATH*1e9:.3f} nH is in the field solution), added case {CASES['added']*1e9:.3f} nH")
-store = {"mesh": size, "unknowns": int(runs[0]["ndof"]), "f_ghz": list(F / 1e9), "cases": {}}
+store = {"tets": int(run["tets"]), "unknowns": int(run["ndof"]), "f_ghz": list(F / 1e9), "cases": {}}
 for nm, ms in sets.items():
     q = quantities(ms, F); hd = harmonics(q)
     print(f"\n{nm}\n  f GHz    Z at P1 (ohm)          Z at RP_05_INTR (ohm)       loss dB   |S11| dB  |S21| dB")
@@ -91,11 +89,22 @@ for nm, ms in sets.items():
         print(f"  {fi/1e9:6.3f}  {zp.real:8.2f} {zp.imag:+8.2f}j     {vi.real:8.2f} {vi.imag:+8.2f}j     {loss:7.3f}   {20*math.log10(abs(s[0,0])):7.2f}   {20*math.log10(abs(s[1,0])):7.2f}")
     print("  harmonics at the load (dBc): " + ", ".join(f"{k}f {v:.1f}" for k, v in hd.items()))
     store["cases"][nm] = dict(z_p1=[[z[0].real, z[0].imag] for z in q], z_intr=[[z[1].real, z[1].imag] for z in q], loss_db=[z[2] for z in q], harmonics_dbc=hd)
-json.dump(store, open(os.path.join(HERE, f"results/stage05_{size}.json"), "w"), indent=1)
+json.dump(store, open(os.path.join(HERE, f"results/stage05_network.json"), "w"), indent=1)
 for nm, tag in (("EM, 0.45 nH total", "esl_total"), ("EM, 0.45 nH added", "esl_added")):
-    with open(os.path.join(HERE, f"results/stage05_{size}_{tag}.s2p"), "w") as fh:
-        fh.write(f"! Stage 05 output network, NGSolve order 2, mesh {size}. Port 1: drain to both source lands. Port 2: 50 ohm coax. {nm}.\n# GHZ S RI R 50\n")
+    with open(os.path.join(HERE, f"results/stage05_{tag}.s2p"), "w") as fh:
+        fh.write(f"! Stage 05 output network, NGSolve order 2, adaptive mesh. Port 1: drain to both source lands. Port 2: 50 ohm coax. {nm}.\n# GHZ S RI R 50\n")
         for fi, m in zip(F, sets[nm]):
             s = s_of(m)
             fh.write(f"{fi/1e9:.6f} " + " ".join(f"{v.real:.8e} {v.imag:.8e}" for v in (s[0, 0], s[1, 0], s[0, 1], s[1, 1])) + "\n")
-np.savez_compressed(os.path.join(HERE, f"results/stage05_{size}_8port_Y.npz"), f=F, Y=YF, ports=PORTS)
+print("\nConvergence of the network quantities over the passes (0.45 nH total):\n  tetrahedra   Z at P1, 915 MHz (ohm)   loss dB   Z at P1, 2745 MHz (ohm)")
+conv = []
+for p in ADAPT["passes"]:
+    ms = []
+    for q, f in zip(p["s"], ADAPT["f_adapt_ghz"]):
+        sm = np.array([complex(*c) for c in q]).reshape(8, 8)
+        ms.append(abcd_y(two_port(np.linalg.solve(np.eye(8) + sm, np.eye(8) - sm) / 50, f * 1e9, CASES["total"])))
+    q = quantities(ms, [f * 1e9 for f in ADAPT["f_adapt_ghz"]])
+    conv.append([p["tets"], q[0][0].real, q[0][0].imag, q[0][2], q[1][0].real, q[1][0].imag])
+    print("  {:9d}    {:7.2f} {:+7.2f}j        {:7.3f}     {:6.2f} {:+7.2f}j".format(*conv[-1]))
+store["convergence"] = conv
+json.dump(store, open(os.path.join(HERE, "results/stage05_network.json"), "w"), indent=1)

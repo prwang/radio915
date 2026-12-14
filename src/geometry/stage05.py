@@ -117,6 +117,9 @@ def solid(lay):
     g = Glue([air, sub, coax, flange] + sheets)
     # names after gluing, by position: what cannot be inherited is the board-edge plane, the copper undersides and the port sheets
     from shapely.geometry import Point
+    # bare laminate enclosed by copper and port sheets (between the +y source pad, the V_PA island, LF and the drain pad): not copper
+    closed = unary_union([lay["copper"]] + [p.buffer(1e-6) for parts in lay["ports"].values() for p, *_ in parts])
+    pockets = [Polygon(i) for p in (closed.geoms if hasattr(closed, "geoms") else [closed]) for i in p.interiors]
     for f in g.faces:
         (ax, ay, az), (cx, cy, cz) = f.bounding_box
         near = lambda a, b: abs(a - b) < 1e-3
@@ -138,6 +141,7 @@ def solid(lay):
                         name = nm
             if name is None:
                 big = cx - ax > 0.9 * (xe - x0)
-                name = "interface" if big else "cu"
+                bare = big or any(Point(c.x, c.y).distance(q.centroid) < 1e-3 and abs(f.mass - q.area) < 1e-3 for q in pockets)
+                name = "interface" if bare else "cu"
             f.name = name
     return g, dict(zc=zc, x0=x0, y0=y0, y1=y1, top=top)

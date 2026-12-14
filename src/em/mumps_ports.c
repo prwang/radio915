@@ -5,7 +5,7 @@
  * Output per frequency: the m x m matrix b' A^-1 b, then the relative residual estimate and the peak memory.
  *
  * Build: mpicc -O2 mumps_ports.c -o cache/mumps_ports -lzmumps -lmumps_common -lm
- * Run:   mpirun -n <ranks> cache/mumps_ports <dir> <low-rank tolerance>     (dir holds head.bin, irn, jcn, K, M, S, B, rhs, coef) */
+ * Run:   mpirun -n <ranks> cache/mumps_ports <dir> <low-rank tolerance> <memory limit, MB>     (dir holds head.bin, irn, jcn, K, M, S, B, rhs, coef) */
 #include <math.h>
 #include <mpi.h>
 #include <stdio.h>
@@ -23,7 +23,7 @@ static void *load(const char *d, const char *n, size_t bytes) {
 }
 int main(int argc, char **argv) {
     int rank; MPI_Init(&argc, &argv); MPI_Comm_rank(MPI_COMM_WORLD, &rank);
-    const char *d = argv[1]; double eps = argc > 2 ? atof(argv[2]) : 0.0;
+    const char *d = argv[1]; double eps = argc > 2 ? atof(argv[2]) : 0.0; int limit = argc > 3 ? atoi(argv[3]) : 20000;
     long h[4] = {0, 0, 0, 0};                                   /* unknowns, entries, right-hand sides, frequencies */
     if (!rank) { long *p = load(d, "head", sizeof h); memcpy(h, p, sizeof h); free(p); }
     MPI_Bcast(h, 4, MPI_LONG, 0, MPI_COMM_WORLD);
@@ -57,7 +57,8 @@ int main(int argc, char **argv) {
         }
         if (!q) { id.job = 1; zmumps_c(&id);
             if (!rank) printf("analysis %.1f s: ordering %d, factor entries %.0f M, estimated memory %d MB in all\n", MPI_Wtime() - t0, id.INFOG(7), id.INFOG(20) < 0 ? -(double)id.INFOG(20) : id.INFOG(20) / 1e6, id.INFOG(17));
-            fflush(stdout); }
+            fflush(stdout);
+            if (id.INFOG(17) > limit) { if (!rank) fprintf(stderr, "STOP: estimate above the memory limit of %d MB\n", limit); MPI_Abort(MPI_COMM_WORLD, 4); } }
         if (id.INFOG(1) >= 0) { id.job = 5; zmumps_c(&id); }
         if (id.INFOG(1) < 0) { if (!rank) fprintf(stderr, "MUMPS error %d %d\n", id.INFOG(1), id.INFOG(2)); MPI_Abort(MPI_COMM_WORLD, 3); }
         if (!rank) {
