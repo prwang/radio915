@@ -69,7 +69,7 @@ def assemble(mesh, meta, order=2):
     er = mesh.MaterialCF({"air": 1.0, "sub": meta["er"] * (1 - 1j * meta["tand"])})
     nb = mesh.BoundaryCF({"abc_air": 1.0, "abc_sub": math.sqrt(meta["er"])}, default=0)
     with ng.TaskManager():
-        fes = HCurl(mesh, order=order, complex=True, type1=True)          # first-kind Nedelec elements
+        fes = HCurl(mesh, order=order, complex=True, type1=True, autoupdate=False)     # first-kind Nedelec elements; see refine() for autoupdate
         u, v = fes.TnT()
 
         def lower(integrand):
@@ -154,10 +154,12 @@ def refine(mesh, meta, fes):
     x = np.fromfile(os.path.join(HERE, "cache/sys/x0.bin"), complex).reshape(len(PORTS), fes.ndof)
     err = np.zeros(mesh.ne)
     with ng.TaskManager():
-        e = ng.GridFunction(fes)
+        # autoupdate off everywhere: NGSolve would carry these fields to the refined mesh, which is not needed, and for a space made
+        # on an already refined mesh it reads the number of edges per level beyond the end of that array (random crash in mesh.Refine)
+        e = ng.GridFunction(fes, autoupdate=False)
         # 1 on the faces between two tetrahedra; 0 on outer faces, copper and port sheets (there a jump of H is the port current itself)
-        fs = ng.FacetFESpace(mesh, order=0, dirichlet="|".join(b for b in set(mesh.GetBoundaries()) if b != "interface"))
-        inner = ng.GridFunction(fs)
+        fs = ng.FacetFESpace(mesh, order=0, autoupdate=False, dirichlet="|".join(b for b in set(mesh.GetBoundaries()) if b != "interface"))
+        inner = ng.GridFunction(fs, autoupdate=False)
         inner.vec.FV().NumPy()[:] = np.array([float(q) for q in fs.FreeDofs()])
         nrm, size = ng.specialcf.normal(3), ng.specialcf.mesh_size
         sq = lambda c: ng.InnerProduct(c, c).real

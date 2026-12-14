@@ -13,7 +13,7 @@ Every inductor of the final stage and of the VCO tank is a printed loop on layer
 - Driver (PRD 04): one GRF2013 gain block with no pre-driver; the LO runs at +13 dBm to give it enough input (PRDs 02, 03); the VCO and buffer transistor is the Mini-Circuits SAV-541+ (PRD 02 §2.1).
 - Battery-to-RF efficiency (`efficiency_budget.py`): 50.9 % at a 3.7 V cell and 50.1 % at 3.0 V with the 0.25 dB allowance for the output network; 51.3 % and 50.5 % with its computed loss; 49.0 % with the board at 60 °C and the cell at 3.0 V.
 - Parts: every part named in the bill of materials has been opened in a live browser and shown active and in stock; the log is `00_system/parts_live_check.md` and the list `00_system/BOM_verified.md`. Parts without a part number (op-amps, analog switch, Wilkinson inductors, generic passives) are listed there as not verified.
-- Nothing has been simulated in 3D or measured.
+- 3D field solution: a first one exists for the stage 05 output network (PRD 05, task 05-EM-2). As drawn it misses the 2f limit and the loss allowance; the lengths are not re-tuned yet. No other stage has been simulated in 3D, and nothing has been measured.
 
 Read `00_system/PRD.md` first: stackup, open-source toolchain, repository layout, the adjoint FEM
 tuning method, and the provenance rule (every calculated value names the program that produced it).
