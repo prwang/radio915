@@ -1,0 +1,64 @@
+short: 1716 tetrahedra; areas bare laminate 66.2191/66.2191, IN 0.0847/0.0847, gnd 69.2374/69.2372 PASS
+  pass 1: 1716 tetrahedra, 12334 unknowns, change nan (limit 1e-03), 0 s
+  pass 2: 4813 tetrahedra, 33394 unknowns, change 4.66e-04 (limit 1e-03), 1 s
+  pass 3: 6877 tetrahedra, 47558 unknowns, change 3.51e-04 (limit 1e-03), 2 s
+  adaption converged
+sheet: 3216 tetrahedra; areas bare laminate 70.4691/70.4691, IN 0.0847/0.0847, gnd 73.7374/73.7372, CAP 0.2500/0.2500 PASS
+  pass 1: 3216 tetrahedra, 22184 unknowns, change nan (limit 1e-03), 0 s
+  pass 2: 5829 tetrahedra, 39973 unknowns, change 1.65e-03 (limit 1e-03), 1 s
+  pass 3: 8087 tetrahedra, 55348 unknowns, change 1.45e-05 (limit 1e-03), 2 s
+  pass 4: 10551 tetrahedra, 72198 unknowns, change 1.18e-04 (limit 1e-03), 3 s
+  adaption converged
+part: 2401 tetrahedra; areas bare laminate 70.7191/70.7191, IN 0.0847/0.0847, gnd 73.7374/73.7372, CAP 0.0034/0.0034, elec 0.1652/0.1652, slide 0.4863/0.4863 PASS
+  pass 1: 2401 tetrahedra, 17100 unknowns, change nan (limit 1e-03), 0 s
+  pass 2: 4488 tetrahedra, 31385 unknowns, change 3.65e-03 (limit 1e-03), 1 s
+  pass 3: 6930 tetrahedra, 47824 unknowns, change 1.30e-05 (limit 1e-03), 2 s
+  pass 4: 9465 tetrahedra, 65124 unknowns, change 3.92e-04 (limit 1e-03), 3 s
+  adaption converged
+part: 2651 tetrahedra; areas bare laminate 70.7191/70.7191, IN 0.0847/0.0847, gnd 73.7374/73.7372, CAP 0.0059/0.0059, elec 0.2202/0.2202, slide 0.4763/0.4763 PASS
+  pass 1: 2651 tetrahedra, 18822 unknowns, change nan (limit 1e-03), 0 s
+  pass 2: 4914 tetrahedra, 34250 unknowns, change 2.26e-03 (limit 1e-03), 1 s
+  pass 3: 6767 tetrahedra, 46910 unknowns, change 4.48e-05 (limit 1e-03), 2 s
+  pass 4: 9025 tetrahedra, 62272 unknowns, change 2.15e-04 (limit 1e-03), 3 s
+  adaption converged
+short: 1815 tetrahedra; areas bare laminate 73.6468/73.6468, IN 1.5884/1.5884, gnd 80.3790/80.3788 PASS
+  pass 1: 1815 tetrahedra, 12696 unknowns, change nan (limit 1e-03), 0 s
+  pass 2: 5072 tetrahedra, 34690 unknowns, change 3.92e-03 (limit 1e-03), 1 s
+  pass 3: 7519 tetrahedra, 51074 unknowns, change 1.90e-03 (limit 1e-03), 2 s
+  pass 4: 9867 tetrahedra, 67081 unknowns, change 1.31e-03 (limit 1e-03), 3 s
+  pass 5: 13567 tetrahedra, 92320 unknowns, change 9.46e-04 (limit 1e-03), 4 s
+  pass 6: 19628 tetrahedra, 133092 unknowns, change 6.91e-04 (limit 1e-03), 7 s
+  adaption converged
+sheet: 4509 tetrahedra; areas bare laminate 77.8968/77.8968, IN 1.5884/1.5884, gnd 84.8790/84.8788, CAP 0.2500/0.2500 PASS
+  pass 1: 4509 tetrahedra, 30066 unknowns, change nan (limit 1e-03), 0 s
+  pass 2: 8151 tetrahedra, 54536 unknowns, change 6.19e-04 (limit 1e-03), 1 s
+  pass 3: 11012 tetrahedra, 73664 unknowns, change 1.49e-03 (limit 1e-03), 3 s
+  pass 4: 14872 tetrahedra, 99775 unknowns, change 7.49e-04 (limit 1e-03), 4 s
+  pass 5: 21425 tetrahedra, 143589 unknowns, change 7.01e-04 (limit 1e-03), 7 s
+  adaption converged
+part: 2685 tetrahedra; areas bare laminate 78.1468/78.1468, IN 1.5884/1.5884, gnd 84.8790/84.8788, CAP 0.0034/0.0034, elec 0.1652/0.1652, slide 0.4863/0.4863 PASS
+  pass 1: 2685 tetrahedra, 18694 unknowns, change nan (limit 1e-03), 0 s
+  pass 2: 5311 tetrahedra, 36451 unknowns, change 2.83e-03 (limit 1e-03), 1 s
+  pass 3: 8491 tetrahedra, 57495 unknowns, change 4.06e-03 (limit 1e-03), 2 s
+  pass 4: 11538 tetrahedra, 78222 unknowns, change 1.95e-03 (limit 1e-03), 3 s
+  pass 5: 15128 tetrahedra, 102563 unknowns, change 1.60e-03 (limit 1e-03), 5 s
+  pass 6: 21094 tetrahedra, 142767 unknowns, change 1.23e-03 (limit 1e-03), 8 s
+  pass 7: 29071 tetrahedra, 197035 unknowns, change 1.37e-03 (limit 1e-03), 11 s
+  pass 8: 41251 tetrahedra, 279361 unknowns, change 7.41e-04 (limit 1e-03), 16 s
+  pass 9: 56317 tetrahedra, 381491 unknowns, change 6.63e-04 (limit 1e-03), 24 s
+  adaption converged
+part: 3122 tetrahedra; areas bare laminate 78.1468/78.1468, IN 1.5884/1.5884, gnd 84.8790/84.8788, CAP 0.0059/0.0059, elec 0.2202/0.2202, slide 0.4763/0.4763 PASS
+  pass 1: 3122 tetrahedra, 21696 unknowns, change nan (limit 1e-03), 0 s
+  pass 2: 6010 tetrahedra, 41154 unknowns, change 6.33e-04 (limit 1e-03), 1 s
+  pass 3: 9183 tetrahedra, 62373 unknowns, change 2.93e-03 (limit 1e-03), 2 s
+  pass 4: 12947 tetrahedra, 87681 unknowns, change 1.17e-03 (limit 1e-03), 4 s
+  pass 5: 18224 tetrahedra, 123102 unknowns, change 1.18e-03 (limit 1e-03), 6 s
+  pass 6: 25493 tetrahedra, 172223 unknowns, change 1.17e-03 (limit 1e-03), 9 s
+  pass 7: 35383 tetrahedra, 239158 unknowns, change 1.23e-03 (limit 1e-03), 14 s
+  pass 8: 48146 tetrahedra, 325500 unknowns, change 5.42e-04 (limit 1e-03), 20 s
+  pass 9: 66326 tetrahedra, 448753 unknowns, change 4.95e-04 (limit 1e-03), 31 s
+  adaption converged
+
+Shunt inductance (nH), lands and via included: {"Murata": {"short": 0.1083, "sheet": 0.2081, "2.4": 0.4545, "3.9": 0.4201}, "ours": {"short": 0.6341, "sheet": 0.9248, "2.4": 1.0909, "3.9": 1.0576}}
+2.4 pF: L_s = 0.247 nH. On our board: sheet model 1.172 nH, 3D body 1.091 nH, sheet - body = +0.081 nH
+3.9 pF: L_s = 0.213 nH. On our board: sheet model 1.138 nH, 3D body 1.058 nH, sheet - body = +0.080 nH

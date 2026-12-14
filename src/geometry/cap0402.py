@@ -4,7 +4,7 @@ Body: two solid terminations joined by a bar (the electrode stack) with a slit i
 capacitance across the ceramic is part of the capacitance that is attached to the port.
 Fixture: through line on microstrip, the part in shunt from the line edge to a ground land with a via. Axes: x along the line, y across it, part
 along y, z = 0 top of the laminate. kind "part": as measured; "short": the ground land joined directly to the line, i.e. the lands and
-the via without the part. Their difference is the part alone.
+the via without the part. Their difference is the part alone. "sheet": a flat port sheet, as wide as the part, across the gap at z = 0.
 """
 import math, os, sys
 import yaml
@@ -44,7 +44,7 @@ def line_width():
 def fixture(kind, height=None):
     """OCC model. Boundaries: cu, gnd, elec (bar), slide (inner faces of the terminations), IN, OUT, CAP (slit), abc_air, abc_sub, interface."""
     from netgen.occ import Box, Cylinder, Face, Glue, Pnt, Segment, Wire, Z
-    h, t, a = FIX["h_mm"], FIX["copper_mm"], FIX["gap_a_mm"] if kind == "part" else 0.0
+    h, t, a = FIX["h_mm"], FIX["copper_mm"], 0.0 if kind == "short" else FIX["gap_a_mm"]
     b, c, r, xl, w = FIX["land_b_mm"], FIX["land_c_mm"], FIX["via_d_mm"] / 2, FIX["line_mm"] / 2, line_width()
     ext = 0.4                                                             # copper behind the ground land that carries the via
     pad = (-a - b - ext, -a)
@@ -76,6 +76,9 @@ def fixture(kind, height=None):
         f.faces.name = nm
         return f
     parts = [air, sub] + [sheet([(x, 0, -h), (x, w, -h), (x, w, 0), (x, 0, 0)], nm) for x, nm in ((-xl, "IN"), (xl, "OUT"))]
+    ws = PAR["body_mm"][1] / 2
+    if kind == "sheet":
+        parts.append(sheet([(-ws, -a, 0), (ws, -a, 0), (ws, 0, 0), (-ws, 0, 0)], "CAP"))
     if bar:
         slit.faces.name = "CAP"
         parts.append(slit)
@@ -91,8 +94,10 @@ def fixture(kind, height=None):
             f.name = "gnd"
         elif (near(ax, bx) and (near(ax, x0) or near(ax, x1))) or (near(ay, by) and (near(ay, y0) or near(ay, y1))) or (near(az, bz) and near(az, top)):
             f.name = "abc_sub" if bz < 1e-4 else "abc_air"
+        elif kind == "sheet" and near(az, 0) and near(bz, 0) and near(ay, -a) and near(by, 0):
+            f.name = "CAP"
         elif near(az, 0) and near(bz, 0):
             f.name = "interface" if bx - ax > 2 * xl + 1 else "cu"
         elif bar and near(ay, by) and (near(ay, 0) or near(ay, -a)) and az > t - 1e-4 and bx - ax < c:
             f.name = "slide"
-    return g, dict(w=w, sheet=w, foot=sum(p.area for p in foot) if a else box(-c / 2, pad[0], c / 2, 0).union(foot[0]).area, box=(x0, x1, y0, y1, top))
+    return g, dict(w=w, sheet=w, foot=sum(p.area for p in foot) + (2 * ws * a if kind == "sheet" else 0) if a else box(-c / 2, pad[0], c / 2, 0).union(foot[0]).area, box=(x0, x1, y0, y1, top))

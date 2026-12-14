@@ -27,6 +27,8 @@ def start(kind, height=None):
         want["CAP"] = (area("CAP"), bw * s)
         want["elec"] = (area("elec"), 2 * (bw + bt) * (L - 2 * e - s) + 2 * bw * bt)
         want["slide"] = (area("slide"), 2 * (W * H - bw * bt))
+    if kind == "sheet":
+        want["CAP"] = (area("CAP"), c.PAR["body_mm"][1] * c.FIX["gap_a_mm"])
     bad = [k for k, (g, w) in want.items() if abs(g / w - 1) > 0.01]
     print(f"{kind}: {mesh.ne} tetrahedra; areas " + ", ".join(f"{k} {g:.4f}/{w:.4f}" for k, (g, w) in want.items()) + (" PASS" if not bad else f" FAIL {bad}"))
     if bad:
