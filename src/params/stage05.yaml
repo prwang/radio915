@@ -1,0 +1,18 @@
+# Stage 05 EM model. Trace lengths, widths, loop sizes and capacitor values are not repeated here: they are read from the
+# network program's result file, so the EM model and the layout cannot drift apart.
+network: prototypes/results/output_network_printed.json
+bump_pad_mm: 0.20            # start value: square land under each bump, aligned with the die (05-DAT-1 gives the real land)
+bump_tab_mm: 0.25            # start value: width of the copper from each source bump to its ground pad (same as the drain neck)
+via_drill_mm: 0.30           # PRD 00 section 2
+via_offset_mm: 0.35          # each via from the centre of a ground land (drawing convention of PRD 05 section 4.5)
+copper_mm: 0.035
+air_above_mm: 6.5            # PRD 00 section 5: at least 8 h
+air_side_mm: 10.4            # PRD 00 section 5: at least 5 x the widest trace
+coax:                        # start values: edge-launch SMA-size coax (the connector type is open question 7 of PRD 05)
+  pin_d_mm: 1.27
+  er: 2.08                   # PTFE
+  z0_ohm: 50.0               # sets the outer diameter
+  length_mm: 3.0
+  tab_mm: [1.2, 0.9, 0.5]    # flattened pin on the 50 ohm line: length, width, height
+  flange_mm: 6.35
+bypass_pF: 100.0             # start value: capacitor between the V_PA island and the +y source ground pad

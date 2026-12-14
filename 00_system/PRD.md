@@ -74,7 +74,7 @@ Ground stitching: via fence along every RF line edge and around each stage, pitc
 | Sizing prototypes | Python + numpy/scipy, `src/prototypes/` | Starting values for every stage; regression reference |
 | Schematic / layout | KiCad 10, driven by the agent through the KiCad MCP server | The agent draws the schematic and does the board layout: placement, routing, zones, DRC. The layout is open. RF geometry is **generated**, never hand-drawn (§4) |
 | Firmware | ST vendor package for the STM32G431, under the home directory | Compiler, programmer and debugger of stage 07 |
-| Parametric geometry | Python 3.11 + OpenCASCADE via Netgen's `netgen.occ` | One generator per stage builds the 3D model from `params.yaml` |
+| Parametric geometry | Python 3.14 + OpenCASCADE 7.9 via Netgen's `netgen.occ` | One generator per stage builds the 3D model from `params.yaml` |
 | 3D FEM with adjoint (tuning loop) | **NGSolve / Netgen**, complex time-harmonic Maxwell, H(curl) Nédélec elements of order ≥ 2 | Forward and adjoint solves; shape derivative via NGSolve's automated shape differentiation, projected onto parameter velocity fields (§5) |
 | Adjoint alternative | Firedrake (complex build) + pyadjoint + Fireshape (ROL optimisers) | Only if NGSolve's shape-derivative path blocks progress |
 | Independent 3D FEM verification | **Palace** (awslabs/palace), driven solver, lumped and wave ports, Gmsh mesh | Re-solve the final tuned geometry; acceptance numbers come from Palace |
@@ -92,25 +92,30 @@ Pin all versions in `environment.yml`. Record versions in each results file.
 
 ```
 tx915/
-  src/prototypes/         # sizing programs (this package); results/*.txt = last outputs
-  params/                 # one YAML per stage: all lengths, widths, part values (single source of truth)
-  geometry/<stage>.py     # params -> OCC solid model + KiCad footprint/zone export
-  em/<stage>/ngsolve/     # forward + adjoint scripts, meshes, results/*.s2p, results/*.json
-  em/<stage>/palace/      # Palace JSON configs, Gmsh .msh, results
-  circuit/                # scikit-rf cascades, Xyce decks, models/ (plain-text models only: built from datasheet or own measured data, or ported open vendor netlists)
-  kicad/                  # project; RF footprints imported from geometry/ exports
-  tests/test_<stage>.py   # acceptance tests
-  docs/<stage>/REPORT.md  # what was done, final numbers, plots, deviations
+  src/CLAUDE.md               # binding rules
+  src/env/                    # build scripts of the tools (build-ngsolve.sh)
+  src/prototypes/             # sizing programs; results/*.txt = last outputs
+  src/params/                 # one YAML per stage
+  src/geometry/<stage>.py     # params -> OCC solid model + KiCad footprint/zone export
+  src/em/<stage>/ngsolve/     # forward + adjoint scripts, results/*.s2p, results/*.json, pictures; cache/ (meshes, fields) is not committed
+  src/em/<stage>/palace/      # Palace JSON configs, results
+  src/circuit/                # scikit-rf cascades, Xyce decks, models/ (plain-text models only: built from datasheet or own measured data, or ported open vendor netlists)
+  src/fw/, src/sim/           # firmware project of stage 07 and its reference models
+  src/tests/test_<stage>.py   # acceptance tests
+  kicad/                      # project; RF footprints imported from src/geometry/ exports
+  docs/<stage>/REPORT.md      # what was done, final numbers, plots, deviations
 ```
 
+All code relevant to the design is under `src/` and version controlled; every turn of work ends with a commit (`src/CLAUDE.md` rule 7).
+
 Rules:
-- `params/<stage>.yaml` is the only place a length lives. The geometry generator writes both the EM model and the KiCad copper, so EM and layout cannot drift apart.
+- `src/params/<stage>.yaml` is the only place a length lives. The geometry generator writes both the EM model and the KiCad copper, so EM and layout cannot drift apart.
 - Every EM run writes Touchstone (`.sNp`, 50 Ω reference) plus a JSON with: params hash, mesh stats, solver version, frequencies, objective value, gradient.
 - Units: mm, GHz, Ω, dBm. Reference planes named in each PRD as `RP_<stage>_<name>`.
 
 ### 4.1 Provenance rule
 
-- A calculated value in a PRD, a YAML file or a report names the program that produced it (`src/prototypes/<name>.py`, later `circuit/<name>.py`) and, for results, the stored output file.
+- A calculated value in a PRD, a YAML file or a report names the program that produced it (`src/prototypes/<name>.py`, later `src/circuit/<name>.py`) and, for results, the stored output file.
 - When an input changes (a placeholder is replaced, a part is chosen), re-run the program and commit the refreshed `results/<name>.txt` with the change. Never edit a derived number by hand.
 - `src/prototypes/README.md` lists every program, its method, the placeholders inside it and the task that replaces each.
 - Values that are datasheet facts cite the datasheet. Values that are engineering estimates are marked "start value".
@@ -165,7 +170,7 @@ Mesh and physics defaults:
 
 ## 7. Definition of done for each stage
 
-1. `params/<stage>.yaml` frozen, with a git tag; every derived value traceable per §4.1.
-2. All stage acceptance tests pass in `tests/test_<stage>.py` on Palace (and, for stages 04–05, Xyce) results.
+1. `src/params/<stage>.yaml` frozen, with a git tag; every derived value traceable per §4.1.
+2. All stage acceptance tests pass in `src/tests/test_<stage>.py` on Palace (and, for stages 04–05, Xyce) results.
 3. KiCad footprint/zone exported from the generator and placed; DRC clean.
 4. `docs/<stage>/REPORT.md` contains: Taylor-test plot, optimisation history, NGSolve-vs-Palace comparison table, final S-parameter plots, and a list of deviations from this PRD.

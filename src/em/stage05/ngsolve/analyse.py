@@ -1,0 +1,101 @@
+"""Attach the capacitors to the 8-port field solution of em.py and compare the two-port P1 -> P2 with the circuit model.
+
+Field solution and circuit model are compared at the same plane: the drain land against the source lands (P1). On the circuit side
+that is RP_05_PAD plus the drain neck L_BOARD. The intrinsic impedance adds the die inductance L_DIE and the output capacitance.
+
+Capacitor model: ESR 0.12 ohm at 1 GHz rising as sqrt(f), and the 0.45 nH of a mounted 0402 (PRD 05 section 4.4). The
+field solution already contains the copper under the 0.7 mm between the pad edge and the far end of the body, so only the rest of
+the 0.45 nH is attached ("total"). The case "added" attaches all of it on top, as the pessimistic reading of the same figure.
+Run: timeout 45 python3 analyse.py [coarse|fine]
+"""
+import glob, json, math, os, sys
+import numpy as np
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "../../../geometry"))
+import stage05 as g
+size = next((a for a in sys.argv[1:] if a in ("coarse", "fine")), "coarse")
+os.chdir(os.path.join(g.ROOT, "prototypes")); sys.path.insert(0, ".")
+import output_network_printed as net
+from epc2038_sizing import R_L, C_OUT, L_DIE, L_BOARD
+PORTS = ["P1", "P2", "CH", "C2", "C3", "C4", "CB", "CBY"]
+res = json.load(open(os.path.join(g.ROOT, g.PAR["network"])))
+VAL = res["values"]
+CAPS = [VAL["CH_pF"], VAL["C2_pF"], VAL["C3_pF"], VAL["C4_pF"], VAL["CB_pF"], g.PAR["bypass_pF"]]
+runs = sorted((np.load(p) for p in glob.glob(os.path.join(HERE, f"cache/Y_{size}_2_*.npz"))), key=lambda d: float(d["f"]))
+if not runs:
+    sys.exit("no field solutions: run em.py first")
+F = np.array([float(r["f"]) for r in runs]); YF = np.array([r["Y"] for r in runs])
+L_PATH = float(net.per_length(0.4e-3)[0]) * 0.7e-3
+CASES = {"total": max(0.0, net.ESL - L_PATH), "added": net.ESL}
+
+
+def two_port(y, f, esl):
+    w = 2 * math.pi * f
+    z = [net.ESR_1G * math.sqrt(f / 1e9) + 1j * (w * esl - 1 / (w * c * 1e-12)) for c in CAPS]
+    yii = y[2:, 2:] + np.diag(1 / np.array(z))
+    return y[:2, :2] - y[:2, 2:] @ np.linalg.solve(yii, y[2:, :2])
+
+
+def abcd_y(y):
+    return -y[1, 1] / y[1, 0], -1 / y[1, 0], -(y[0, 0] * y[1, 1] - y[0, 1] * y[1, 0]) / y[1, 0], -y[0, 0] / y[1, 0]
+
+
+def circuit(f):
+    import jax.numpy as jnp
+    x = jnp.array([VAL[n] for n in net.NAMES])
+    a, b, c, d = (np.asarray(q) for q in net.network(x, jnp.asarray(res["calibration"]), net.KL0, net.TOL0, jnp.asarray(f)))
+    zs = 2j * np.pi * f * L_BOARD
+    return [(a[i] + zs[i] * c[i], b[i] + zs[i] * d[i], c[i], d[i]) for i in range(len(f))]
+
+
+def s_of(m):
+    a, b, c, d = m
+    n = a + b / 50 + c * 50 + d
+    return np.array([[a + b / 50 - c * 50 - d, 2 * (a * d - b * c)], [2, -a + b / 50 - c * 50 + d]]) / n
+
+
+def quantities(ms, f):
+    """Per frequency: Z at P1 with 50 ohm at P2, Z at the intrinsic drain, loss [dB], |V_load / I_drain|^2 measure."""
+    out = []
+    for (a, b, c, d), fi in zip(ms, f):
+        w = 2 * math.pi * fi
+        zp = (a * 50 + b) / (c * 50 + d)
+        vi = 1 / (1j * w * C_OUT + 1 / (1j * w * L_DIE + zp))
+        pl = abs(vi * zp / (1j * w * L_DIE + zp) / (a + b / 50)) ** 2 / 100
+        loss = 10 * math.log10(((a + b / 50) * np.conj(c + d / 50)).real * 50)
+        out.append((zp, vi, loss, pl))
+    return out
+
+
+def harmonics(q):
+    at = {round(fi / net.F0): qi for fi, qi in zip(F, q) if abs(fi / net.F0 - round(fi / net.F0)) < 1e-6}
+    hd = {}
+    for k, r, lim in net.LIMITS:
+        if k in at and 1 in at:
+            clamp = min(1.0, abs(at[1][1]) / 3 / (r * abs(at[k][1])))
+            hd[k] = 20 * math.log10(r * clamp) + 10 * math.log10(at[k][3] / at[1][3])
+    return hd
+
+
+sets = {"circuit model": circuit(F)}
+for nm, esl in CASES.items():
+    sets[f"EM, 0.45 nH {nm}"] = [abcd_y(two_port(y, f, esl)) for y, f in zip(YF, F)]
+print(f"Mesh '{size}': {int(runs[0]['ndof'])} unknowns, order 2; largest reciprocity error {max(float(r['recip']) for r in runs):.1e}")
+print(f"Inductance attached to each capacitor: total case {CASES['total']*1e9:.3f} nH (copper under the body {L_PATH*1e9:.3f} nH is in the field solution), added case {CASES['added']*1e9:.3f} nH")
+store = {"mesh": size, "unknowns": int(runs[0]["ndof"]), "f_ghz": list(F / 1e9), "cases": {}}
+for nm, ms in sets.items():
+    q = quantities(ms, F); hd = harmonics(q)
+    print(f"\n{nm}\n  f GHz    Z at P1 (ohm)          Z at RP_05_INTR (ohm)       loss dB   |S11| dB  |S21| dB")
+    for fi, (zp, vi, loss, pl), m in zip(F, q, ms):
+        s = s_of(m)
+        print(f"  {fi/1e9:6.3f}  {zp.real:8.2f} {zp.imag:+8.2f}j     {vi.real:8.2f} {vi.imag:+8.2f}j     {loss:7.3f}   {20*math.log10(abs(s[0,0])):7.2f}   {20*math.log10(abs(s[1,0])):7.2f}")
+    print("  harmonics at the load (dBc): " + ", ".join(f"{k}f {v:.1f}" for k, v in hd.items()))
+    store["cases"][nm] = dict(z_p1=[[z[0].real, z[0].imag] for z in q], z_intr=[[z[1].real, z[1].imag] for z in q], loss_db=[z[2] for z in q], harmonics_dbc=hd)
+json.dump(store, open(os.path.join(HERE, f"results/stage05_{size}.json"), "w"), indent=1)
+for nm, tag in (("EM, 0.45 nH total", "esl_total"), ("EM, 0.45 nH added", "esl_added")):
+    with open(os.path.join(HERE, f"results/stage05_{size}_{tag}.s2p"), "w") as fh:
+        fh.write(f"! Stage 05 output network, NGSolve order 2, mesh {size}. Port 1: drain to both source lands. Port 2: 50 ohm coax. {nm}.\n# GHZ S RI R 50\n")
+        for fi, m in zip(F, sets[nm]):
+            s = s_of(m)
+            fh.write(f"{fi/1e9:.6f} " + " ".join(f"{v.real:.8e} {v.imag:.8e}" for v in (s[0, 0], s[1, 0], s[0, 1], s[1, 1])) + "\n")
+np.savez_compressed(os.path.join(HERE, f"results/stage05_{size}_8port_Y.npz"), f=F, Y=YF, ports=PORTS)

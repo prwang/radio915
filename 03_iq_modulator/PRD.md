@@ -69,4 +69,4 @@ The higher carrier level needs mixers one class up and nearly twice the baseband
 
 ## 5. Deliverables
 
-`params/stage03.yaml`; `geometry/stage03.py`; `em/stage03/…`; `circuit/stage03_balance.py` (EVM estimate); `tests/test_stage03.py`; KiCad sub-sheet; `docs/stage03/REPORT.md`.
+`src/params/stage03.yaml`; `src/geometry/stage03.py`; `src/em/stage03/…`; `src/circuit/stage03_balance.py` (EVM estimate); `src/tests/test_stage03.py`; KiCad sub-sheet; `docs/stage03/REPORT.md`.

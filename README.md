@@ -4,7 +4,7 @@
 The final is one EPC2038 eGaN FET die (0.9 × 0.9 mm) in class F on an 8.28 V rail from a TI TPS63070 buck-boost VRM.
 Every inductor of the final stage and of the VCO tank is a printed loop on layer 1; layer 2 is solid ground.
 
-**Binding rules: `src/CLAUDE.md`.** Every program run finishes inside 45 s. Every printed dimension is a continuous variable with automatic differentiation. The frequency mask is a design goal at nominal values. Every paragraph of every document describes the current design, and nothing else.
+**Binding rules: `src/CLAUDE.md`.** Every run of a prototype or piloting program finishes inside 45 s; FEM runs and library builds are outside that limit. Every printed dimension is a continuous variable with automatic differentiation. The frequency mask is a design goal at nominal values. Every paragraph of every document describes the current design, and nothing else.
 
 **State of the design**
 - No vendor model or S-parameter file is used: the passives come from the load line, the datasheet charge figures and the die footprint (00 §4.2). The EPC2038's datasheet figures are digitized in `src/prototypes/data/epc2038_datasheet_curves.json`.
@@ -28,6 +28,6 @@ tuning method, and the provenance rule (every calculated value names the program
 | 05_final_output_network | One EPC2038 in class F; printed output network (3 loops, 1 trace, 5 capacitors) for the load, the harmonic terminations and the low-pass; layout picture; tuning ranges for the device unknowns | footprint check, open-model harmonic balance, 3D model of the loops, adjoint optimisation (5 lengths and the loop dimensions) |
 | 06_power_bias | TPS63070 VRM design, 3.0 V buck, 2.8 V LDOs, bias, turn-on order | power tree, V_PA transients, spur budget |
 | 07_baseband_firmware | Packet input from a separate video MCU, O-QPSK half-sine I/Q, scrambler, PLL control, sequencing, calibration | none |
-| src/prototypes | The sizing programs behind every calculated value, with stored outputs and a README | starting point for `circuit/` |
+| src/prototypes | The sizing programs behind every calculated value, with stored outputs and a README | starting point for `src/circuit/` |
 
 Suggested order: 05 (05-DAT-1 first: footprint) → 06 → 04 → 02 → 03 → 01 → 07.

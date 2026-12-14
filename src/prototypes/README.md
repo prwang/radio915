@@ -3,9 +3,9 @@
 Every number in the stage PRDs and the design doc that was *calculated* comes from one of these
 programs. They are circuit-level prototypes: closed-form models and small optimisations that give
 the starting values for the 3D FEM and harmonic-balance work. Keep them in the repository; the
-stage agents promote them into `circuit/` and extend them (discontinuity corrections, vendor models).
+stage agents promote them into `src/circuit/` and extend them (discontinuity corrections, vendor models).
 
-Requirements: Python 3.11, numpy, scipy; jax, shapely and matplotlib for the output network. Run one program with
+Requirements: Python 3.14 (`~/opt/ngsolve-venv`, made by `src/env/build-ngsolve.sh`), numpy, scipy; jax, shapely and matplotlib for the output network. Run one program with
 `timeout 45 python3 <name>.py` (the hard limit of `src/CLAUDE.md`), or all with `./run_all.sh`. The output of the last run is stored in `results/<name>.txt`, so a reader can check
 a quoted value without running anything.
 

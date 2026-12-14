@@ -97,4 +97,4 @@ Targets, from `vco_tank.py` (MAVR-001350 C–V table, its 0.6 nH package inducta
 
 ## 5. Deliverables
 
-`params/stage02.yaml`; `geometry/stage02.py` (tank, output match, can footprint); `em/stage02/…`; `tests/test_stage02.py`; KiCad footprints; `docs/stage02/REPORT.md` including the measured-Kvco handoff to stage 01.
+`src/params/stage02.yaml`; `src/geometry/stage02.py` (tank, output match, can footprint); `src/em/stage02/…`; `src/tests/test_stage02.py`; KiCad footprints; `docs/stage02/REPORT.md` including the measured-Kvco handoff to stage 01.

@@ -44,7 +44,7 @@
 ## 4. Simulation tasks (circuit level)
 
 0. **01-DAT-1 (first):** read the FT1MHUPM26.0-T1 datasheet: supply current, aging, output levels and rise time on 2.8 V, phase noise at 1 kHz and 10 kHz offset, start-up time. Confirm against the ADF4106 REFIN requirements (level, slew rate). Record with page references; re-confirm the part by a live page with a screenshot (00 §4.3).
-1. **01-SIM-1:** promote `src/prototypes/pll_loop_filter.py` to `circuit/pll_loop.py` and extend it.
+1. **01-SIM-1:** promote `src/prototypes/pll_loop_filter.py` to `src/circuit/pll_loop.py` and extend it.
    - Open-loop gain and phase margin; closed-loop phase-noise contributions (TCXO, PFD floor, VCO from stage 02 measurements, R-noise).
    - Lock time for a 24 MHz worst-case jump.
 2. **01-SIM-2:** reference spur estimate at ±1 MHz from charge-pump leakage and mismatch. Target ≤ −60 dBc at the antenna; this also has to pass the stage-05 harmonic and spur check.
@@ -63,4 +63,4 @@
 
 ## 6. Deliverables
 
-`params/stage01.yaml`; `circuit/pll_loop.py` (filter synthesis + phase-noise model); `em/stage01/palace/…` for the RFIN path; register map defaults in JSON for stage 07; KiCad sub-sheet and placement; `docs/stage01/REPORT.md`.
+`src/params/stage01.yaml`; `src/circuit/pll_loop.py` (filter synthesis + phase-noise model); `src/em/stage01/palace/…` for the RFIN path; register map defaults in JSON for stage 07; KiCad sub-sheet and placement; `docs/stage01/REPORT.md`.

@@ -78,7 +78,7 @@ No harmonic-balance task: there is no nonlinear model for this part, and the sta
 
 ## 6. Deliverables
 
-`params/stage04.yaml`; `geometry/stage04.py`; `em/stage04/…`; `circuit/stage04_cascade.py` (S-parameter cascade); `tests/test_stage04.py`; KiCad sub-sheet; `docs/stage04/REPORT.md`.
+`src/params/stage04.yaml`; `src/geometry/stage04.py`; `src/em/stage04/…`; `src/circuit/stage04_cascade.py` (S-parameter cascade); `src/tests/test_stage04.py`; KiCad sub-sheet; `docs/stage04/REPORT.md`.
 
 ## 7. Open questions
 

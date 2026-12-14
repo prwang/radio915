@@ -258,8 +258,8 @@ These are device-bound corners. Under the nominal-mask rule they are reported, a
 ### Data and open model (do these first)
 
 1. **05-DAT-1, footprint.** Confirm on the EPC footprint drawing: bump order (§4.2), pad size, bump height. Re-digitize the datasheet figures from the PDF's vector data if possible (`digitize_datasheet_figures.py` works on screenshots) and re-run `run_all.sh` if any value moves by more than 2 %.
-2. **05-CV-1, cold measurement plan (our own linear data).** A coupon with Q5, the LF loop and the V_PA island only: one-port S-parameters at `RP_05_PAD` at V_DS = 1, 2, 4, 8, 12, 16 V with V_GS = 0, and at `RP_05_GATE` with V_DS = 8.3 V, 0.5–6 GHz. Fit C_OSS(V), the series inductance, C_ISS and R_G. The agent prepares the coupon and the fit script (`circuit/fit_cold_fet.py`, scikit-rf); the measurement is bench work.
-3. **05-HB-1, open-model harmonic balance.** `final_stage_drive.py` is the first version: static device, two voltage harmonics, ideal shorts. Build `circuit/models/epc2038_open.cir` for Xyce from the same data file: the table I_D(V_GS, V_DS, T) of `epc2038_iv.py`, C_OSS(V), C_GS, C_GD(V), R_G, bump and source inductances. Run HB (≥ 7 harmonics) into the §4.3 network. Report drain efficiency, output power, drive and gain against gate swing, harmonic currents I2…I7, waveforms, peak V_DS, V_GS and I_D, over V_PA 8.05–8.68 V and board temperatures −20, 25 and 60 °C. It must agree with `final_stage_drive.py` within 0.5 dB of gain and 2 points of drain efficiency; explain any larger difference. Put the harmonic currents into `LIMITS` of `output_network_printed.py` and re-run it. The passives must stay inside the §4.6 ranges; if not, raise it.
+2. **05-CV-1, cold measurement plan (our own linear data).** A coupon with Q5, the LF loop and the V_PA island only: one-port S-parameters at `RP_05_PAD` at V_DS = 1, 2, 4, 8, 12, 16 V with V_GS = 0, and at `RP_05_GATE` with V_DS = 8.3 V, 0.5–6 GHz. Fit C_OSS(V), the series inductance, C_ISS and R_G. The agent prepares the coupon and the fit script (`src/circuit/fit_cold_fet.py`, scikit-rf); the measurement is bench work.
+3. **05-HB-1, open-model harmonic balance.** `final_stage_drive.py` is the first version: static device, two voltage harmonics, ideal shorts. Build `src/circuit/models/epc2038_open.cir` for Xyce from the same data file: the table I_D(V_GS, V_DS, T) of `epc2038_iv.py`, C_OSS(V), C_GS, C_GD(V), R_G, bump and source inductances. Run HB (≥ 7 harmonics) into the §4.3 network. Report drain efficiency, output power, drive and gain against gate swing, harmonic currents I2…I7, waveforms, peak V_DS, V_GS and I_D, over V_PA 8.05–8.68 V and board temperatures −20, 25 and 60 °C. It must agree with `final_stage_drive.py` within 0.5 dB of gain and 2 points of drain efficiency; explain any larger difference. Put the harmonic currents into `LIMITS` of `output_network_printed.py` and re-run it. The passives must stay inside the §4.6 ranges; if not, raise it.
 4. **05-STAB.** Small-signal K and μ from the same open model, 10 MHz–6 GHz, with the input match and the real output network; add the §4.1 damping branch only if needed.
 
 ### EM and adjoint tuning
@@ -299,7 +299,7 @@ These are device-bound corners. Under the nominal-mask rule they are reported, a
 | 05-16 | Parts rules | No wound or chip inductor; every inductor one trace on layer 1 over solid ground; no inductors in parallel; every capacitor a value verified active and in stock |
 | 05-17 | Couplings L2–L3, LF–T1, LF–L2 from the 3D model | Reported; final tuning lengths inside the §4.6 bounds |
 | 05-18 | Tuning range | The §4.6 conditions are restored for C_OUT 2.86–4.17 pF and die inductance 0–0.23 nH with the five lengths alone, and up to 4.98 pF and 0.3 nH with one capacitor change in the same footprint |
-| 05-19 | No closed models | Every model file in `circuit/models/` is plain text built from datasheet or own measured data |
+| 05-19 | No closed models | Every model file in `src/circuit/models/` is plain text built from datasheet or own measured data |
 | 05-20 | Clearance | ≥ 6 mil everywhere; loop traces and gaps ≥ 0.20 mm |
 
 ## 7. Bench follow-up (outside the agent's scope; the agent prepares it)
@@ -311,7 +311,7 @@ These are device-bound corners. Under the nominal-mask rule they are reported, a
 
 ## 8. Deliverables
 
-`params/stage05.yaml`, `geometry/stage05.py` (die footprint, loops, traces, lands), `circuit/models/epc2038_open.cir`, `circuit/fit_cold_fet.py`, `circuit/stage05_hb.cir`, `em/stage05/{ngsolve,palace}/…`, `tests/test_stage05.py`, KiCad footprint (rotated die) and zones, `docs/stage05/REPORT.md`, refreshed `src/prototypes/results/*`.
+`src/params/stage05.yaml`, `src/geometry/stage05.py` (die footprint, loops, traces, lands), `src/circuit/models/epc2038_open.cir`, `src/circuit/fit_cold_fet.py`, `src/circuit/stage05_hb.cir`, `src/em/stage05/{ngsolve,palace}/…`, `src/tests/test_stage05.py`, KiCad footprint (rotated die) and zones, `docs/stage05/REPORT.md`, refreshed `src/prototypes/results/*`.
 
 ## 9. Open questions
 

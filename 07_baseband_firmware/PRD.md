@@ -68,7 +68,7 @@ Faults:     lock lost during TX -> deassert PA_EN within 2 us (hardware gate), a
 ## 4. Verification tasks
 
 1. **07-SIM-1:** Python reference model generating I/Q sample streams; bit-exact unit tests against the firmware LUT output.
-2. **07-SIM-2:** promote `src/prototypes/fcc_psd.py` to `sim/`. Add the DAC and reconstruction-filter model, then check: 6 dB bandwidth ≥ 500 kHz (820 kHz ideal at 1 Mchip/s, 1639 kHz at 2 Mchip/s), PSD ≤ 8 dBm/3 kHz at +29 dBm, and no spectral lines with an all-zeros payload.
+2. **07-SIM-2:** promote `src/prototypes/fcc_psd.py` to `src/sim/`. Add the DAC and reconstruction-filter model, then check: 6 dB bandwidth ≥ 500 kHz (820 kHz ideal at 1 Mchip/s, 1639 kHz at 2 Mchip/s), PSD ≤ 8 dBm/3 kHz at +29 dBm, and no spectral lines with an all-zeros payload.
 3. **07-SIM-3:** EVM of the sampled generator and filter (`dac_sample_rate.py`) + stage-03 impairment model ≤ 5 %, at both chip rates. Adding the 4.0 % of `iq_combiner.py` as a root sum of squares gives 4.1 % at 1 Mchip/s and 5.3 % at 2 Mchip/s, so 2 Mchip/s does not meet the limit yet: shape the sample table to pre-compensate the DAC hold and the filter, and show the result.
 4. **07-IF:** packet interface against a test host in place of the video MCU: sustained rate, flow control, bad length, bad CRC, underrun.
 5. **07-HIL:** UART commands for CW, modulated-continuous, channel set, VRM trim read and write, I/Q trim read and write.
@@ -86,4 +86,4 @@ Faults:     lock lost during TX -> deassert PA_EN within 2 us (hardware gate), a
 
 ## 6. Deliverables
 
-`fw/` (STM32G431 project, built with the vendor toolchain), `sim/oqpsk_ref.py`, `sim/fcc_psd.py`, `tests/test_stage07.py`, `docs/stage07/REPORT.md` including the calibration procedures.
+`src/fw/` (STM32G431 project, built with the vendor toolchain), `src/sim/oqpsk_ref.py`, `src/sim/fcc_psd.py`, `src/tests/test_stage07.py`, `docs/stage07/REPORT.md` including the calibration procedures.

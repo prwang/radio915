@@ -112,7 +112,7 @@ Source: `efficiency_budget.py` → `results/efficiency_budget.txt`.
 
 ## 8. Deliverables
 
-`params/stage06.yaml`; `circuit/power_tree.py` (promoted from the prototype); `circuit/models/tps63070_trans.lib` (TI model) and `circuit/vpa_transient.cir`; `tests/test_stage06.py`; KiCad sub-sheet; `docs/stage06/REPORT.md`; refreshed `src/prototypes/results/efficiency_budget.txt` and `vrm_spec.txt`.
+`src/params/stage06.yaml`; `src/circuit/power_tree.py` (promoted from the prototype); `src/circuit/models/tps63070_trans.lib` (TI model) and `src/circuit/vpa_transient.cir`; `src/tests/test_stage06.py`; KiCad sub-sheet; `docs/stage06/REPORT.md`; refreshed `src/prototypes/results/efficiency_budget.txt` and `vrm_spec.txt`.
 
 ## 9. Open questions
 

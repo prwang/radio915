@@ -1,10 +1,18 @@
 # Rules for every program in `src/` and every document of this package
 
-These rules are binding. They were set by the project owner on 13 December 2026 after an agent wasted most of a
+These rules are binding. They were set by the project owner, the first of them on 13 December 2026 after an agent wasted most of a
 session waiting on slow programs. A program or a command that breaks one of them is a failed program: fix the
 program, do not wait for it.
 
-## 1. Hard time limit: 45 seconds
+## 1. Hard time limit: 45 seconds, for prototype and piloting programs
+
+**Scope** (set by the project owner on 14 December 2026). The limit covers the programs in `src/prototypes/` and any new piloting
+program that finds or tunes a design parameter before the FEM simulations. It does not cover work that is known to be slow and
+heavy by nature: the FEM runs (`src/em/`: meshing, factorisation, frequency sweeps, adjoint solves), other external field or
+circuit solvers, and one-time work such as building a library. Those may take as long as they need and may run in the
+background; their size and expected time are estimated first, their time and peak memory are recorded, and they are not used for a search
+that a prototype program should make. In this section "a run" means a run inside the scope.
+
 
 - **Every run of a design or optimisation program finishes inside 45 s of wall-clock time, in total.** That is the
   whole process: model set-up and compilation, every optimiser call, every field solution, reports and drawings.
@@ -15,7 +23,7 @@ program, do not wait for it.
   When the budget is used up the program stops and reports the best point it has; it does not start another search.
 - If a run does not finish in 45 s, the cause is one of: a search that is too wide, a start point that is not good
   enough, gradients by finite differences, or a list being scanned. Remove the cause. Do not raise the limit.
-- A slow step that is not an optimiser (for example a first-time compilation) is cached on disk so that the next
+- A slow step inside such a program (for example the first compilation of its JAX model) is cached on disk so that the next
   run is fast. It is not an excuse for a longer limit.
 
 ## 2. Everything printed is a continuous variable, with automatic differentiation
@@ -100,10 +108,11 @@ Negative examples, 13 and 14 December 2026:
 
 ## 6. Before running anything, and before sending anything
 
-1. Does the run finish in 45 s? If you are not sure, it does not: make it smaller first.
+1. Prototype or piloting program: does the run finish in 45 s? If you are not sure, it does not: make it smaller first. FEM or other heavy run: are
+   its memory and time estimated, and does it fit this machine?
 2. Is any printed dimension fixed or scanned by a list? Make it a variable.
 3. Is the start point written down with its origin, and are the bounds narrow?
-4. Is the command `timeout 45 python3 …`, in the foreground, one run?
+4. Prototype or piloting program: is the command `timeout 45 python3 …`, in the foreground, one run?
 5. Are the limits the owner's limits, applied at nominal values, with no tolerance corner among the constraints?
 6. Does the run end with `RESULT: PASS`, and have you looked at the drawing it wrote? A design is not reported, and no document is updated, from a run that printed `CLEARANCE VIOLATION` or `RESULT: FAIL`. Negative example, 13 December: a drawing with the 50 Ω line 0.109 mm from the L3 loop was about to be published; the placement rule was fixed and the violation made fatal.
 
@@ -112,3 +121,16 @@ Negative examples, 13 and 14 December 2026:
 8. Before sending the zip: unpack the built zip into an empty folder and search it for the old design's terms and for
    "supersed", "no longer", "earlier", "legacy", "replaced". Only this file may match. Then run the programs that
    were touched, from the unpacked copy.
+9. Before ending the turn: is `git status` clean, and is every answer given in this turn also what the documents say (rule 7)?
+
+## 7. Version control and reconciliation
+
+Set by the project owner on 14 December 2026.
+
+- **All code relevant to the design lives in this repository under `src/` and is version controlled:** programs, parameters, geometry
+  generators, solver scripts, build scripts of the tools. Nothing the design depends on stays only in `~/opt`, a scratch folder or a
+  chat. Installed tools and their build trees stay outside the repository.
+- **Commit before the turn ends.** `git status` is clean at the end of every turn. Generated caches (meshes, field snapshots, compiled
+  models) are listed in `.gitignore`; results that a document quotes are committed.
+- **Every question of the owner is checked against the documents.** If the answer is new information, or conflicts with what a document
+  says, the document is reconciled first (rule 5: every place that states it) and committed; then the answer is given.

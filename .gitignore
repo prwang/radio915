@@ -1,2 +1,6 @@
 __pycache__/
 *.pyc
+.pytest_cache/
+# solver caches: meshes, field snapshots, compiled models
+src/em/**/cache/
+src/prototypes/results/.jax_cache/
