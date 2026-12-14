@@ -134,3 +134,15 @@ Set by the project owner on 14 December 2026.
   models) are listed in `.gitignore`; results that a document quotes are committed.
 - **Every question of the owner is checked against the documents.** If the answer is new information, or conflicts with what a document
   says, the document is reconciled first (rule 5: every place that states it) and committed; then the answer is given.
+
+## 8. Every wait blocks: CPU use is real work
+
+Set by the project owner on 14 December 2026. Cloud CPUs are oversubscribed: a thread or process that spins while it waits slows
+everything else down, and its 100 % in `top` hides that nothing is computed.
+
+- **No busy waiting.** A thread or process that waits (barrier, message, lock, idle worker) sleeps in the kernel until it is woken. Polling
+  loops and loops around `sched_yield` are busy waiting too. This covers the libraries that we choose, not only our own code.
+- **One machine, one process with threads.** No MPI for parallel work inside one machine.
+- **Measure before parallelizing further.** With blocking waits, CPU time divided by wall time is the number of cores that do work. Sample the
+  stacks, find the serial or waiting part from that, and parallelize that part.
+- **A failed run is reported as failed.** A chain of commands does not end in a step that prints a result file of an earlier run.
