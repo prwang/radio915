@@ -1,0 +1,18 @@
+# started on Mon Dec 14 23:21:51 2026
+
+
+ Performance counter stats for 'sudo -n -u ubuntu env OMP_WAIT_POLICY=passive GOMP_SPINCOUNT=0 KMP_BLOCKTIME=0 OMP_NUM_THREADS=16 /home/ubuntu/tx915_stage_PRDs/src/em/cache/mumps_ports /home/ubuntu/tx915_stage_PRDs/src/em/cache/sys 0 45000 0':
+
+      225411042128      cycles:u                                                                (50.12%)
+        3424707522      r03:u                                                                   (50.27%)
+        3388053582      r17:u                                                                   (50.09%)
+                 0      r37:u                                                                   (33.11%)
+      163280642513      r13:u                                                                   (33.12%)
+           5478839      r2D:u                                                                   (33.42%)
+
+      15.738984365 seconds time elapsed
+
+      77.679651000 seconds user
+      34.015359000 seconds sys
+
+

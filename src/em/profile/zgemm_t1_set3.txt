@@ -1,0 +1,18 @@
+# started on Mon Dec 14 23:21:17 2026
+
+
+ Performance counter stats for 'sudo -n -u ubuntu env OMP_WAIT_POLICY=passive GOMP_SPINCOUNT=0 KMP_BLOCKTIME=0 OMP_NUM_THREADS=1 /tmp/claude-1000/s/841789564423/scratchpad/peak':
+
+        5806081393      cycles:u                                                                (50.00%)
+          20314490      r03:u                                                                   (50.03%)
+          37916996      r17:u                                                                   (50.07%)
+                 0      r37:u                                                                   (33.39%)
+        3511438747      r13:u                                                                   (33.32%)
+              8407      r2D:u                                                                   (33.28%)
+
+       1.859924828 seconds time elapsed
+
+       1.855215000 seconds user
+       0.004416000 seconds sys
+
+
