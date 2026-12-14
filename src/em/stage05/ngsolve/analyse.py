@@ -92,7 +92,7 @@ for nm, ms in sets.items():
 json.dump(store, open(os.path.join(HERE, f"results/stage05_network.json"), "w"), indent=1)
 for nm, tag in (("EM, 0.45 nH total", "esl_total"), ("EM, 0.45 nH added", "esl_added")):
     with open(os.path.join(HERE, f"results/stage05_{tag}.s2p"), "w") as fh:
-        fh.write(f"! Stage 05 output network, NGSolve order 2, adaptive mesh. Port 1: drain to both source lands. Port 2: 50 ohm coax. {nm}.\n# GHZ S RI R 50\n")
+        fh.write(f"! Stage 05 output network, NGSolve order 2, adaptive mesh. Port 1: drain to both source lands. Port 2: board edge, 50 ohm line to ground plane. {nm}.\n# GHZ S RI R 50\n")
         for fi, m in zip(F, sets[nm]):
             s = s_of(m)
             fh.write(f"{fi/1e9:.6f} " + " ".join(f"{v.real:.8e} {v.imag:.8e}" for v in (s[0, 0], s[1, 0], s[0, 1], s[1, 1])) + "\n")

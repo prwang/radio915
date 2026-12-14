@@ -3,8 +3,7 @@
 Formulation (exp(+jwt), E in V/mm): curl curl E - k0^2 er (1 - j tand) E = -j w mu0 J, with
   copper, ground    surface impedance (rough + j) sqrt(w mu0 / 2 sigma); copper is 35 um thick and meshed as a hollow solid
   outer faces       first-order absorbing condition
-  P2                matched annular sheet, eta0/sqrt(er): an exact match to the TEM wave of the coax
-  ports             current sheet J = I/w along the port; the voltage is the mean over the port width of the line integral of E
+  ports             (P2: vertical sheet on the board edge, ground plane to 50 ohm line) current sheet J = I/w along the port; the voltage is the mean over the port width of the line integral of E
 All frequency dependence is in four scalars, so the matrices are assembled once. One factorisation per frequency serves all ports.
 
 Mesh: adaptive, as in HFSS. The start mesh has no size limit except what the geometry forces. Each pass solves all 8 ports at the adaption
@@ -46,7 +45,8 @@ def start_mesh():
         mesh = ng.Mesh(geo.GenerateMesh(maxh=15, grading=0.9, curvaturesafety=1.0, segmentsperedge=0.3))
     mesh.Curve(2)
     want = {n: sum(p.area for p, *_ in v) for n, v in lay["ports"].items()}
-    want["P2"] = math.pi * (g.SHIELD_R**2 - g.PIN_R**2)
+    w2, h2 = g.p2_sheet(lay)
+    want["P2"] = w2 * h2
     got = {n: ng.Integrate(1, mesh, ng.BND, definedon=mesh.Boundaries(n)) for n in want}
     # bare laminate surface: everything at z = 0 that is neither copper nor a port sheet
     foot = (lay["x_edge"] - info["x0"]) * (info["y1"] - info["y0"])
@@ -57,17 +57,17 @@ def start_mesh():
     print(f"start mesh: {mesh.ne} tetrahedra; port and laminate areas " + ("PASS" if not bad else f"FAIL {bad}"), flush=True)
     if bad:
         sys.exit(1)
-    meta = dict(ports={n: [(list(d), w) for _, d, w, _ in v] for n, v in lay["ports"].items()}, zc=info["zc"], ratio=g.SHIELD_R / g.PIN_R, er_coax=g.COAX["er"], er=g.ER, tand=g.TAND)
+    meta = dict(ports={n: [(list(d), w) for _, d, w, _ in v] for n, v in lay["ports"].items()}, w2=w2, er=g.ER, tand=g.TAND)
     return mesh, meta
 
 
 def assemble(mesh, meta, order=2):
     """The four matrices on one sparsity pattern (lower triangle) and the port vectors, written for mumps_ports."""
     import ngsolve as ng
-    from ngsolve import CF, BilinearForm, LinearForm, HCurl, curl, dx, ds, y, z
+    from ngsolve import CF, BilinearForm, LinearForm, HCurl, curl, dx, ds, y
     t0 = time.time()
-    er = mesh.MaterialCF({"air": 1.0, "sub": meta["er"] * (1 - 1j * meta["tand"]), "ptfe": meta["er_coax"]})
-    nb = mesh.BoundaryCF({"abc_air": 1.0, "abc_sub": math.sqrt(meta["er"]), "P2": math.sqrt(meta["er_coax"])}, default=0)
+    er = mesh.MaterialCF({"air": 1.0, "sub": meta["er"] * (1 - 1j * meta["tand"])})
+    nb = mesh.BoundaryCF({"abc_air": 1.0, "abc_sub": math.sqrt(meta["er"])}, default=0)
     with ng.TaskManager():
         fes = HCurl(mesh, order=order, complex=True, type1=True)          # first-kind Nedelec elements
         u, v = fes.TnT()
@@ -84,7 +84,7 @@ def assemble(mesh, meta, order=2):
             return key[o], val[o]
 
         def add_unused(key, val):
-            """Unknowns on the part of the flange sheet that lies inside the pin touch no tetrahedron: give them a unit diagonal."""
+            """Unknowns on the part of a port sheet or face that touch no tetrahedron: give them a unit diagonal."""
             n = fes.ndof
             used = np.zeros(n, bool)
             used[key // n] = used[key % n] = True
@@ -95,7 +95,7 @@ def assemble(mesh, meta, order=2):
 
         key, kv = add_unused(*lower(curl(u) * curl(v) * dx + 0.0 * u * v * dx))
         parts = {"K": kv}
-        for nm, form in (("M", er * u * v * dx), ("S", u.Trace() * v.Trace() * ds("cu|gnd|body")), ("B", nb * u.Trace() * v.Trace() * ds("abc_air|abc_sub|P2"))):
+        for nm, form in (("M", er * u * v * dx), ("S", u.Trace() * v.Trace() * ds("cu|gnd")), ("B", nb * u.Trace() * v.Trace() * ds("abc_air|abc_sub"))):
             k2, v2 = lower(form)
             at = np.searchsorted(key, k2)
             assert np.array_equal(key[np.minimum(at, len(key) - 1)], k2), "patterns differ"
@@ -105,9 +105,8 @@ def assemble(mesh, meta, order=2):
         rhs = []
         for nm in PORTS:
             b = LinearForm(fes)
-            if nm == "P2":                                         # 1 A, from shield (-) to pin (+)
-                r2 = y * y + (z - meta["zc"]) ** 2
-                b += CF((0, -y, -(z - meta["zc"]))) / (2 * math.pi * r2) * v.Trace() * ds("P2")
+            if nm == "P2":                                         # 1 A, from the ground plane (-) up to the 50 ohm line (+)
+                b += CF((0, 0, 1 / meta["w2"])) * v.Trace() * ds("P2")
             else:
                 prt = meta["ports"][nm]
                 wt = sum(p[1] for p in prt)
@@ -139,12 +138,7 @@ def solve(mesh, meta, freqs, eps=0.0):
     zl = 1j * w[:, None, None] * MU0 * q                             # V = -b.E and E = -j w mu0 A^-1 b
     recip = max(np.abs(z - z.T).max() / np.abs(z).max() for z in zl)
     y = np.array([np.linalg.inv((z + z.T) / 2) for z in zl])
-    y[:, 1, 1] -= 1 / coax_z0(meta)                                  # remove the matched sheet of P2
     return y, fes, recip
-
-
-def coax_z0(meta):
-    return 376.730313 / math.sqrt(meta["er_coax"]) * math.log(meta["ratio"]) / (2 * math.pi)
 
 
 def s50(y):
@@ -156,7 +150,7 @@ def refine(mesh, meta, fes):
     """Mark and bisect the tetrahedra that carry SHARE of the squared error at the first adaption frequency."""
     import ngsolve as ng
     k0 = 2 * math.pi * F_ADAPT[0] * 1e9 / C0
-    er = mesh.MaterialCF({"air": 1.0, "sub": meta["er"], "ptfe": meta["er_coax"]})
+    er = mesh.MaterialCF({"air": 1.0, "sub": meta["er"]})
     x = np.fromfile(os.path.join(HERE, "cache/sys/x0.bin"), complex).reshape(len(PORTS), fes.ndof)
     err = np.zeros(mesh.ne)
     with ng.TaskManager():
@@ -207,7 +201,7 @@ def main():
     print("ADAPTION " + ("CONVERGED" if good >= 2 else "NOT CONVERGED"), flush=True)
     mesh.ngmesh.Save(os.path.join(HERE, f"cache/{TAG}.vol"))
     y, fes, recip = solve(mesh, meta, F_SWEEP)
-    np.savez_compressed(os.path.join(HERE, "results/stage05_8port_Y.npz"), f=np.array(F_SWEEP) * 1e9, Y=y, ports=PORTS, z_coax=coax_z0(meta), ndof=fes.ndof, tets=mesh.ne, recip=recip)
+    np.savez_compressed(os.path.join(HERE, "results/stage05_8port_Y.npz"), f=np.array(F_SWEEP) * 1e9, Y=y, ports=PORTS, ndof=fes.ndof, tets=mesh.ne, recip=recip)
     json.dump(dict(f_adapt_ghz=F_ADAPT, ds_max=DS_MAX, converged=good >= 2, passes=hist, seconds=time.time() - t0), open(os.path.join(HERE, "results/adaption.json"), "w"), indent=1)
     print(f"whole run {time.time()-t0:.0f} s")
 

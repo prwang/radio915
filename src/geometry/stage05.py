@@ -2,11 +2,11 @@
 
 The copper is the output of build() in src/prototypes/output_network_printed.py, the program that draws stage05_layout.png, evaluated
 at the stored design values. This file adds what that drawing does not contain: the lands under the four bumps, the tabs
-that join the source bumps to their ground pads, the vias and the coax launch.
+that join the source bumps to their ground pads, and the vias.
 
 Ports (all lumped):
   P1  drain land to the two source lands: two sheets, one along each die edge, driven in parallel by one voltage
-  P2  annulus between pin and shield at the end of the 50 ohm coax
+  P2  vertical sheet on the board edge, as wide as the 50 ohm line: from the ground plane (-) up to the line (+)
   CH C2 C3 C4 CB CBY   the gap under each capacitor. They stay open ports of the field solution; capacitors are attached afterwards.
 Units mm; origin at the die centre, +x toward the antenna; z = 0 is the top of the laminate.
 """
@@ -21,9 +21,6 @@ from shapely.ops import unary_union
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))          # src/
 PAR = yaml.safe_load(open(os.path.join(ROOT, "params/stage05.yaml")))
 H_SUB, ER, TAND, B = 0.762, 2.65, 0.003, 0.45 / math.sqrt(2)          # PRD 00 section 2; bump offset of the die rotated by 45 degrees
-COAX = PAR["coax"]
-PIN_R = COAX["pin_d_mm"] / 2
-SHIELD_R = PIN_R * math.exp(COAX["z0_ohm"] * math.sqrt(COAX["er"]) / 59.9585)
 
 
 def diamond(x, y):
@@ -67,81 +64,69 @@ def layout():
     return dict(shapes=s, copper=copper, ports=ports, vias=vias, x_edge=s["50 ohm line"].bounds[2], values=res["values"], result=res)
 
 
-def solid(lay):
-    """OCC model: materials 'air', 'sub', 'ptfe'; boundaries 'cu', 'gnd', 'body', 'abc_air', 'abc_sub' and the ports."""
-    from netgen.occ import Box, Cylinder, Face, Glue, Pnt, Segment, Wire, X, Z
-    t, xe, zc = PAR["copper_mm"], lay["x_edge"], PAR["copper_mm"] + COAX["tab_mm"][2] / 2
+def p2_sheet(lay):
+    """Width and height of P2 [mm]: the width of the 50 ohm line, and the laminate thickness."""
+    b = lay["shapes"]["50 ohm line"].bounds
+    return b[3] - b[1], H_SUB
 
-    def face(poly, z=0.0):
-        ring = lambda cs: Wire([Segment(Pnt(*a, z), Pnt(*b, z)) for a, b in zip(cs[:-1], cs[1:])])
-        f = Face(ring(list(poly.exterior.coords)))
+
+def solid(lay):
+    """OCC model: materials 'air', 'sub'; boundaries 'cu', 'gnd', 'abc_air', 'abc_sub' and the ports. The board ends at x_edge; air continues beyond it."""
+    from netgen.occ import Box, Cylinder, Face, Glue, Pnt, Segment, Wire, Z
+    from shapely.geometry import Point
+    t, xe = PAR["copper_mm"], lay["x_edge"]
+
+    def wire_face(pts):
+        return Face(Wire([Segment(Pnt(*a), Pnt(*b)) for a, b in zip(pts[:-1], pts[1:])]))
+
+    def face(poly):
+        f = wire_face([(*a, 0) for a in poly.exterior.coords])
         for i in poly.interiors:
-            f = f - Face(ring(list(i.coords)))
+            f = f - wire_face([(*a, 0) for a in i.coords])
         return f
 
-    polys = list(lay["copper"].geoms) if hasattr(lay["copper"], "geoms") else [lay["copper"]]
     cond = None
-    for p in polys:
+    for p in lay["copper"].geoms:
         e = face(p).Extrude(t * Z)
         cond = e if cond is None else cond + e
-    tl, tw, th = COAX["tab_mm"]
-    cond = cond + Box(Pnt(xe - tl, -tw / 2, t), Pnt(xe, tw / 2, t + th))
     via = None
     for vx, vy in lay["vias"]:
         c = Cylinder(Pnt(vx, vy, -H_SUB), Z, r=PAR["via_drill_mm"] / 2, h=H_SUB)
         via = c if via is None else via + c
-    pin = Cylinder(Pnt(xe, 0, zc), X, r=PIN_R, h=COAX["length_mm"])
-    shield = Cylinder(Pnt(xe, 0, zc), X, r=SHIELD_R, h=COAX["length_mm"])
-    for c in (cond, via, pin):
+    for c in (cond, via):
         c.faces.name = "cu"
     bx, m = lay["copper"].bounds, PAR["air_side_mm"]
-    x0, y0, y1, top = bx[0] - m, bx[1] - m, bx[3] + m, PAR["air_above_mm"]
-    air = Box(Pnt(x0, y0, 0), Pnt(xe, y1, top))
+    x0, y0, x1, y1, top = bx[0] - m, bx[1] - m, xe + m, bx[3] + m, PAR["air_above_mm"]
     sub = Box(Pnt(x0, y0, -H_SUB), Pnt(xe, y1, 0))
-    air.faces.name, sub.faces.name = "abc_air", "abc_sub"
-    air.faces.Min(Z).name = sub.faces.Max(Z).name = "interface"
-    sub.faces.Min(Z).name = "gnd"
-    shield.faces.name = "body"
-    shield.faces.Max(X).name = "P2"
-    air, sub, coax = air - cond, sub - via, shield - pin
-    air.mat("air"); sub.mat("sub"); coax.mat("ptfe")
-    fl = COAX["flange_mm"] / 2
-    flange = Face(Wire([Segment(Pnt(xe, *a), Pnt(xe, *b)) for a, b in (((-fl, -H_SUB), (fl, -H_SUB)), ((fl, -H_SUB), (fl, zc + fl)), ((fl, zc + fl), (-fl, zc + fl)), ((-fl, zc + fl), (-fl, -H_SUB)))]))
-    flange.faces.name = "body"
+    air = Box(Pnt(x0, y0, -H_SUB), Pnt(x1, y1, top)) - sub
+    air.faces.name = sub.faces.name = "interface"
+    air, sub = air - cond, sub - via
+    air.mat("air"); sub.mat("sub")
     sheets = []
     for nm, parts in lay["ports"].items():
         for poly, *_ in parts:
             f = face(poly)
             f.faces.name = nm
             sheets.append(f)
-    g = Glue([air, sub, coax, flange] + sheets)
-    # names after gluing, by position: what cannot be inherited is the board-edge plane, the copper undersides and the port sheets
-    from shapely.geometry import Point
+    w2, h2 = p2_sheet(lay)
+    f = wire_face([(xe, -w2 / 2, -h2), (xe, w2 / 2, -h2), (xe, w2 / 2, 0), (xe, -w2 / 2, 0), (xe, -w2 / 2, -h2)])
+    f.faces.name = "P2"
+    g = Glue([air, sub, f] + sheets)
     # bare laminate enclosed by copper and port sheets (between the +y source pad, the V_PA island, LF and the drain pad): not copper
     closed = unary_union([lay["copper"]] + [p.buffer(1e-6) for parts in lay["ports"].values() for p, *_ in parts])
     pockets = [Polygon(i) for p in (closed.geoms if hasattr(closed, "geoms") else [closed]) for i in p.interiors]
-    for f in g.faces:
+    near = lambda a, b: abs(a - b) < 1e-3
+    for f in g.faces:                                                  # names by position; curved via walls keep "cu"
         (ax, ay, az), (cx, cy, cz) = f.bounding_box
-        near = lambda a, b: abs(a - b) < 1e-3
         c = f.center
-        if near(ax, xe) and near(cx, xe):
-            if az > -1e-3 and cz < t + 1e-3:
-                f.name = "cu"                                     # end face of the 50 ohm trace, seen from the coax
-            elif max(abs(ay), abs(cy)) > fl + 1e-3:
-                f.name = "abc_air" if c.z > 0 else "abc_sub"
-            elif max(abs(ay), abs(cy)) > SHIELD_R + 1e-3 or cz < -H_SUB + 1e-3:
-                f.name = "body"
-            else:
-                f.name = "interface"                              # the opening of the coax
+        same = lambda q: Point(c.x, c.y).distance(q.centroid) < 1e-3 and abs(f.mass - q.area) < 1e-3
+        if near(az, cz) and near(az, -H_SUB):
+            f.name = "gnd" if c.x < xe else "abc_air"
+        elif (near(ax, cx) and (near(ax, x0) or near(ax, x1))) or (near(ay, cy) and (near(ay, y0) or near(ay, y1))) or (near(az, cz) and near(az, top)):
+            f.name = "abc_sub" if cz < 1e-3 and cx < xe + 1e-3 else "abc_air"
+        elif near(ax, cx) and near(ax, xe) and cz < 1e-3:              # end face of the laminate
+            f.name = "P2" if near(f.mass, w2 * h2) and near(c.y, 0) else "interface"
         elif near(az, 0) and near(cz, 0):
-            name = None
-            for nm, parts in lay["ports"].items():
-                for poly, *_ in parts:
-                    if Point(c.x, c.y).distance(poly.centroid) < 1e-3 and abs(f.mass - poly.area) < 1e-3:
-                        name = nm
-            if name is None:
-                big = cx - ax > 0.9 * (xe - x0)
-                bare = big or any(Point(c.x, c.y).distance(q.centroid) < 1e-3 and abs(f.mass - q.area) < 1e-3 for q in pockets)
-                name = "interface" if bare else "cu"
-            f.name = name
-    return g, dict(zc=zc, x0=x0, y0=y0, y1=y1, top=top)
+            port = [nm for nm, parts in lay["ports"].items() if any(same(q) for q, *_ in parts)]
+            f.name = port[0] if port else "interface" if cx - ax > 0.9 * (xe - x0) or any(same(q) for q in pockets) else "cu"
+    return g, dict(x0=x0, y0=y0, y1=y1, x1=x1, top=top)

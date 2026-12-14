@@ -1,5 +1,5 @@
 """Pictures of the stage 05 EM model: results/stage05_em_layout.png (top view with the ports) and results/stage05_em_3d.png
-(3D view of the meshed copper, vias and coax). Run before any solve, and look at the pictures: python3 render.py   (builds the start mesh only)"""
+(3D view of the meshed copper and vias), results/stage05_em_p2.png (P2 on the board edge). Run before any solve, and look at the pictures: python3 render.py   (builds the start mesh only)"""
 import json, os, sys
 import numpy as np
 import matplotlib
@@ -34,23 +34,20 @@ def base(ax):
 fig, (ax, az) = plt.subplots(1, 2, figsize=(16, 9), width_ratios=[2.1, 1])
 base(ax); base(az)
 xe = lay["x_edge"]
-L = g.COAX["length_mm"]
-ax.add_patch(Rectangle((xe, -g.SHIELD_R), L, 2 * g.SHIELD_R, fc="#e9e3f3", ec="k", lw=0.8, zorder=1.5))
-ax.add_patch(Rectangle((xe, -g.PIN_R), L, 2 * g.PIN_R, fc="#d9b33c", ec="k", lw=0.8, zorder=3))
-ax.add_patch(Rectangle((xe - g.COAX["tab_mm"][0], -g.COAX["tab_mm"][1] / 2), g.COAX["tab_mm"][0], g.COAX["tab_mm"][1], fc="#d9b33c", ec="k", lw=0.8, zorder=3))
-for s in (1, -1):
-    ax.plot([xe + L] * 2, [s * g.PIN_R, s * g.SHIELD_R], color=P2C, lw=6, solid_capstyle="butt", zorder=6)
+w2, h2 = g.p2_sheet(lay)
+ax.add_patch(Rectangle((xe, -9), 9, 18, fc="white", ec="none", zorder=1))
+ax.plot([xe, xe], [-w2 / 2, w2 / 2], color=P2C, lw=6, solid_capstyle="butt", zorder=6)
 ax.axvline(xe, color="k", ls="--", lw=0.8)
-ax.text(xe + L / 2, g.SHIELD_R + 0.2, "P2: lumped port\nin the 50 Ω coax", color=P2C, ha="center", fontsize=11, weight="bold")
+ax.text(xe + 0.25, 0, "P2: lumped port\non the board edge,\n50 Ω line to\nlayer 2 ground", color=P2C, va="center", fontsize=11, weight="bold")
 ax.text(xe - 0.1, -5.3, "board edge", ha="right", fontsize=9)
 ax.annotate("P1: lumped port,\ndrain to both sources", (0.16, -0.2), (-3.3, -2.7), color=P1C, fontsize=11, weight="bold", arrowprops=dict(arrowstyle="->", color=P1C), zorder=9)
 off = {"CH": (0.3, 0), "C2": (0.3, 0), "C3": (0.3, 0), "C4": (-1.15, 0), "CB": (-0.55, 0.75), "CBY": (-1.35, 0.0)}
 for n, t in lab.items():
     c = lay["ports"][n][0][0].centroid
     ax.text(c.x + off[n][0], c.y + off[n][1], t, color=CAPC, fontsize=8.5, va="center", zorder=9)
-for t, x, y in (("gate", -3.1, 0.25), ("V_PA", -2.5, 2.45), ("LF", 0.4, 3.75), ("T1", 3.0, 0.25), ("L2", 6.1, -1.9), ("L3", 9.1, -2.4), ("50 Ω", 11.0, 0.72)):
+for t, x, y in (("gate", -3.1, 0.25), ("V_PA", -2.5, 2.45), ("LF", 0.4, 3.75), ("T1", 3.0, 0.25), ("L2", 6.1, -1.9), ("L3", 9.1, -2.4), ("50 Ω", 11.6, -0.1)):
     ax.text(x, y, t, fontsize=10, zorder=9)
-ax.set_xlim(-3.7, xe + L + 0.6); ax.set_ylim(-5.6, 6.6); ax.set_ylabel("y (mm)"); ax.set_title("Stage 05 EM model, top view. Blue: capacitor sites (internal ports). Ground plane solid on layer 2.", fontsize=11)
+ax.set_xlim(-3.7, xe + 3.6); ax.set_ylim(-5.6, 6.6); ax.set_ylabel("y (mm)"); ax.set_title("Stage 05 EM model, top view. Blue: capacitor sites (internal ports). Ground plane solid on layer 2.", fontsize=11)
 for nm, (x, y) in {"G": (-g.B, 0), "D": (g.B, 0), "S": (0, g.B), "S ": (0, -g.B)}.items():
     az.text(x, y, nm.strip(), ha="center", va="center", fontsize=13, weight="bold", zorder=9)
 for p, d, w, l in lay["ports"]["P1"]:
@@ -81,9 +78,12 @@ for n, t in tri.items():
 x0 = lay["copper"].bounds[0] - 0.6
 pl.add_mesh(pv.Box((x0, xe, -5, 7, -g.H_SUB, -0.002)), color="#7fae8a", opacity=0.22)
 pl.add_mesh(pv.Box((x0, xe, -5, 7, -g.H_SUB - 0.035, -g.H_SUB)), color="#b87333", opacity=1)
-pl.add_mesh(pv.Cylinder((xe + L / 2, 0, g.PAR["copper_mm"] + g.COAX["tab_mm"][2] / 2), (1, 0, 0), g.SHIELD_R, L, capping=False), color="#8d8d99", opacity=0.25)
 pl.set_background("white")
 pl.camera_position = [(1.0, -15.5, 14.5), (5.8, 0.6, -0.4), (0, 0, 1)]
 pl.camera.zoom(1.0)
 pl.screenshot(os.path.join(out, "stage05_em_3d.png"))
+pl.camera_position = [(xe + 6.5, -4.5, 2.6), (xe - 0.6, 0.1, -0.35), (0, 0, 1)]
+pl.camera.zoom(1.3)
+pl.render()
+pl.screenshot(os.path.join(out, "stage05_em_p2.png"))
 print("pictures written")
