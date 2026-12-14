@@ -1,0 +1,25 @@
+EPC2038 class F final. Load sized at V_PA = 8.04 V with RDS(on) max 3.3 ohm: R_L = 48.0 ohm
+VRM: R1 = 187 k, R2 = 20.0 k -> 8.28 V; window 8.05 ... 8.51 V forced PWM, ... 8.68 V power save (TPS63070 output range ends at 9.0 V)
+  V_PA   RDS(on)   P_ant[dBm]  I_dc[mA]  I_pk[mA]  knee[V]  Vds_pk[V]  ideal drain eff[%]
+  8.04   3.3 max    28.00       106       334     1.10     14.98         78.3
+  8.04   2.1 typ    28.44       112       351     0.74     15.34         82.4
+  8.05   3.3 max    28.01       106       334     1.10     14.99         78.3
+  8.05   2.1 typ    28.45       112       352     0.74     15.36         82.4
+  8.28   3.3 max    28.26       109       344     1.13     15.43         78.3
+  8.28   2.1 typ    28.70       115       362     0.76     15.80         82.4
+  8.68   3.3 max    28.66       115       360     1.19     16.17         78.3
+  8.68   2.1 typ    29.11       121       379     0.80     16.56         82.4
+Limits: peak current 379 mA of 500 mA (76 %); peak VDS 16.6 V of 100 V
+Dissipation at 70 % drain efficiency: 336 mW -> junction rise 34 K at RthJA 100 K/W
+Dissipation at 75 % drain efficiency: 262 mW -> junction rise 26 K at RthJA 100 K/W
+Dissipation at 80 % drain efficiency: 196 mW -> junction rise 20 K at RthJA 100 K/W
+
+Die and bump inductance bounded from the 0.9 x 0.9 mm footprint (bumps at 0.45 mm pitch, pads 0.23 mm; bump stack 0.2 mm assumed):
+  bump pair (drain next to source): 0.11 nH; lateral path on the die: at most 0.14 nH; sum at most 0.25 nH
+  carried as 0.15 nH, range 0 ... 0.3 nH: +/-j0.9 ohm at f0, +/-j2.6 ohm at 3f against R_L = 48 ohm
+  bump pad to ground through the board: 1.3 fF (negligible)
+  board between the drain bump and the junction of CH, LF and T1: 0.20 nH (layout, replaced by the 3D model)
+  series inductance in the network program: L_PKG = 0.35 nH, range 0.20 ... 0.50 nH
+Output capacitance for a 0 ... 16 V swing, bounded from QOSS = 134 pC, COSS(50 V) = 1.6 pF, COSS(TR) = 2.7 pF:
+  2.70 ... 4.98 pF; design value 3.84 pF +/-30 %; reactance 45.3 ohm at f0, 15.1 ohm at 3f; R_L w0 C_OUT = 1.06
+  The network program carries both ranges.

@@ -1,0 +1,114 @@
+# Rules for every program in `src/` and every document of this package
+
+These rules are binding. They were set by the project owner on 13 December 2026 after an agent wasted most of a
+session waiting on slow programs. A program or a command that breaks one of them is a failed program: fix the
+program, do not wait for it.
+
+## 1. Hard time limit: 45 seconds
+
+- **Every run of a design or optimisation program finishes inside 45 s of wall-clock time, in total.** That is the
+  whole process: model set-up and compilation, every optimiser call, every field solution, reports and drawings.
+- **Run it under a hard limit, in the foreground:** `timeout 45 python3 <program>.py`. Never a longer `timeout`,
+  never `nohup` or `&`, never `sleep` followed by reading a log, never several runs chained in one command so that
+  the command takes longer than 45 s.
+- Inside the program, all optimiser calls share **one** budget of 45 s (`BUDGET` in `output_network_printed.py`).
+  When the budget is used up the program stops and reports the best point it has; it does not start another search.
+- If a run does not finish in 45 s, the cause is one of: a search that is too wide, a start point that is not good
+  enough, gradients by finite differences, or a list being scanned. Remove the cause. Do not raise the limit.
+- A slow step that is not an optimiser (for example a first-time compilation) is cached on disk so that the next
+  run is fast. It is not an excuse for a longer limit.
+
+## 2. Everything printed is a continuous variable, with automatic differentiation
+
+- **Every printed dimension that can vary continuously is a continuous variable of the optimiser:** trace lengths,
+  trace widths, gaps, the inductance and width of every printed inductor, loop sizes, positions.
+- **Gradients come from automatic differentiation** (JAX, double precision): the exact gradient of the objective and
+  the exact Jacobian of the constraints. No finite differences.
+- **The optimiser is local**, from a start point that is written in the program with its origin stated, inside narrow
+  bounds. No global search, no random multi-start, no evolution strategy.
+- **List scanning is allowed only for what is bought in steps or is a choice of structure:** capacitor values (E24)
+  and the topology. Keep even these scans as small as possible: fix one capacitor at a time and re-optimise every
+  other variable, instead of trying combinations.
+- The field solver (`meander_inductor.py`) is not differentiated. It calibrates the differentiable model at the
+  current point, and the optimiser runs again from the last values until the calibration stops moving.
+
+## 3. What went wrong on 13 December 2026: do not repeat
+
+Each of these was done in this project and cost minutes for nothing.
+
+| What was done | Why it was wrong | What to do instead |
+|---|---|---|
+| `meander_inductor.py` survey: 6 trace widths × 3 gaps × up to 11 leg counts × 3 shapes × 2 inductances, each sized by repeated field solutions. About 6 minutes, started with `nohup … &` and polled with `sleep 100` and a 580 s wait | A list scan over printed dimensions | Width, gap and size are continuous variables of one optimisation |
+| `differential_evolution(…, popsize=14, maxiter=220)` over 13 variables with wide bounds (for example L2 from 5 to 11 nH, CB from 8 to 47 pF). It ran for more than 4 minutes and was killed | A global search over wide ranges | A stated start point, narrow bounds, a local optimiser |
+| Reading "45 s limit" as 45 s per optimiser call: global search 45 s + local 45 s + E24 stage 45 s per iteration, then `sleep 150`, `sleep 200`, `sleep 270` to wait for it | The limit is for the run as a whole | One 45 s budget shared by every optimiser call |
+| An "explore" script: 7 model variants × 10 random starts of a least-squares search, about 3 minutes | Random multi-start | Local optimiser from the stated start point |
+| Trace widths tried by hand as lists over separate runs: `for w in "0.35 0.30 0.30" "0.40 0.35 0.35" "0.40 0.25 0.25"`, then `"0.60 0.25 0.25" "0.80 0.25 0.25"`, about 18 s each | A list scan over a printed dimension, by hand | Widths are variables: the optimiser chose 0.463, 0.173 and 0.193 mm in 1.1 s |
+| SLSQP with finite-difference gradients: 8 to 11 s of optimiser time per run, with a 21-condition constraint vector re-evaluated for every variable | Finite differences | Automatic differentiation: the same run took 1.1 s in 12 calls |
+| E24 rounding by trying all 16 combinations of the two nearest values of four capacitors, each re-optimised | A combination scan | One capacitor at a time, nearest to a standard value first |
+| Commands wrapped in `timeout 280`, `timeout 300`, `timeout 200` three times in one loop, and tool time limits of 590 s | A long limit hides a failed program | `timeout 45`, one run per command |
+| Three limit variants chained in one shell loop (`for opt in "2f=-50" "2f=-55" "2f=-60"`), up to 600 s, pushed to the background | A scan by hand, and far beyond the limit | One question, one run, 45 s |
+
+## 4. The frequency mask is a design goal at nominal values
+
+- **The harmonic and spectral limits are met at the nominal values of the parts and dimensions.** That is the design goal, and it
+  is what the optimiser is constrained to.
+- **Do not constrain or re-shape the design on theoretical worst corners** (capacitor tolerance corners, Monte-Carlo unit spread,
+  stacked tolerances) **before measured samples exist.** Such corners are estimates of estimates; designing to them early costs loss,
+  area and margin for a problem that may not be there. On 13 December 2026 an agent did exactly this: it added 48 tolerance samples
+  as constraints, then lowered a limit (2f from -70 to -50 dBc) to make them feasible. Both were reverted.
+- **Never change a limit to make a design pass.** A limit changes only when the owner says so.
+- A tolerance run is still made and **reported**, as information for the first samples. It is not a constraint and not a pass/fail.
+- One robustness is kept because the owner asked for it by name: the harmonics must not depend on the self-resonance or stray
+  capacitance of an inductor, so the mask must also hold with the printed loops' stray capacitance 20 % above and below its
+  computed value.
+- When samples have been measured, their spread replaces the estimates, and only then is the design adjusted for it.
+
+## 5. Documents describe the current design, and nothing else
+
+Set by the project owner on 14 December 2026, in these words: "adding a lazy 'superseded section' statement is NEVER
+an acceptable way of editing the documents. The reconciled document means EVERY paragraph is about THE CURRENT design
+UNAMBIGUOUSLY."
+
+- **Every paragraph, table row, picture, file name and program comment is about the current design.** A reader who
+  opens any file at any line must not be able to mistake an old design for the current one.
+- **Never mark old text and leave it.** "Superseded by section X", "no longer used", "kept as a record", "see the new
+  section below" are not edits. Neither is a new section appended after the old one, or a status note stacked on
+  text that still describes the old design.
+- **When the design changes, rewrite every place that states the old design, and delete what is no longer true:**
+  the stage PRD (interfaces, tasks, acceptance criteria, bench plan, deliverables, open questions, not only the
+  section that changed), the system PRD, the other stages' interface tables, both README files, the bill of
+  materials, the parts log, the program docstrings and comments, `run_all.sh`, the pictures, and the design doc.
+- **No history in a design document.** No "earlier versions said", "corrected on", "replaced on", "the old network
+  gave". Old designs are not kept in the package, in a `legacy/` folder or anywhere else.
+- **A number computed for an old design is not a number of this design.** Recompute it or remove it. If it cannot be
+  recomputed now, it is one open task in the stage's task list, with no old result beside it.
+- **A program of the current design does not import, or copy a constant from, a program of an old design.** Numbers
+  that pass from one program to another are read from the producing program's result file.
+- **One choice per part.** "Printed or wirewound", "A or B" is not a design: decide, compute, write the one choice.
+- **The deliverable is the zip.** Check the built zip, not the working folder (checklist item 8).
+
+Negative examples, 13 and 14 December 2026:
+
+| What was done | Why it is wrong |
+|---|---|
+| PRD 05 got a new section for the printed network and a banner "Superseded ... sections 4.3 to 4.7 are kept as the record" | Five sections of the old network stayed; the tasks, acceptance criteria, deliverables and open questions still asked for the old parts and their 3D model |
+| Bill of materials rows marked "No longer used" | A bill of materials lists what is used |
+| README: a paragraph announcing the printed network on top of a stage table that still listed the old parts | Two statements about one stage, one of them false |
+| The new design program imported the old one; the drive program kept `Z3 = 338.0` with a comment naming the old program | Results of the current design depended on an old design's code and on one of its numbers |
+| Design doc: "The tuning ranges ... were computed for an earlier version and have not been re-run" | A paragraph about an old design; the tuning ranges of the current design were simply missing |
+| The zip was rebuilt and sent after a search of the working folder for a few numbers | The old pictures, programs, results and sections were all still inside |
+
+## 6. Before running anything, and before sending anything
+
+1. Does the run finish in 45 s? If you are not sure, it does not: make it smaller first.
+2. Is any printed dimension fixed or scanned by a list? Make it a variable.
+3. Is the start point written down with its origin, and are the bounds narrow?
+4. Is the command `timeout 45 python3 …`, in the foreground, one run?
+5. Are the limits the owner's limits, applied at nominal values, with no tolerance corner among the constraints?
+6. Does the run end with `RESULT: PASS`, and have you looked at the drawing it wrote? A design is not reported, and no document is updated, from a run that printed `CLEARANCE VIOLATION` or `RESULT: FAIL`. Negative example, 13 December: a drawing with the 50 Ω line 0.109 mm from the L3 loop was about to be published; the placement rule was fixed and the violation made fatal.
+
+7. After a design change: have you listed the terms of the old design (part numbers, values, file names, section
+   numbers, element names) and rewritten every file that contains one? Is every "or" between two parts decided?
+8. Before sending the zip: unpack the built zip into an empty folder and search it for the old design's terms and for
+   "supersed", "no longer", "earlier", "legacy", "replaced". Only this file may match. Then run the programs that
+   were touched, from the unpacked copy.

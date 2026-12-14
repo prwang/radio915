@@ -1,0 +1,98 @@
+"""Operating point of the class F final with one EPC2038 (100 V eGaN FET die, 0.9 x 0.9 mm).
+
+Design basis: open datasheet data only (EPC2038 datasheet, rev. July 2023). No S-parameters and no
+nonlinear model are used: the passives follow from the load line, the output capacitance and a
+bound on the die and bump parasitics taken from the 0.9 mm footprint.
+  * Class F with 3rd-harmonic peaking (Raab): V1 = (2/sqrt(3)) (V_PA - Vk); half-sine current,
+    I1 = (pi/2) I_dc, I_pk = pi I_dc; knee Vk = RDS(on) x I_pk.
+  * The load is sized for +28.0 dBm at V_PA_SIZING (just below the lowest VRM voltage) with the
+    MAXIMUM RDS(on), so the specification holds for every part; a typical part gives more.
+  * VRM: TI TPS63070, set-point 0.8 V x (1 + 187k / 20.0k) = 8.28 V; window from the feedback accuracy
+    (+/-1 % forced PWM, -1/+3 % power save) and 1 % resistors. Its output range ends at 9 V.
+Datasheet: RDS(on) 2.1 ohm typ / 3.3 max (VGS 5 V, 0.05 A, 25 degC); ID 0.5 A continuous and pulsed;
+VDS 100 V; VGS 6 V max; VGS(th) 1.7 V typ; COSS 1.6 pF at 50 V, COSS(TR) 2.7 pF (0-50 V);
+CISS 7-8.4 pF; RG 4.8 ohm; RthJA 100 K/W, RthJB 91 K/W.
+"""
+import numpy as np
+
+P_ANT_MIN, LOSS_DB = 0.631, 0.25        # +28.0 dBm at the antenna; output network + pads
+P_C = P_ANT_MIN * 10 ** (LOSS_DB / 10)
+V_FB, R1, R2, R_TOL = 0.8, 187e3, 20.0e3, 0.01
+V_PA_NOM = V_FB * (1 + R1 / R2)
+V_PA_SIZING = 8.04
+RON_TYP, RON_MAX, ID_MAX, VDS_MAX, V_VRM_MAX = 2.1, 3.3, 0.5, 100.0, 9.0
+# Output capacitance for a drain swing of 0.7 ... 16 V, bounded from datasheet numbers alone:
+#   COSS falls with voltage, so the charge-equivalent value over 0-16 V is at least the 0-50 V value (2.7 pF),
+#   and at most (QOSS - 1.6 pF x 34 V) / 16 V, because COSS stays >= 1.6 pF (its 50 V value) above 16 V.
+Q_OSS, C_OSS_50, C_TR_50, V_SWING = 134e-12, 1.6e-12, 2.7e-12, 16.0
+C_OUT_LO, C_OUT_HI = C_TR_50, (Q_OSS - C_OSS_50 * (50.0 - V_SWING)) / V_SWING
+C_OUT = 0.5 * (C_OUT_LO + C_OUT_HI)     # design value; the network program carries the whole range
+L_DIE = 0.15e-9                         # die metal + bumps (drain-source loop): mid value of the footprint bound 0 ... 0.3 nH
+L_BOARD = 0.20e-9                       # board: 0.28 mm neck from the drain bump plus the spread into the drain pad (layout of output_network_printed.py)
+L_PKG = L_DIE + L_BOARD                 # series inductance between the intrinsic drain and the junction of CH, LF and T1
+GAMMA_V = 2 / np.sqrt(3)
+
+
+def vpa_window(fb_tol):
+    k = 2 * R_TOL * (1 - V_FB / V_PA_NOM)
+    return V_PA_NOM * (1 + fb_tol[0] - k), V_PA_NOM * (1 + fb_tol[1] + k)
+
+
+V_PA_MIN, V_PA_MAX_PWM = vpa_window((-0.01, 0.01))
+V_PA_MAX = vpa_window((-0.01, 0.03))[1]
+
+
+def size_load(v_pa, ron, p_c=P_C):
+    """Load at the die for power p_c, with the knee set by ron and the peak current."""
+    vk = 0.5
+    for _ in range(100):
+        v1 = GAMMA_V * (v_pa - vk)
+        r_l = v1 ** 2 / (2 * p_c)
+        vk = 0.5 * vk + 0.5 * ron * np.pi * (v1 / r_l) / (np.pi / 2)
+    return r_l
+
+
+def point(v_pa, ron, r_l):
+    """Saturated operation into a fixed load."""
+    vk = 0.5
+    for _ in range(100):
+        v1 = GAMMA_V * (v_pa - vk)
+        i_dc = (v1 / r_l) / (np.pi / 2)
+        vk = 0.5 * vk + 0.5 * ron * np.pi * i_dc
+    p = v1 ** 2 / (2 * r_l)
+    return dict(p_c=p, i_dc=i_dc, i_pk=np.pi * i_dc, vk=vk, eta=p / (v_pa * i_dc), vds_pk=2 * v_pa - vk)
+
+
+R_L = size_load(V_PA_SIZING, RON_MAX)
+VK = point(V_PA_NOM, RON_TYP, R_L)["vk"]
+
+if __name__ == "__main__":
+    print(f"EPC2038 class F final. Load sized at V_PA = {V_PA_SIZING} V with RDS(on) max {RON_MAX} ohm: R_L = {R_L:.1f} ohm")
+    print(f"VRM: R1 = {R1/1e3:.0f} k, R2 = {R2/1e3:.1f} k -> {V_PA_NOM:.2f} V; window {V_PA_MIN:.2f} ... {V_PA_MAX_PWM:.2f} V forced PWM, "
+          f"... {V_PA_MAX:.2f} V power save (TPS63070 output range ends at {V_VRM_MAX} V)")
+    print("  V_PA   RDS(on)   P_ant[dBm]  I_dc[mA]  I_pk[mA]  knee[V]  Vds_pk[V]  ideal drain eff[%]")
+    for v in (V_PA_SIZING, V_PA_MIN, V_PA_NOM, V_PA_MAX):
+        for ron, tag in ((RON_MAX, "max"), (RON_TYP, "typ")):
+            q = point(v, ron, R_L)
+            print(f"  {v:4.2f}   {ron:3.1f} {tag}   {10*np.log10(q['p_c']*1e3)-LOSS_DB:6.2f}      {q['i_dc']*1e3:4.0f}      {q['i_pk']*1e3:4.0f}     "
+                  f"{q['vk']:4.2f}     {q['vds_pk']:5.2f}        {q['eta']*100:5.1f}")
+    q = point(V_PA_MAX, RON_TYP, R_L)
+    print(f"Limits: peak current {q['i_pk']*1e3:.0f} mA of {ID_MAX*1e3:.0f} mA ({q['i_pk']/ID_MAX*100:.0f} %); peak VDS {q['vds_pk']:.1f} V of {VDS_MAX:.0f} V")
+    for eta in (0.70, 0.75, 0.80):
+        pd = point(V_PA_NOM, RON_TYP, R_L)["p_c"] * (1 / eta - 1)
+        print(f"Dissipation at {eta*100:.0f} % drain efficiency: {pd*1e3:.0f} mW -> junction rise {pd*100:.0f} K at RthJA 100 K/W")
+    print("\nDie and bump inductance bounded from the 0.9 x 0.9 mm footprint (bumps at 0.45 mm pitch, pads 0.23 mm; bump stack 0.2 mm assumed):")
+    w0 = 2 * np.pi * 915e6
+    l_bump = 0.4 * 0.2 * np.log(0.45 / 0.115)                        # drain and source bumps as a two-wire line, nH with mm
+    l_die = 0.2 * 0.45 * (np.log(2 * 0.45 / 0.3) + 0.5)              # at most half the die of lateral path in metal >= 0.3 mm wide
+    print(f"  bump pair (drain next to source): {l_bump:.2f} nH; lateral path on the die: at most {l_die:.2f} nH; sum at most {l_bump + l_die:.2f} nH")
+    print(f"  carried as {L_DIE*1e9:.2f} nH, range 0 ... 0.3 nH: +/-j{w0*0.15e-9:.1f} ohm at f0, +/-j{3*w0*0.15e-9:.1f} ohm at 3f against R_L = {R_L:.0f} ohm")
+    c_pad = 8.854e-12 * 2.65 * np.pi * (0.115e-3) ** 2 / 0.762e-3
+    print(f"  bump pad to ground through the board: {c_pad*1e15:.1f} fF (negligible)")
+    print(f"  board between the drain bump and the junction of CH, LF and T1: {L_BOARD*1e9:.2f} nH (layout, replaced by the 3D model)")
+    print(f"  series inductance in the network program: L_PKG = {L_PKG*1e9:.2f} nH, range {(L_PKG-L_DIE)*1e9:.2f} ... {(L_PKG+0.3e-9-L_DIE)*1e9:.2f} nH")
+    print(f"Output capacitance for a 0 ... {V_SWING:.0f} V swing, bounded from QOSS = {Q_OSS*1e12:.0f} pC, COSS(50 V) = {C_OSS_50*1e12:.1f} pF, "
+          f"COSS(TR) = {C_TR_50*1e12:.1f} pF:")
+    print(f"  {C_OUT_LO*1e12:.2f} ... {C_OUT_HI*1e12:.2f} pF; design value {C_OUT*1e12:.2f} pF +/-{(C_OUT_HI-C_OUT)/C_OUT*100:.0f} %; "
+          f"reactance {1/(w0*C_OUT):.1f} ohm at f0, {1/(3*w0*C_OUT):.1f} ohm at 3f; R_L w0 C_OUT = {R_L*w0*C_OUT:.2f}")
+    print("  The network program carries both ranges.")

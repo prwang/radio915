@@ -1,0 +1,13 @@
+Board: h = 0.762 mm, copper 35 um, sigma = 5.80e+07 S/m; skin depth at 915 MHz 2.18 um
+
+1. Validation on a straight microstrip: per-length values from the difference of a 40 mm and a 20 mm line
+   width      L' here    L' Hammerstad-Jensen (width + thickness correction)    R' at 1 kHz / DC exact    R' 915 MHz: trace + ground = total    Pucel's formula
+   0.152 mm   0.682 nH/mm   0.679 nH/mm                                        3.232 / 3.232 ohm/m        28.8 + 1.6 =  30.4 ohm/m              29.9 ohm/m
+   0.400 mm   0.522 nH/mm   0.522 nH/mm                                        1.232 / 1.232 ohm/m        13.5 + 1.6 =  15.1 ohm/m              15.1 ohm/m
+   1.000 mm   0.362 nH/mm   0.362 nH/mm                                        0.493 / 0.493 ohm/m         5.8 + 1.5 =   7.3 ohm/m               7.5 ohm/m
+   Mesh convergence on a folded loop (side 3.0 mm, trace 0.4 mm, slot 0.4 mm, full depth):
+     surface cell 0.6 skin depths, growth 2.0: L = 5.026 nH, R = 0.1968 ohm, Q = 146.8
+     surface cell 0.3 skin depths, growth 2.0: L = 5.026 nH, R = 0.1932 ohm, Q = 149.6
+     surface cell 0.3 skin depths, growth 1.6: L = 5.026 nH, R = 0.1943 ohm, Q = 148.7
+
+Survey of shapes: removed from this program; see PRD 05 section 4.7 for its results.

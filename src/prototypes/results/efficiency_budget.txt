@@ -1,0 +1,49 @@
+P_ant = 631 mW (+28.0 dBm), output loss 0.25 dB -> 668 mW at the drain
+2.8 V loads [mW]: {'TCXO + ADF4106 (incl. charge pump)': 39.2, 'VCO + cascode buffer': 28.0, 'Bias references, final gate bias': 8.4}
+3.0 V loads without the driver [mW]: {'LO output stage (+13 dBm)': 45.0}
+  2.8 V subtotal 76 mW -> 81 mW at 3.0 V (LDO) -> 90 mW from the cell
+  charge-pump supply from V_PA: 7.9 mW -> 9.3 mW from the cell
+  fixed overhead (everything except the final and its driver): 151 mW from the cell
+TPS63070 efficiency read from TI Figure 13 (V_OUT = 9 V, about 110 mA): 86.5 % at a 3.0 V cell, 88.2 % at a 3.7 V cell, 89.2 % at a 4.2 V cell (+/-1 point)
+
+1. Operating points of the final from final_stage_drive.py (datasheet typical curves), +28.0 dBm at the antenna
+   Battery-to-RF efficiency in % at the VRM efficiency read for each cell voltage, and at an assumed 85 %
+   case                                         drain eff  drive at driver   driver DC        overhead  cell 3.0 V  cell 3.7 V  cell 4.2 V  VRM 85%   VRM needed for 50 %
+   typical part, 8.28 V, board 25 C, 2 mA        77.2 %    34.1 mW  15.3 dBm    101 mW  34 mA    263 mW       49.9        50.7        51.1     49.2      86.7 %
+   typical part, 8.28 V, board 25 C, 5 mA        76.4 %    29.5 mW  14.7 dBm     87 mW  29 mA    248 mW       50.1        50.9        51.3     49.4      86.3 %
+   typical part, 8.28 V, board 25 C, 10 mA       75.5 %    25.7 mW  14.1 dBm     76 mW  25 mA    236 mW       50.1        50.9        51.3     49.4      86.3 %
+   typical part, 8.28 V, board 25 C, 20 mA       74.0 %    22.0 mW  13.4 dBm     65 mW  22 mA    223 mW       49.8        50.6        51.1     49.1      86.9 %
+   typical part, 8.28 V, board 25 C, 30 mA       72.8 %    19.8 mW  13.0 dBm     58 mW  19 mA    216 mW       49.4        50.2        50.6     48.7      87.8 %
+   typical part, 8.28 V, board 60 C, 2 mA        76.5 %    40.2 mW  16.0 dBm    119 mW  40 mA    283 mW       48.8        49.5        50.0     48.1      89.2 %
+   typical part, 8.28 V, board 60 C, 10 mA       74.8 %    31.1 mW  14.9 dBm     92 mW  31 mA    254 mW       49.0        49.8        50.3     48.3      88.6 %
+   typical part, 8.28 V, board 60 C, 20 mA       73.4 %    27.2 mW  14.3 dBm     80 mW  27 mA    240 mW       48.8        49.6        50.0     48.1      89.1 %
+   typical part, 8.05 V, board 60 C, 10 mA       76.5 %    34.7 mW  15.4 dBm    103 mW  34 mA    265 mW       49.5        50.2        50.7     48.8      87.7 %
+   typical part, 8.28 V, board -20 C, 10 mA      76.2 %    21.7 mW  13.4 dBm     64 mW  21 mA    223 mW       51.0        51.8        52.3     50.3      84.4 %
+   typical, 25 C, 10 mA, bias feed 2.2 kohm      75.5 %    23.8 mW  13.8 dBm     71 mW  24 mA    230 mW       50.3        51.1        51.6     49.6      85.8 %
+   LIMIT same current (R only), 25 C, 10 mA      74.2 %    47.4 mW  16.8 dBm    140 mW  47 mA    307 mW       46.8        47.5        47.9     46.2      94.3 %
+   LIMIT same current (R only), 60 C, 10 mA      73.3 %    64.4 mW  18.1 dBm    190 mW  63 mA    363 mW       44.5        45.2        45.5     43.9     101.4 %  (above the driver's assumed 3.0 V ceiling)
+   LIMIT less current (R and I), 25 C, 10 mA     74.3 %    54.1 mW  17.3 dBm    160 mW  53 mA    329 mW       46.1        46.8        47.2     45.5      96.5 %
+   LIMIT less current (R and I), 60 C, 10 mA     73.4 %    74.3 mW  18.7 dBm    220 mW  73 mA    395 mW       43.6        44.2        44.5     43.0     105.1 %  (above the driver's assumed 3.0 V ceiling)
+
+2. Design point: typical part, 8.28 V, board 25 C, quiescent current 10 mA: drive 25.7 mW, gain 14.1 dB, driver 76 mW, overhead 236 mW; break-even for 50 %: eta_d x eta_vrm >= 65.1 %
+  Battery-to-RF efficiency [%] at that drive (rows: final drain efficiency; columns: VRM efficiency)
+    eta_d   80.0%    85.0%    86.5%    88.2%    89.2%    92.0% 
+    65.0%    41.5     43.7     44.3     45.0     45.4     46.6 
+    70.0%    44.1     46.4     47.1     47.9     48.3     49.5 
+    73.0%    45.7     48.1     48.8     49.5     50.0     51.3 
+    75.5%    47.0     49.4     50.1     50.9     51.3     52.6 
+    78.0%    48.3     50.7     51.4     52.3     52.7     54.1 
+  Required final drain efficiency for 50 % overall: 81.4 % (VRM 80 %), 76.6 % (VRM 85 %), 75.3 % (VRM 86 %), 73.8 % (VRM 88 %), 73.0 % (VRM 89 %), 70.8 % (VRM 92 %)
+  Class B fallback (3f not tuned, 68 % drain efficiency), VRM 88.2 %: 46.7 %
+
+3. Sensitivity of the overhead to the drive the final needs:
+  drive 20 mW (13.0 dBm, gain 15.2 dB): driver 59 mW (20 mA), overhead 217 mW, break-even eta_d x eta_vrm 64.0 %
+  drive 25 mW (14.0 dBm, gain 14.3 dB): driver 74 mW (25 mA), overhead 233 mW, break-even eta_d x eta_vrm 65.0 %
+  drive 30 mW (14.8 dBm, gain 13.5 dB): driver 89 mW (30 mA), overhead 250 mW, break-even eta_d x eta_vrm 66.0 %
+  drive 35 mW (15.4 dBm, gain 12.8 dB): driver 104 mW (35 mA), overhead 266 mW, break-even eta_d x eta_vrm 67.1 %
+  drive 40 mW (16.0 dBm, gain 12.2 dB): driver 118 mW (39 mA), overhead 283 mW, break-even eta_d x eta_vrm 68.3 %
+  drive 50 mW (17.0 dBm, gain 11.3 dB): driver 148 mW (49 mA), overhead 316 mW, break-even eta_d x eta_vrm 70.6 %
+  drive 60 mW (17.8 dBm, gain 10.5 dB): driver 177 mW (59 mA), overhead 348 mW, break-even eta_d x eta_vrm 73.2 %
+
+4. With the output network as computed (results/output_network_printed.json: loss 0.210 dB instead of the 0.25 dB allowance), same drain efficiency and drive as the design point:
+  battery-to-RF 50.5 % at a 3.0 V cell, 51.3 % at a 3.7 V cell, 51.7 % at a 4.2 V cell

@@ -1,0 +1,6 @@
+1 Mchip/s: integral 1.0000; peak density in 3 kHz = -23.1 dB below total power; 6 dB bandwidth = 820 kHz
+    at 28 dBm: 4.9 dBm / 3 kHz (limit 8 dBm)
+    at 29 dBm: 5.9 dBm / 3 kHz (limit 8 dBm)
+2 Mchip/s: integral 1.0000; peak density in 3 kHz = -26.1 dB below total power; 6 dB bandwidth = 1639 kHz
+    at 28 dBm: 1.9 dBm / 3 kHz (limit 8 dBm)
+    at 29 dBm: 2.9 dBm / 3 kHz (limit 8 dBm)

@@ -1,0 +1,170 @@
+# PRD 00 — System, stackup, toolchain and conventions
+
+**Product:** 915 MHz transmit-only O-QPSK radio, ≥ +28.0 dBm at the antenna port, battery-to-RF efficiency > 50 % with every converter included, one Li-ion cell (3.0–4.2 V).
+**Audience:** Claude Code agents implementing stages 01–07. Read this file first; every stage PRD depends on it.
+**Source of truth for the circuit:** the design doc "915 MHz O-QPSK transmitter design". If a PRD and the doc disagree, raise it as an open question; do not silently pick one.
+**Source of every calculated value:** the programs in `src/prototypes/` (§4.1). A stage PRD cites the program next to each value it took from one.
+
+---
+
+## 1. System summary
+
+| Item | Value | Source |
+|---|---|---|
+| Band / channels | 902–928 MHz ISM; channels 903–927 MHz in 1 MHz steps; default 915.000 MHz | requirement |
+| Frequency accuracy | Stratum 4 or better (±32 ppm); ≈ ±8 ppm after 10 years (26 MHz TCXO ±2.5 ppm) | requirement |
+| Modulation | O-QPSK, half-sine pulses (constant envelope = MSK), 1 Mchip/s default | requirement |
+| Supply | One Li-ion cell, 3.0–4.2 V. A TI TPS63070 buck-boost VRM set to 8.28 V (8.05–8.68 V with tolerance; its output range ends at 9 V) feeds the final | requirement; `epc2038_sizing.py`, `vrm_spec.py` |
+| Output | +28.0 dBm at the design drive, set per unit (stage 07); the final saturates near +29.0 dBm at 8.28 V and +29.4 dBm at 8.68 V if fully driven | `final_stage_drive.py`, `epc2038_sizing.py` |
+| Efficiency target | Battery-to-RF ≥ 50 %, MCU excluded. Design point (EPC2038 typical curves, board 25 °C, output-network allowance 0.25 dB): 50.9 % at a 3.7 V cell and 50.1 % at 3.0 V, with overhead 236 mW, drain efficiency 75.5 % and the VRM at 88.2 / 86.5 % (read from TI's curve). It needs η_d × η_VRM ≥ 65.1 %. At a 60 °C board: 49.0–50.3 %. With the output network's computed loss of 0.21 dB: 51.3 % and 50.5 % | `efficiency_budget.py`, `final_stage_drive.py` |
+| Regulatory | FCC 15.247 (DTS): 6 dB BW ≥ 500 kHz, ≤ +30 dBm, PSD ≤ 8 dBm/3 kHz; harmonics ≤ −41 dBm EIRP | `fcc_psd.py` |
+
+### Signal chain and level plan (dBm)
+
+| Stage | PRD | In | Out | Rail |
+|---|---|---|---|---|
+| TCXO + ADF4106 PLL + loop filter | 01 | — | — | +2.8 V SYN; charge pump on +5.0 V VP (LDO from V_PA) |
+| Colpitts VCO + cascode buffer + LO stage (Mini-Circuits SAV-541+ ×4; varactor MACOM MAVR-001350) | 02 | — | +13 (LO), −7 (PLL tap) | +2.8 V VCO, +3.0 V RF |
+| 90° hybrid + 2 × level-10 diode mixers + Wilkinson | 03 | +12.8 LO | −1.5 | passive |
+| SAW → driver (one Guerrilla RF GRF2013 gain block, no pre-driver) | 04 | −1.5 | +14.1 (+13.4 to +15.4 over temperature) | +3.0 V RF |
+| Final: one EPC2038 eGaN FET die (0.9 mm), class F; output network of three printed loops, one printed trace and five C0G 0402 capacitors (no wound or chip inductor), inside 12 × 12 mm | 05 | +14.1 (+13.4 to +15.4) | +28.0 at antenna (set by the drive) | V_PA (VRM) |
+| TPS63070 VRM, buck, LDOs, bias | 06 | — | — | — |
+| STM32N657 firmware, external I/Q DAC, scrambler, PLL, sequencing | 07 | — | — | +2.8 V DIG |
+
+Efficiency is the priority. Every decision in stage 05 is judged by drain efficiency at the intrinsic device, and the VRM carries only the final's drain current (plus 0.5 mA for the charge-pump supply).
+
+---
+
+## 2. Stackup (fixed — do not change without approval)
+
+| Layer | Material | Thickness | Notes |
+|---|---|---|---|
+| L1 (top) | Cu | 35 µm | All RF, components |
+| Dielectric | Laminate with Dk = 2.65, Df = 0.003 (user-specified) | 0.762 mm | Use Df = 0.003 in every simulation |
+| L2 (bottom) | Cu | 35 µm | Solid RF ground; no routing under RF stages |
+
+Microstrip reference values at 915 MHz. Source: `src/prototypes/microstrip.py` (Hammerstad–Jensen; output in `results/microstrip.txt`). EM must confirm.
+
+| Z0 | Width | εeff | λg | Loss |
+|---|---|---|---|---|
+| 30 Ω | 4.26 mm | 2.304 | 215.9 mm | 0.88 dB/m |
+| 50 Ω | 2.08 mm | 2.190 | 221.4 mm | 0.98 dB/m |
+| 70.7 Ω | 1.17 mm | 2.109 | 225.6 mm | 1.13 dB/m |
+| 100 Ω | 0.58 mm | 2.032 | 229.8 mm | 1.48 dB/m |
+| 120 Ω | 0.36 mm | 1.998 | 231.8 mm | 1.86 dB/m |
+
+Narrow traces used as printed inductors and tuning traces (same source):
+
+| Width | Z0 | εeff | Inductance | Q at 915 MHz |
+|---|---|---|---|---|
+| 0.30 mm | 128.4 Ω | 1.987 | 0.604 nH/mm | 57 |
+| 0.40 mm | 115.8 Ω | 2.004 | 0.547 nH/mm | 67 |
+| 0.60 mm | 98.3 Ω | 2.035 | 0.468 nH/mm | 82 |
+| 1.00 mm | 77.0 Ω | 2.089 | 0.371 nH/mm | 101 |
+
+Ground stitching: via fence along every RF line edge and around each stage, pitch ≤ 3 mm. Via drill 0.3 mm, pad 0.6 mm unless the stage PRD says otherwise.
+
+---
+
+## 3. Toolchain (open source only)
+
+| Role | Tool | Use |
+|---|---|---|
+| Sizing prototypes | Python + numpy/scipy, `src/prototypes/` | Starting values for every stage; regression reference |
+| Schematic / layout | KiCad 10, driven by the agent through the KiCad MCP server | The agent draws the schematic and does the board layout: placement, routing, zones, DRC. The layout is open. RF geometry is **generated**, never hand-drawn (§4) |
+| Firmware | ST vendor package for the STM32N657, under the home directory | Compiler, programmer and debugger of stage 07 |
+| Parametric geometry | Python 3.11 + OpenCASCADE via Netgen's `netgen.occ` | One generator per stage builds the 3D model from `params.yaml` |
+| 3D FEM with adjoint (tuning loop) | **NGSolve / Netgen**, complex time-harmonic Maxwell, H(curl) Nédélec elements of order ≥ 2 | Forward and adjoint solves; shape derivative via NGSolve's automated shape differentiation, projected onto parameter velocity fields (§5) |
+| Adjoint alternative | Firedrake (complex build) + pyadjoint + Fireshape (ROL optimisers) | Only if NGSolve's shape-derivative path blocks progress |
+| Independent 3D FEM verification | **Palace** (awslabs/palace), driven solver, lumped and wave ports, Gmsh mesh | Re-solve the final tuned geometry; acceptance numbers come from Palace |
+| Optional FDTD cross-check | openEMS (+ gerber2ems from the KiCad Gerbers) | Post-layout broadband check up to 7 GHz |
+| Network algebra | scikit-rf | Touchstone I/O, de-embedding, cascading EM blocks with vendor S-parameters |
+| Large-signal circuit | **Xyce** harmonic balance; ngspice transient as a cross-check | Stage 05 class F check with an open model built from datasheet data (no vendor model exists or is needed); stage 04 driver; stage 06 supply transients |
+| Optimiser | SciPy (`L-BFGS-B`, `SLSQP`, `least_squares` with user Jacobian) | Gradient-based, bounded |
+| Tests | pytest | Every acceptance criterion is a test that reads Touchstone or JSON results |
+
+Pin all versions in `environment.yml`. Record versions in each results file.
+
+---
+
+## 4. Repository layout and data flow
+
+```
+tx915/
+  src/prototypes/         # sizing programs (this package); results/*.txt = last outputs
+  params/                 # one YAML per stage: all lengths, widths, part values (single source of truth)
+  geometry/<stage>.py     # params -> OCC solid model + KiCad footprint/zone export
+  em/<stage>/ngsolve/     # forward + adjoint scripts, meshes, results/*.s2p, results/*.json
+  em/<stage>/palace/      # Palace JSON configs, Gmsh .msh, results
+  circuit/                # scikit-rf cascades, Xyce decks, models/ (plain-text models only: built from datasheet or own measured data, or ported open vendor netlists)
+  kicad/                  # project; RF footprints imported from geometry/ exports
+  tests/test_<stage>.py   # acceptance tests
+  docs/<stage>/REPORT.md  # what was done, final numbers, plots, deviations
+```
+
+Rules:
+- `params/<stage>.yaml` is the only place a length lives. The geometry generator writes both the EM model and the KiCad copper, so EM and layout cannot drift apart.
+- Every EM run writes Touchstone (`.sNp`, 50 Ω reference) plus a JSON with: params hash, mesh stats, solver version, frequencies, objective value, gradient.
+- Units: mm, GHz, Ω, dBm. Reference planes named in each PRD as `RP_<stage>_<name>`.
+
+### 4.1 Provenance rule
+
+- A calculated value in a PRD, a YAML file or a report names the program that produced it (`src/prototypes/<name>.py`, later `circuit/<name>.py`) and, for results, the stored output file.
+- When an input changes (a placeholder is replaced, a part is chosen), re-run the program and commit the refreshed `results/<name>.txt` with the change. Never edit a derived number by hand.
+- `src/prototypes/README.md` lists every program, its method, the placeholders inside it and the task that replaces each.
+- Values that are datasheet facts cite the datasheet. Values that are engineering estimates are marked "start value".
+
+---
+
+### 4.2 No closed models
+
+User requirement. No stage may depend on an encrypted or licence-bound device model, or on a commercial simulator. Passive values must follow from open data: load line, datasheet capacitance and charge figures, package geometry, and our own linear measurements. A nonlinear simulation is a check, run with a plain-text model. If a nonlinear model would move a passive by more than its tuning range, the design is wrong: raise it instead of buying a licence.
+
+### 4.3 Parts must be sourceable
+
+User requirement. **A part may be named in any PRD or in the design document only if its product page, opened in a live browser, shows it Active and in stock, and a screenshot of that page is kept.** Search-result snippets and fetched page text do not count as evidence of status or stock. A part that fails is NO GO and is replaced before anything else is done with it. The log is `00_system/parts_live_check.md`; the resulting bill of materials is `00_system/BOM_verified.md`. Every task that selects a part (including the op-amps, analog switch and generic passives that have no part number yet) repeats the check and adds a row.
+
+Background: A part that is end-of-life, in a last-buy window or not recommended for new designs does not qualify. Discrete RF bipolar transistors are being discontinued across vendors (NXP BFU5xx: end of life; Infineon BFP and BFR series: last order May 2027; several onsemi NSVF types: obsolete or in final buy). The driver is therefore one MMIC gain block (GRF2013 in stage 04), and the level it needs comes from a stronger LO. The one discrete RF transistor type left is the VCO and buffer transistor (stage 02), to be covered by a lifetime buy.
+
+## 5. Adjoint tuning method (shared by stages 02–05)
+
+All RF geometry tuning in this project is **local gradient-based optimisation from a good starting point**, with gradients from the adjoint method. Finite-difference sweeps over parameters are not allowed except for the gradient verification test.
+
+1. **Starting point.** From the stage's prototype program plus closed-form discontinuity models (open-end extension, T-junction, step, via inductance). It must be within a few per cent of target before any 3D run.
+2. **Parameter map.** Each design parameter p_i (a line length, stub length, width or pad gap) gets a smooth **velocity field** V_i on the mesh: the displacement of the mesh per unit change of p_i. It moves the controlled edge and decays to zero within one line width. Parameters that do not change topology only.
+3. **Objective.** A scalar J built from port quantities at a small set of frequencies (each stage defines it). Typical form: `J = Σ_k w_k |q_k(p) − q_k*|²`.
+4. **Gradient.** For each frequency: one forward solve, plus one adjoint solve with the right-hand side ∂J/∂E. The shape derivative dJ[V] comes from NGSolve's automated shape differentiation; then dJ/dp_i = dJ[V_i]. Cost per gradient = 2 × (number of frequencies) solves, **independent of the number of parameters**.
+5. **Gradient check (mandatory, first run).** A Taylor test: J(p + h·d) − J(p) − h·∇J·d must fall as h² for h = 10⁻¹…10⁻⁴ mm in a random direction d. Agreement with a central finite difference within 2 % on 3 parameters. Record it in the report.
+6. **Optimiser.** L-BFGS-B or SLSQP with bounds from the stage PRD, or Gauss–Newton when J is a sum of squares. Stop when the relative change of J < 10⁻⁴ or all targets pass, max 25 iterations. Remesh only when element quality falls below 0.3; otherwise morph.
+7. **Verification.** Export the final geometry. Re-solve in Palace on an independent Gmsh mesh with p-refinement, and check agreement with NGSolve within the stage tolerance. Then run openEMS on the KiCad Gerbers as a layout-extraction check.
+
+Mesh and physics defaults:
+- **Copper:** PEC sheets with surface impedance for copper (σ = 5.8 × 10⁷ S/m). Add a roughness factor of 1.2 for final verification.
+- **Dielectric:** εr = 2.65 with tanδ = 0.003 (complex permittivity).
+- **Air box and boundary:** air above the board ≥ 8 h, laterally ≥ 5 w_max beyond the copper. First-order absorbing boundary, or PML ≥ λ0/8 at the lowest frequency.
+- **Ports:** lumped ports at SMD pads (width = pad width), or wave ports on 50 Ω feeds. De-embed the feed lines to the stated reference planes.
+- **Lumped parts:** chip capacitors and chip inductors are lumped RLC boundaries, with vendor S-parameters cascaded in scikit-rf where available.
+- **Printed loops (stage 05 output network, stage 02 tank):** meshed as 3D copper with their leads, pads and vias, because their coupling to each other and to the ground plane is part of the circuit. Start geometry and its field solution: `meander_inductor.py`; PRD 05 §4.4.
+- **Convergence:** one h- or p-refinement; the target quantity must change < 1 %.
+
+---
+
+## 6. Global acceptance criteria (integration)
+
+| ID | Criterion | Target |
+|---|---|---|
+| SYS-1 | Output at the antenna port, V_PA at its minimum, 915 MHz | ≥ +28.0 dBm |
+| SYS-2 | Output at V_PA maximum (8.68 V), typical curves, driver at its 40 mA limit | ≤ +29.4 dBm |
+| SYS-3 | Battery-to-RF efficiency, all converters included, cell 3.0–4.2 V | ≥ 50 % |
+| SYS-4 | Carrier accuracy at 25 °C | ≤ ±3 ppm |
+| SYS-5 | Harmonics 2f–7f conducted | ≤ −69 dBc |
+| SYS-6 | PSD | ≤ 8 dBm / 3 kHz |
+| SYS-7 | O-QPSK EVM with a reference receiver | ≤ 10 % |
+| SYS-8 | V_PA at any time, including turn-off overshoot | ≤ 9.0 V |
+
+## 7. Definition of done for each stage
+
+1. `params/<stage>.yaml` frozen, with a git tag; every derived value traceable per §4.1.
+2. All stage acceptance tests pass in `tests/test_<stage>.py` on Palace (and, for stages 04–05, Xyce) results.
+3. KiCad footprint/zone exported from the generator and placed; DRC clean.
+4. `docs/<stage>/REPORT.md` contains: Taylor-test plot, optimisation history, NGSolve-vs-Palace comparison table, final S-parameter plots, and a list of deviations from this PRD.

@@ -1,0 +1,7 @@
+Wilkinson arm impedance 70.7 ohm; lumped pi equivalent of a quarter-wave arm:
+  series L = Z/w = 12.30 nH, shunt C = 1/(w Z) = 2.46 pF at each end, isolation R = 100 ohm
+Printed alternative: 70.7 ohm line, w = 1.17 mm, quarter wave = 56.4 mm
+50 ohm line: 1 degree at 915 MHz = 0.61 mm (LO branch length matching)
+  quadrature error 1 deg, gain imbalance 0.1 dB -> image 1.0 %; with -30 dBc carrier leakage: EVM 3.3 %
+  quadrature error 2 deg, gain imbalance 0.3 dB -> image 2.5 %; with -30 dBc carrier leakage: EVM 4.0 %
+  quadrature error 3 deg, gain imbalance 0.5 dB -> image 3.9 %; with -30 dBc carrier leakage: EVM 5.0 %

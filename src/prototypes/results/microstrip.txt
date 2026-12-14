@@ -1,0 +1,11 @@
+Microstrip reference table, 915 MHz (PRD 00 section 2)
+Z0=  30.0 ohm  w=  4.26 mm  eeff=2.304  lambda_g= 215.9 mm  loss=0.88 dB/m
+Z0=  50.0 ohm  w=  2.08 mm  eeff=2.190  lambda_g= 221.4 mm  loss=0.98 dB/m
+Z0=  70.7 ohm  w=  1.17 mm  eeff=2.109  lambda_g= 225.6 mm  loss=1.13 dB/m
+Z0= 100.0 ohm  w=  0.58 mm  eeff=2.032  lambda_g= 229.8 mm  loss=1.48 dB/m
+Z0= 120.0 ohm  w=  0.36 mm  eeff=1.998  lambda_g= 231.8 mm  loss=1.86 dB/m
+Narrow traces used as printed inductors and tuning traces:
+w=0.30 mm  Z0= 128.4 ohm  eeff=1.987  L=0.604 nH/mm  Q=57
+w=0.40 mm  Z0= 115.8 ohm  eeff=2.004  L=0.547 nH/mm  Q=67
+w=0.60 mm  Z0=  98.3 ohm  eeff=2.035  L=0.468 nH/mm  Q=82
+w=1.00 mm  Z0=  77.0 ohm  eeff=2.089  L=0.371 nH/mm  Q=101

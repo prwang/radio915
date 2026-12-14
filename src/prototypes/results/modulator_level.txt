@@ -1,0 +1,11 @@
+IF current at the mixer's 1 dB compression point (+5 dBm CW): 11.2 mA peak
+ I_pk    below P1dB   conversion loss        modulator out   after SAW   driver gain needed for +14.1 dBm
+  7.5 mA    3.5 dB   7.26 dB (901 MHz, typical table)   -3.07 dBm    -5.07 dBm    19.2 dB
+  7.5 mA    3.5 dB   6.50 dB (band typical          )   -2.31 dBm    -4.31 dBm    18.4 dB
+  7.5 mA    3.5 dB   8.90 dB (band maximum          )   -4.71 dBm    -6.71 dBm    20.8 dB
+  9.0 mA    1.9 dB   7.26 dB (901 MHz, typical table)   -1.49 dBm    -3.49 dBm    17.6 dB
+  9.0 mA    1.9 dB   6.50 dB (band typical          )   -0.73 dBm    -2.73 dBm    16.8 dB
+  9.0 mA    1.9 dB   8.90 dB (band maximum          )   -3.13 dBm    -5.13 dBm    19.2 dB
+ 10.0 mA    1.0 dB   7.26 dB (901 MHz, typical table)   -0.57 dBm    -2.57 dBm    16.7 dB
+ 10.0 mA    1.0 dB   6.50 dB (band typical          )    0.19 dBm    -1.81 dBm    15.9 dB
+ 10.0 mA    1.0 dB   8.90 dB (band maximum          )   -2.21 dBm    -4.21 dBm    18.3 dB

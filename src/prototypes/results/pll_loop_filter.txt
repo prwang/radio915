@@ -1,0 +1,13 @@
+f_PFD = 1.000 MHz (R = 26); prescaler P = 8
+  903 MHz: N = 903, B = 112, A = 7, prescaler output 112.9 MHz (300 MHz max)
+  915 MHz: N = 915, B = 114, A = 3, prescaler output 114.4 MHz (300 MHz max)
+  927 MHz: N = 927, B = 115, A = 7, prescaler output 115.9 MHz (300 MHz max)
+Exact solution for fc = 100 kHz, PM = 50 deg, Kvco = 26 MHz/V, Icp = 5 mA, C3 = 33 pF:
+  C1 = 69.7 pF, R2 = 4.84 kohm, C2 = 886 pF, R3 = 3.6 kohm
+E24 values: C1 = 68 pF, R2 = 4.7 kohm, C2 = 910 pF, R3 = 3.6 kohm, C3 = 33 pF
+  -> crossover 98 kHz, phase margin 50.5 deg (N = 915)
+  N = 903: crossover 99 kHz, phase margin 50.5 deg
+  N = 927: crossover 97 kHz, phase margin 50.5 deg
+  Kvco = 19 MHz/V: crossover 76 kHz, phase margin 49.3 deg
+  Kvco = 35 MHz/V: crossover 126 kHz, phase margin 49.9 deg
+  attenuation of the 1 MHz reference by the filter poles beyond the loop: 31.1 dB open-loop gain at 1 MHz

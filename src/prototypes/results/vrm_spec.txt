@@ -1,0 +1,27 @@
+Feedback divider R1 = 187 k, R2 = 20.0 k -> V_PA = 8.280 V (divider current 40.0 uA)
+Window with 1 % resistors: forced PWM 8.05 ... 8.51 V; power save 8.05 ... 8.68 V
+  lower edge vs the load's sizing corner (8.04 V): +8 mV
+  upper edge vs the 9.0 V ceiling: 322 mV left for ripple and turn-off overshoot (converter output range; the transistor is rated 100 V)
+Output power at the antenna:
+  V_PA = 8.05 V (minimum): 28.01 dBm with RDS(on) 3.3 ohm, 28.45 dBm with 2.1 ohm
+  V_PA = 8.28 V (nominal): 28.26 dBm with RDS(on) 3.3 ohm, 28.70 dBm with 2.1 ohm
+  V_PA = 8.51 V (max, forced PWM): 28.50 dBm with RDS(on) 3.3 ohm, 28.94 dBm with 2.1 ohm
+  V_PA = 8.68 V (max, power save): 28.66 dBm with RDS(on) 3.3 ohm, 29.11 dBm with 2.1 ohm
+Load: 121 mA DC at the upper edge (ideal class F); the part is rated 2 A
+Operating region: V_CELL 3.0-4.2 V is always below V_PA, so the converter always boosts.
+Conduction loss only, from the datasheet on-resistances (switching loss is not published):
+  V_CELL = 3.0 V: inductor current 370 mA (power-save threshold about 650 mA), conduction loss 17.8 mW = 1.8 % of the output
+  V_CELL = 3.7 V: inductor current 300 mA (power-save threshold about 650 mA), conduction loss 11.4 mW = 1.1 % of the output
+  V_CELL = 4.2 V: inductor current 264 mA (power-save threshold about 650 mA), conduction loss 8.7 mW = 0.9 % of the output
+Start-up: needs V_CELL >= 3.0 V while V_PA < 3.0 V; delay 70 us + soft start 850 us; power good at 96 %.
+Load release at TX turn-off, dV = I * t_loop / C_out (loop response is not published; simulate with TI's PSpice model):
+  C_out =  44 uF effective, response 20 us: dV =   55 mV
+  C_out =  66 uF effective, response 20 us: dV =   37 mV
+  C_out =  66 uF effective, response 50 us: dV =   91 mV
+  C_out =  88 uF effective, response 50 us: dV =   69 mV
+Ripple to AM, AM = ripple / (V_PA - Vk):
+  power save, 22 uF effective: 25 mV pk: -55.6 dBc per sideband
+  power save, 66 uF effective: about 8 mV pk: -65.2 dBc per sideband
+  after an LC post-filter: 2 mV pk: -77.5 dBc per sideband
+Set-point trim from a 0-2.8 V DAC through 1.0 Mohm into FB: +150 mV (DAC 0 V) ... -374 mV (DAC 2.8 V)
+Set-point trim from a 0-2.8 V DAC through 1.2 Mohm into FB: +125 mV (DAC 0 V) ... -312 mV (DAC 2.8 V)
