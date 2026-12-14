@@ -19,7 +19,7 @@ VAL = RES["values"]
 SITES = dict(CH=VAL["CH_pF"], C2=VAL["C2_pF"], C3=VAL["C3_pF"], C4=VAL["C4_pF"], CB=VAL["CB_pF"], CBY=g.PAR["bypass_pF"])
 MUR = json.load(open("data/murata_gjm1555.json"))["parts"]
 SHEET = json.load(open(os.path.join(g.ROOT, "em/cap0402/sheet.json")))["sites"]
-F0 = net.F0
+F0, Z2_LIMIT = net.F0, net.Z2_MAX * R_L
 
 
 def z_cap(n, f):
@@ -73,3 +73,24 @@ def metrics(q):
         clamp = min(1.0, abs(vi[1]) / 3 / (r * abs(vi[k])))
         out[f"{k}f"] = (20 * math.log10(r * clamp) + 10 * math.log10(q[k][3] / q[1][3]), lim, "dBc")
     return out
+
+
+# Tolerances of the adaption: Z at the intrinsic drain and the transfer drain -> load, relative; at 2f at least a tenth of the limit of |Z|
+TOL = {1: 0.01, 2: 0.05, 3: 0.05}
+
+
+def loaded(z, f):
+    """Goals of the adaption at f [Hz] from the 8-port Z: currents into the ports for 1 A at the intrinsic drain (i) and at the load (j), capacitors, die
+    and 50 ohm attached. Returns i, j, Z at the intrinsic drain and the transfer impedance. To first order their errors are i' dZ i and j' dZ i."""
+    w = 2j * math.pi * f
+    par = np.array([1 / (w * C_OUT), 50.0])                            # what lies parallel to the two sources
+    d = np.diag(np.r_[par[0] + w * L_DIE, 50.0, [z_cap(n, f) for n in PORTS[2:]]])
+    rhs = np.zeros((8, 2), complex)
+    rhs[0, 0], rhs[1, 1] = par
+    i, j = np.linalg.solve(z + d, rhs).T
+    return i, j, par[0] * (1 - i[0]), -50.0 * i[1]
+
+
+def tolerances(f, zi, t):
+    k = round(f / F0)
+    return max(TOL[k] * abs(zi), 0.1 * Z2_LIMIT if k == 2 else 0), TOL[k] * abs(t)

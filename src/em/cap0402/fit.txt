@@ -1,44 +1,46 @@
-Fixture at 1.83 GHz; change limit of the adaption 0.001 nH
+Fixture at 1.83 GHz; limit of the remaining error 0.003 nH
 short: 1716 tetrahedra; areas bare laminate 66.2191/66.2191, IN 0.0847/0.0847, gnd 69.2374/69.2372 PASS
-  pass 1: 1716 tetrahedra, 12334 unknowns, change nan (limit 1e-03), 0 s
-  pass 2: 4813 tetrahedra, 33394 unknowns, change 4.66e-04 (limit 1e-03), 1 s
-  pass 3: 6877 tetrahedra, 47558 unknowns, change 3.51e-04 (limit 1e-03), 2 s
+  pass 1: 1716 tetrahedra, 34812 unknowns, change nan, estimated remaining error nan (limit 3e-03), 1 s
+  pass 2: 1888 tetrahedra, 38028 unknowns, change 3.25e-04, estimated remaining error nan (limit 3e-03), 1 s
+  pass 3: 2142 tetrahedra, 42825 unknowns, change 1.39e-04, estimated remaining error 1.39e-04 (limit 3e-03), 2 s
+  pass 4: 2510 tetrahedra, 49851 unknowns, change 6.42e-05, estimated remaining error 6.42e-05 (limit 3e-03), 3 s
   adaption converged
 part: 2822 tetrahedra; areas bare laminate 70.7191/70.7191, IN 0.0847/0.0847, gnd 73.7374/73.7372, CAP 0.0075/0.0075, elec 0.2550/0.2550, slide 0.4700/0.4700 PASS
-  pass 1: 2822 tetrahedra, 20102 unknowns, change nan (limit 1e-03), 0 s
-  pass 2: 5324 tetrahedra, 37149 unknowns, change 9.59e-04 (limit 1e-03), 1 s
-  pass 3: 7286 tetrahedra, 50510 unknowns, change 4.51e-05 (limit 1e-03), 2 s
+  pass 1: 2822 tetrahedra, 56883 unknowns, change nan, estimated remaining error nan (limit 3e-03), 1 s
+  pass 2: 3103 tetrahedra, 62214 unknowns, change 4.17e-04, estimated remaining error nan (limit 3e-03), 2 s
+  pass 3: 3646 tetrahedra, 72555 unknowns, change 2.41e-05, estimated remaining error 2.41e-05 (limit 3e-03), 3 s
+  pass 4: 4639 tetrahedra, 91398 unknowns, change 4.57e-05, estimated remaining error 4.12e-04 (limit 3e-03), 5 s
   adaption converged
-lands and via alone 0.1083 nH; with the part 0.4046 nH; part alone with a 0.15 mm bar: 0.2963 nH
+lands and via alone 0.1091 nH; with the part 0.4070 nH; part alone with a 0.15 mm bar: 0.2978 nH
 
-Gradient check at 0.15 mm: dL/dw = -0.47797 nH/mm, dR/dw = -129.0348 mohm/mm
+Gradient check at 0.15 mm: dL/dw = -0.48211 nH/mm, dR/dw = -120.0721 mohm/mm
    h mm      |L(h)-L(0)-h L'|  order    central difference nH/mm
-    0.020    4.636e-04          nan    -0.47967
-    0.010    1.197e-04         1.95    -0.47839
-    0.005    3.041e-05         1.98    -0.47807
-    0.003    7.667e-06         1.99    -0.47799
+    0.020    4.754e-04          nan    -0.48391
+    0.010    1.228e-04         1.95    -0.48256
+    0.005    3.122e-05         1.98    -0.48222
+    0.003    7.872e-06         1.99    -0.48214
 GRADIENT CHECK PASS
 
 Newton on the width of the bar, one part at a time:
   GJM1555C1H1R2WB01: Murata 0.3337 nH
-    step 0: p = 0.15000, value 0.29633, target 0.33367, slope -0.4780
-    step 1: p = 0.07188, value 0.34423, target 0.33367, slope -0.8072
-    step 2: p = 0.08497, value 0.33424, target 0.33367, slope -0.7224
-    step 3: p = 0.08577, value 0.33367, target 0.33367, slope -0.7178
+    step 0: p = 0.15000, value 0.29783, target 0.33367, slope -0.4821
+    step 1: p = 0.07567, value 0.34342, target 0.33367, slope -0.8006
+    step 2: p = 0.08786, value 0.33417, target 0.33367, slope -0.7205
+    step 3: p = 0.08856, value 0.33367, target 0.33367, slope -0.7164
   GJM1555C1H2R2WB01: Murata 0.3209 nH
-    step 0: p = 0.08577, value 0.33367, target 0.32087, slope -0.7178
-    step 1: p = 0.10359, value 0.32170, target 0.32087, slope -0.6294
-    step 2: p = 0.10490, value 0.32088, target 0.32087, slope -0.6238
+    step 0: p = 0.08856, value 0.33367, target 0.32087, slope -0.7164
+    step 1: p = 0.10642, value 0.32171, target 0.32087, slope -0.6267
+    step 2: p = 0.10776, value 0.32088, target 0.32087, slope -0.6209
   GJM1555C1H2R4WB01: Murata 0.3470 nH
-    step 0: p = 0.10490, value 0.32088, target 0.34703, slope -0.6238
-    step 1: p = 0.06298, value 0.35172, target 0.34703, slope -0.8779
-    step 2: p = 0.06833, value 0.34715, target 0.34703, slope -0.8340
+    step 0: p = 0.10776, value 0.32088, target 0.34703, slope -0.6209
+    step 1: p = 0.06564, value 0.35185, target 0.34703, slope -0.8832
+    step 2: p = 0.07110, value 0.34716, target 0.34703, slope -0.8360
   GJM1555C1H3R9BB01: Murata 0.3127 nH
-    step 0: p = 0.06833, value 0.34715, target 0.31271, slope -0.8340
-    step 1: p = 0.10962, value 0.31798, target 0.31271, slope -0.6044
-    step 2: p = 0.11834, value 0.31285, target 0.31271, slope -0.5717
+    step 0: p = 0.07110, value 0.34716, target 0.31271, slope -0.8360
+    step 1: p = 0.11231, value 0.31809, target 0.31271, slope -0.6021
+    step 2: p = 0.12126, value 0.31286, target 0.31271, slope -0.5684
   GJM1555C1H470FB01: Murata 0.2961 nH
-    step 0: p = 0.11834, value 0.31285, target 0.29612, slope -0.5717
-    step 1: p = 0.14762, value 0.29747, target 0.29612, slope -0.4839
-    step 2: p = 0.15042, value 0.29613, target 0.29612, slope -0.4769
-whole run 23 s
+    step 0: p = 0.12126, value 0.31286, target 0.29612, slope -0.5684
+    step 1: p = 0.15072, value 0.29749, target 0.29612, slope -0.4803
+    step 2: p = 0.15357, value 0.29613, target 0.29612, slope -0.4732
+whole run 40 s

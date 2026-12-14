@@ -15,6 +15,7 @@ import ngsolve as ng
 import cap0402 as c
 from cap0402_geometry import start
 from ngsolve import CF
+ORDER = 3
 F = 1.83                                                                  # GHz: second harmonic, where the branches are tuned
 W = 2 * math.pi * F * 1e9
 MUR = json.load(open(os.path.join(HERE, "../prototypes/data/murata_gjm1555.json")))["parts"]
@@ -33,6 +34,17 @@ def model(kind):
     return fem.Model(mesh, {"air": 1.0, "sub": er * (1 - 1j * c.FIX["tand"])}, {"abc_air": 1.0, "abc_sub": er}, "cu|gnd|elec|slide" if kind == "part" else "cu|gnd", ports)
 
 
+def goals(sol):
+    """One goal: the impedance between the line ends with the slit shorted, to 0.001 nH. Currents into all ports for 1 A at either end."""
+    z, out = sol.z[0], []
+    for e in (0, 1):
+        i = np.zeros(len(z), complex); i[e] = 1
+        if len(z) > 2:
+            i[2] = -z[2, e] / z[2, 2]
+        out.append(i)
+    return [(0, out[0], out[1], 1e-3 * W * 1e-9)]
+
+
 def shunt(z, dz=None):
     """Z21 [ohm] between the line ends with the slit shorted, and its derivative."""
     y = np.linalg.inv(z)
@@ -44,12 +56,12 @@ def shunt(z, dz=None):
 
 nh = lambda z: z.imag / W * 1e9
 t0 = time.time()
-print(f"Fixture at {F} GHz; change limit of the adaption 0.001 nH")
+print(f"Fixture at {F} GHz; limit of the remaining error 0.003 nH")
 ms = model("short")
-sol, _, ok1 = fem.adapt(ms, [F], lambda s: nh(shunt(s.z[0])), 1e-3)
+sol, _, ok1 = fem.adapt(ms, [F], lambda s: nh(shunt(s.z[0])), 3e-3, order=ORDER, goals=goals, circles=c.vias())
 ref = shunt(sol.z[0])
 mp = model("part")
-sol, hist, ok2 = fem.adapt(mp, [F], lambda s: nh(shunt(s.z[0])), 1e-3)
+sol, hist, ok2 = fem.adapt(mp, [F], lambda s: nh(shunt(s.z[0])), 3e-3, order=ORDER, goals=goals, circles=c.vias())
 h0 = c.PAR["electrode_mm"][0]
 vel = fem.velocity(mp.mesh, (1, 0, 0), "elec|CAP", free="slide", amount=ng.x / h0)
 print(f"lands and via alone {nh(ref):.4f} nH; with the part {nh(shunt(sol.z[0])):.4f} nH; part alone with a {h0} mm bar: {nh(shunt(sol.z[0])-ref):.4f} nH")
@@ -58,7 +70,7 @@ print(f"lands and via alone {nh(ref):.4f} nH; with the part {nh(shunt(sol.z[0]))
 def at(width, slope=True):
     fem.morph(mp.mesh, [vel], width - h0)
     WIDTH.Set(width)
-    s = fem.solve(mp, [F])
+    s = fem.solve(mp, [F], order=ORDER)
     if not slope:
         return shunt(s.z[0]) - ref
     z, d = shunt(s.z[0], fem.shape_gradient(s, [vel])[0])

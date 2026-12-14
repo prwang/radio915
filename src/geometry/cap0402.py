@@ -28,6 +28,12 @@ def body(axis_gap_centre, z0, height):
     return term, bar, slit
 
 
+def vias():
+    """Round walls of the fixture: (x, y, radius) of the via behind the ground land."""
+    a = FIX["gap_a_mm"]
+    return [(0.0, -q - FIX["land_b_mm"] - 0.2, FIX["via_d_mm"] / 2) for q in (a, 0.0)]
+
+
 def line_width():
     sys.path.insert(0, os.path.join(ROOT, "prototypes"))
     from scipy.optimize import brentq

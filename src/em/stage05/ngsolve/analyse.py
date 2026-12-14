@@ -7,7 +7,7 @@ run = np.load(os.path.join(HERE, "results/stage05_8port_Y.npz"))
 F, Z = run["f"], np.array([np.linalg.inv(y) for y in run["Y"]])
 ADAPT = json.load(open(os.path.join(HERE, "results/adaption.json")))
 sets = {"circuit model": nw.circuit(F), "EM": [nw.two_port(z, f) for z, f in zip(Z, F)]}
-print(f"Mesh: {int(run['tets'])} tetrahedra, {int(run['ndof'])} unknowns, order 2, adaption {'converged' if ADAPT['converged'] else 'NOT converged'}; largest reciprocity error {float(run['recip']):.1e}")
+print(f"Mesh: {int(run['tets'])} tetrahedra, {int(run['ndof'])} unknowns, order 3, adaption {'converged' if ADAPT['converged'] else 'NOT converged'}; largest reciprocity error {float(run['recip']):.1e}")
 print("Series inductance attached to each port sheet, 1.83 GHz (nH): " + ", ".join(f"{n} {s['series_nh']:.3f}" for n, s in nw.SHEET.items()))
 store = {"tets": int(run["tets"]), "unknowns": int(run["ndof"]), "f_ghz": list(F / 1e9), "cases": {}}
 met = {}
@@ -24,18 +24,17 @@ for k, (v, lim, u) in met["EM"].items():
     ok = v >= lim if k == "Z3f" else v <= lim + 0.005
     print(f"  {k:12s} {lim:12.3f}   {met['circuit model'][k][0]:12.3f} {v:12.3f}   {'met' if ok else 'MISSED'}   {u}")
 with open(os.path.join(HERE, "results/stage05.s2p"), "w") as fh:
-    fh.write("! Stage 05 output network, NGSolve order 2, adaptive mesh. Port 1: drain to both source lands. Port 2: board edge, 50 ohm line to ground plane.\n# GHZ S RI R 50\n")
+    fh.write("! Stage 05 output network, NGSolve order 3, adaptive mesh. Port 1: drain to both source lands. Port 2: board edge, 50 ohm line to ground plane.\n# GHZ S RI R 50\n")
     for f, m in zip(F, sets["EM"]):
         s = nw.s_of(m)
         fh.write(f"{f/1e9:.6f} " + " ".join(f"{v.real:.8e} {v.imag:.8e}" for v in (s[0, 0], s[1, 0], s[0, 1], s[1, 1])) + "\n")
-print("\nConvergence over the passes\n  tetrahedra   change/limit   Z intrinsic, 915 MHz (ohm)   loss dB   |Z| 2f (ohm)   |Z| 3f (ohm)")
+print("\nConvergence over the passes. Remaining error: estimate for the worst of the six goals, in units of its tolerance\n    unknowns   remaining      Z intrinsic, 915 MHz (ohm)   loss dB   |Z| 2f (ohm)   |Z| 3f (ohm)")
 store["convergence"] = []
 for p in ADAPT["passes"]:
     q = []
-    for s, f in zip(p["s"], ADAPT["f_adapt_ghz"]):
-        s = np.array([complex(*c) for c in s]).reshape(8, 8)
-        q.append(nw.quantities(nw.two_port(50 * np.linalg.solve(np.eye(8) - s, np.eye(8) + s), f * 1e9), f * 1e9))
-    r = [p["tets"], p["change"], q[0][1].real, q[0][1].imag, q[0][2], abs(q[1][1]), abs(q[2][1])]
+    for z, f in zip(p["z"], ADAPT["f_adapt_ghz"]):
+        q.append(nw.quantities(nw.two_port(np.array([complex(*c) for c in z]).reshape(8, 8), f * 1e9), f * 1e9))
+    r = [p["unknowns"], p["remaining"], q[0][1].real, q[0][1].imag, q[0][2], abs(q[1][1]), abs(q[2][1])]
     store["convergence"].append(r)
     print("  {:9d}    {:8.2f}        {:7.2f} {:+7.2f}j            {:7.3f}     {:8.2f}     {:8.1f}".format(*r))
 json.dump(store, open(os.path.join(HERE, "results/stage05_network.json"), "w"), indent=1)

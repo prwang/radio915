@@ -23,6 +23,17 @@ PART = {"CH": "3.9", "C2": "2.4", "C3": "1.2", "C4": "2.4", "CB": "47", "CBY": "
 BOARD = {"Murata": dict(c.FIX), "ours": dict(c.FIX, h_mm=g.H_SUB, er=g.ER, tand=g.TAND, z0_ohm=50.0)}
 
 
+def goals(sol):
+    """One goal: the impedance between the line ends with the slit shorted, to 0.001 nH. Currents into all ports for 1 A at either end."""
+    z, out = sol.z[0], []
+    for e in (0, 1):
+        i = np.zeros(len(z), complex); i[e] = 1
+        if len(z) > 2:
+            i[2] = -z[2, e] / z[2, 2]
+        out.append(i)
+    return [(0, out[0], out[1], 1e-3 * W * 1e-9)]
+
+
 @functools.lru_cache(None)
 def shunt_nh(board, kind, gap=None, width=None):
     """Shunt inductance of the fixture. width: of the electrode bar (part) or of the port sheet (sheet)."""
@@ -41,7 +52,7 @@ def shunt_nh(board, kind, gap=None, width=None):
 
     def l(s):
         return np.linalg.inv(np.linalg.inv(s.z[0])[:2, :2])[1, 0].imag / W * 1e9
-    sol, _, ok = fem.adapt(m, [F], l, 1e-3)
+    sol, _, ok = fem.adapt(m, [F], l, 3e-3, order=3, goals=goals, circles=c.vias())
     assert ok
     return float(l(sol))
 

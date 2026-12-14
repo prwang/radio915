@@ -1,9 +1,9 @@
 """Stage 05 output network, 3D field solution (PRD 05 task 05-EM-2) with the common blocks of src/em/fem.py.
 
 Ports: P1 drain land to both source lands (two sheets in parallel), P2 vertical sheet on the board edge from the ground plane to the 50 ohm line,
-and one port per capacitor site, where the capacitor is attached afterwards (network.py). The mesh is adapted until, in two passes running, no
-entry of the 8-port S matrix (50 ohm) moves by more than DS_MAX and Z at the intrinsic drain at 915 MHz moves by less than DZ_MAX (the 1 % rule of
-PRD 00 section 5); a frequency sweep on the final mesh follows.
+and one port per capacitor site, where the capacitor is attached afterwards (network.py). The mesh is refined for what the stage is designed on: Z at the
+intrinsic drain and the transfer from there to the load at 915, 1830 and 2745 MHz, with the capacitors attached, each to its tolerance (network.TOL).
+It stops when the estimated remaining error of all six is within tolerance in two passes running; a frequency sweep on the final mesh follows.
 Look at the pictures of render.py first. Run: python3 em.py        (FEM: outside the 45 s limit of src/CLAUDE.md rule 1)
 """
 import json, math, os, sys, time
@@ -13,7 +13,7 @@ sys.path[:0] = [HERE, os.path.join(HERE, "../..")]
 import fem
 import network as nw
 g = nw.g
-F_ADAPT, DS_MAX, DZ_MAX = [0.915, 1.83, 2.745], 0.01, 0.01
+F_ADAPT, ORDER = [0.915, 1.83, 2.745], 3
 F_SWEEP = [0.5, 0.7, 0.85, 0.902, 0.915, 0.928, 1.0, 1.2, 1.5, 1.6, 1.7, 1.83, 1.95, 2.1, 2.3, 2.5, 2.745, 2.9, 3.2, 3.66, 4.1, 4.575, 5.0, 5.49, 6.0, 6.405]
 
 
@@ -48,18 +48,28 @@ def start_model(lengths=None):
     return fem.Model(mesh, {"air": 1.0, "sub": g.ER * (1 - 1j * g.TAND)}, {"abc_air": 1.0, "abc_sub": g.ER}, "cu|gnd", ports), lay, info
 
 
-def adapt(m):
-    """Adaption by S and by Z at the intrinsic drain, both as a share of their limits."""
-    s_all = []
+def goals(sol):
+    out = []
+    for q, f in enumerate(F_ADAPT):
+        i, j, zi, t = nw.loaded(sol.z[q], f * 1e9)
+        ti, tt = nw.tolerances(f * 1e9, zi, t)
+        out += [(q, i, i, ti), (q, i, j, tt)]
+    return out
+
+
+def adapt(m, lay, **kw):
+    """Adaption for the six goals; the values are in units of their tolerances."""
+    z_all, unit = [], []
 
     def quantity(sol):
-        s = np.array([fem.s50(z) for z in sol.z])
-        vi = nw.quantities(nw.two_port(sol.z[0], F_ADAPT[0] * 1e9), F_ADAPT[0] * 1e9)[1]
-        s_all.append(s)
-        return np.r_[s.ravel() / DS_MAX, vi / abs(vi) / DZ_MAX, vi / nw.R_L / DZ_MAX]
-    sol, hist, ok = fem.adapt(m, F_ADAPT, quantity, 1.0)
-    for h, s in zip(hist, s_all):
-        h["s"] = [[[c.real, c.imag] for c in q.ravel()] for q in s]
+        z_all.append(sol.z.copy())
+        v = [nw.loaded(z, f * 1e9)[2:] for z, f in zip(sol.z, F_ADAPT)]
+        u = np.ravel([nw.tolerances(f * 1e9, *q) for f, q in zip(F_ADAPT, v)])
+        unit.append(u)
+        return np.ravel(v) / unit[0]
+    sol, hist, ok = fem.adapt(m, F_ADAPT, quantity, 1.0, order=ORDER, goals=goals, circles=[(x, y, g.PAR["via_drill_mm"] / 2) for x, y in lay["vias"]], **kw)
+    for h, z in zip(hist, z_all):
+        h["z"] = [[[c.real, c.imag] for c in q.ravel()] for q in z]
     return sol, hist, ok
 
 
@@ -67,13 +77,13 @@ def main():
     t0 = time.time()
     out = os.path.join(HERE, "results")
     os.makedirs(os.path.join(HERE, "cache"), exist_ok=True)
-    m, _, _ = start_model()
+    m, lay, _ = start_model()
     m.mesh.ngmesh.Save(os.path.join(HERE, "cache/start.vol"))
-    _, hist, ok = adapt(m)
+    _, hist, ok = adapt(m, lay)
     m.mesh.ngmesh.Save(os.path.join(HERE, "cache/converged.vol"))
-    sol = fem.solve(m, F_SWEEP, quiet=False)
+    sol = fem.solve(m, F_SWEEP, quiet=False, keep=False, order=ORDER)
     np.savez_compressed(os.path.join(out, "stage05_8port_Y.npz"), f=np.array(F_SWEEP) * 1e9, Y=sol.y(), ports=m.names, ndof=sol.fes.ndof, tets=m.mesh.ne, recip=sol.recip)
-    json.dump(dict(f_adapt_ghz=F_ADAPT, ds_max=DS_MAX, dz_max=DZ_MAX, converged=ok, passes=hist, seconds=time.time() - t0), open(os.path.join(out, "adaption.json"), "w"), indent=1)
+    json.dump(dict(f_adapt_ghz=F_ADAPT, tolerances=nw.TOL, converged=ok, passes=hist, seconds=time.time() - t0), open(os.path.join(out, "adaption.json"), "w"), indent=1)
     print(f"whole run {time.time()-t0:.0f} s")
 
 

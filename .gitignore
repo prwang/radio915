@@ -4,3 +4,5 @@ __pycache__/
 # solver caches: meshes, field snapshots, compiled models
 src/em/**/cache/
 src/prototypes/results/.jax_cache/
+# worktrees of agents
+.claude/

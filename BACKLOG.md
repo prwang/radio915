@@ -4,9 +4,15 @@ One task at a time: the task under "Now" is worked on, the others wait in this o
 
 ## Now
 
-- **B1. Goal-oriented mesh refinement (stage 05 field model).** Refine at 915, 1830 and 2745 MHz for the drain impedance and the transfer to the
-  load with the capacitors attached. Target: 4 times fewer unknowns than the port-by-port indicator at the same error. Done when both are compared
-  against a better reference solution. PRD 05 task 05-EM-2.
+- **B4. Solver speed: 95 % of the theoretical peak.** Target: the MUMPS factorisation at 95 % of the theoretical floating-point peak of all cores
+  (about 800 Gflop/s). Now 258 Gflop/s (32 %) at 950 k unknowns. Analysis and three patches, none run yet, on branch `worktree-agent-a00d49978d7c9cc5f`
+  (`src/em/profile/ANALYSIS.md`): its estimate with all fixes is 440 Gflop/s (55 %), and about 65 % is its ceiling for a matrix of this size, so the target needs a
+  decision. Run its seven experiments one by one, alone on the machine: own `zgemm` kernel first (largest share), then pivot search inside the block.
+  Also METIS ordering on one core.
+- **B7. Two spinning waits in the solver** (`src/CLAUDE.md` rule 8): the global lock of `GOMP_atomic_start` in MUMPS (3.6 % of the cycles; `KEEP(399)` = 1 avoids
+  it) and OpenBLAS polling outside parallel regions (`openblas_set_num_threads(1)`). Experiments 5 and 6 of the same analysis.
+- **B1. Stage 05 result on the new mesh.** The refinement is done (4.9 times fewer unknowns at the same error, PRD 05 task 05-EM-2). The production solve with the
+  26-frequency sweep, its report and mesh pictures wait until B4 and B7 are settled.
 
 ## Next
 
@@ -15,9 +21,5 @@ One task at a time: the task under "Now" is worked on, the others wait in this o
   gradients (`lengths.py`) on one moving mesh plus a fixed correction from a fine mesh. PRD 05 tasks 05-EM-2 and 05-OPT.
 - **B3. NGSolve worker threads poll while they wait** (`taskmanager.cpp`: `sched_yield` and short sleeps). Make them block, rebuild, add the patch to
   `src/env/`. `src/CLAUDE.md` rule 8.
-- **B4. Solver speed: 95 % of the theoretical peak.** Target: the MUMPS factorisation at 95 % of the theoretical floating-point peak of all cores (now about
-  300 to 320 Gflop/s; `zgemm` alone on 16 cores reaches 465). Find why the arithmetic units are not filled as in `zgemm`, from the profile in
-  `src/em/profile/`, then fix in order of gain. METIS ordering on one core (19 s at 2.4 M unknowns) is part of it. Analysis is done offline in a separate
-  worktree and does not run heavy jobs beside the field solutions.
-- **B5. Edge-graded elements along the copper** (`hpref`, `RefineHP` after the adaption): trial only, compare the error at equal unknowns.
-- **B6. KiCad MCP server does not connect.** Needed for the board layout.
+- **B5. Remaining mesh error.** The 915 MHz impedance gains less from the refinement than the harmonics (3.2 against 4.9 times). Order 4 on stretched elements, or a
+  closer look at which edges carry the rest.

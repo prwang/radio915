@@ -2,7 +2,8 @@
 
 Model      mesh, materials, boundaries and lumped ports
 solve      open-circuit impedance matrix of the ports, one factorisation per frequency
-adapt      HFSS-like adaption: solve, face-jump indicator, bisect, until a chosen quantity stops moving
+indicators estimated error of chosen quantities (goals) in every tetrahedron
+adapt      solve, mark for the goals, split, until the estimated remaining error of a chosen quantity is below its limit
 velocity   smooth motion of the mesh that belongs to one geometry parameter
 shape_gradient   exact dZ/dp of the discrete model for such a motion. Z = c b'A^-1 b with A symmetric, so dZ_ij = -c x_i' (dA/dp) x_j: no
            further solution is needed. dA/dp follows from E and curl E transforming with the mesh (covariant and contravariant Piola maps)
@@ -11,8 +12,6 @@ newton     solves q(p) = target with that gradient
 
 Units: mm, GHz at the interface; E in V/mm. exp(+jwt): curl curl E - k0^2 er E = -j w mu0 J; copper is a surface impedance on hollow solids;
 outer faces carry a first-order absorbing condition; a port is a current sheet J = (unit vector)/(width), its voltage the mean line integral.
-Pass autoupdate=False to every space and field made on a mesh that is refined later: NGSolve 6.2.2608 otherwise reads beyond its
-per-level edge counts in mesh.Refine and may crash.
 """
 import math
 import os
@@ -25,7 +24,7 @@ from ngsolve import ds, dx, curl
 HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(HERE, "cache")
 C0, MU0, SIGMA = 299.792458e9, 4e-10 * math.pi, 5.8e4                     # mm/s, H/mm, S/mm
-MUMPS, MEM_MB = os.path.expanduser("~/opt/mumps"), 40000                   # src/env/install-mumps.sh; limit for MUMPS' own memory estimate
+MUMPS, MEM_MB = os.path.expanduser("~/opt/mumps"), 45000                   # src/env/install-mumps.sh; limit for MUMPS' own memory estimate
 THREADS = dict(OMP_NUM_THREADS=str(os.cpu_count()), OPENBLAS_NUM_THREADS="1", OMP_WAIT_POLICY="passive", GOMP_SPINCOUNT="0", KMP_BLOCKTIME="0")      # waiting threads sleep
 
 
@@ -45,11 +44,11 @@ class Model:
 
 
 class Solution:
-    """z: open-circuit impedance matrices [ohm], one per frequency; x: field vectors of all ports at the first frequency."""
+    """z: open-circuit impedance matrices [ohm], one per frequency; x: field vectors A^-1 b, by frequency and port (None if not kept)."""
 
-    def __init__(self, model, fes, freqs, z, recip):
+    def __init__(self, model, fes, freqs, z, recip, keep):
         self.model, self.fes, self.freqs, self.z, self.recip = model, fes, freqs, z, recip
-        self.x = np.fromfile(os.path.join(CACHE, "sys/x0.bin"), complex).reshape(len(model.names), fes.ndof)
+        self.x = np.fromfile(os.path.join(CACHE, "sys/x.bin"), complex).reshape(len(freqs), len(model.names), fes.ndof) if keep else None
 
     def y(self):
         return np.array([np.linalg.inv(q) for q in self.z])
@@ -64,10 +63,10 @@ def build_driver():
     return exe
 
 
-def assemble(m):
+def assemble(m, order=2):
     """K, M, S, B on one sparsity pattern (lower triangle) and the port vectors, written for mumps_ports."""
     tmp, mesh = os.path.join(CACHE, "sys"), m.mesh
-    fes = ng.HCurl(mesh, order=2, complex=True, type1=True, autoupdate=False)
+    fes = ng.HCurl(mesh, order=order, complex=True, type1=True, autoupdate=False)
     u, v = fes.TnT()
     n = fes.ndof
 
@@ -108,15 +107,15 @@ def assemble(m):
     return tmp, fes, len(key)
 
 
-def solve(m, freqs, quiet=True):
+def solve(m, freqs, quiet=True, keep=True, order=2):
     exe = build_driver()
     with ng.TaskManager():
-        tmp, fes, nz = assemble(m)
+        tmp, fes, nz = assemble(m, order)
     w = 2 * np.pi * np.array(freqs) * 1e9
     zs = np.array([m.zs(q) for q in w])
     np.stack([-(w / C0) ** 2 + 0j, 1j * w * MU0 / zs, 1j * w / C0], axis=1).tofile(os.path.join(tmp, "coef.bin"))
     np.array([fes.ndof, nz, len(m.names), len(freqs)], dtype=np.int64).tofile(os.path.join(tmp, "head.bin"))
-    r = subprocess.run([exe, tmp, "0", str(MEM_MB)], capture_output=True, text=True, env=dict(os.environ, **THREADS))
+    r = subprocess.run([exe, tmp, "0", str(MEM_MB), str(int(keep))], capture_output=True, text=True, env=dict(os.environ, **THREADS))
     if r.returncode:
         raise RuntimeError("MUMPS failed:\n" + r.stdout[-1500:] + r.stderr[-1500:])
     if not quiet:
@@ -124,7 +123,7 @@ def solve(m, freqs, quiet=True):
     q = np.fromfile(os.path.join(tmp, "zout.bin"), complex).reshape(len(freqs), len(m.names), len(m.names))
     z = 1j * w[:, None, None] * MU0 * q                                  # V = -b.E and E = -j w mu0 A^-1 b
     recip = max(np.abs(a - a.T).max() / np.abs(a).max() for a in z)
-    return Solution(m, fes, freqs, (z + z.transpose(0, 2, 1)) / 2, recip)
+    return Solution(m, fes, freqs, (z + z.transpose(0, 2, 1)) / 2, recip, keep)
 
 
 def s50(z):
@@ -132,49 +131,98 @@ def s50(z):
     return np.linalg.solve((z + 50 * i).T, (z - 50 * i).T).T
 
 
-def refine(sol, share=0.5):
-    """Bisect once the tetrahedra that carry 'share' of the squared jump indicator (5 to 25 % of the mesh)."""
+def port_goals(sol):
+    """Default goals: the impedance of every port, each to the same relative accuracy, at every frequency."""
+    n = len(sol.model.names)
+    return [(q, np.eye(n)[k], np.eye(n)[k], 0.01 * abs(z[k, k])) for q, z in enumerate(sol.z) for k in range(n)]
+
+
+def thickness(mesh):
+    """Smallest height of every tetrahedron."""
+    m = mesh.ngmesh
+    p = np.array([q.p for q in m.Points()])[np.array([[v.nr - 1 for v in e.vertices[:4]] for e in m.Elements3D()])]
+    area = [np.linalg.norm(np.cross(p[:, b] - p[:, a], p[:, c] - p[:, a]), axis=1) / 2 for a, b, c in ((0, 1, 2), (0, 1, 3), (0, 2, 3), (1, 2, 3))]
+    return np.abs(np.linalg.det(p[:, 1:] - p[:, :1])) / 2 / np.max(area, axis=0)
+
+
+def indicators(sol, goals):
+    """Estimated error of every goal in every tetrahedron, as a share of the goal's tolerance: array (goals, tetrahedra);
+    and the tensor of the field gradients, summed over the goals, that says in which direction the fields change: (tetrahedra, 3, 3).
+
+    A goal is (frequency number, i, j, tolerance): the quantity i' Z j with port currents i and j, for example the currents that flow with the
+    attached circuit. Its error is the energy product of the errors of the two fields, so a tetrahedron counts with eta(E_i) eta(E_j):
+      eta^2 = h^2 |curl curl E - k0^2 er E|^2 + h/2 |jump of n x curl E|^2 + k0^2 (h^2 |div er E|^2 + h/2 |jump of n . er E|^2) / er
+    with h the smallest height of the tetrahedron, so that the estimate holds for thin elements along an edge;
+    in the units of the system itself, so that magnetic and electric errors count as they enter Z. Jumps at port sheets, copper and outer faces are left out."""
     m, mesh = sol.model, sol.model.mesh
-    er, err = m.er(lossless=True), np.zeros(mesh.ne)
+    er, eta, ten = m.er(lossless=True), {}, {}
     with ng.TaskManager():
         e = ng.GridFunction(sol.fes, autoupdate=False)
-        # 1 on the faces between two tetrahedra; 0 on outer faces, copper and port sheets (there a jump of H is the port current itself)
+        p = sol.fes.globalorder
+        ev = ng.GridFunction(ng.VectorL2(mesh, order=p, complex=True, autoupdate=False), autoupdate=False)
+        hv = ng.GridFunction(ng.VectorL2(mesh, order=p - 1, complex=True, autoupdate=False), autoupdate=False)
         fs = ng.FacetFESpace(mesh, order=0, autoupdate=False, dirichlet="|".join(b for b in set(mesh.GetBoundaries()) if b not in m.interface.split("|")))
         inner = ng.GridFunction(fs, autoupdate=False)
         inner.vec.FV().NumPy()[:] = np.array([float(q) for q in fs.FreeDofs()])
-        nrm, size = ng.specialcf.normal(3), ng.specialcf.mesh_size
+        nrm, size = ng.specialcf.normal(3), ng.GridFunction(ng.L2(mesh, order=0, autoupdate=False), autoupdate=False)
+        size.vec.FV().NumPy()[:] = thickness(mesh)
         sq = lambda c: ng.InnerProduct(c, c).real
         ce, de = curl(e), er * e
-        jh, jd = ng.Cross(nrm, ce - ce.Other()), nrm * (de - de.Other())
-        for xi in sol.x:
-            e.vec.FV().NumPy()[:] = xi
-            wh, we = ng.Integrate(sq(ce), mesh).real, ng.Integrate(er * sq(e), mesh).real
-            err += np.array(ng.Integrate(inner * size / 2 * (sq(jh) / wh + sq(jd) / (er * we)) * dx(element_boundary=True), mesh, element_wise=True)).real
-    o = np.argsort(-err)
-    n = int(np.searchsorted(np.cumsum(err[o]), share * err.sum())) + 1
-    mark = np.zeros(mesh.ne, bool)
-    mark[o[:min(max(n, int(0.05 * mesh.ne)), int(0.25 * mesh.ne))]] = True
-    for el in mesh.Elements(ng.VOL):
-        mesh.SetRefinementFlag(el, bool(mark[el.nr]))
-    for el in mesh.Elements(ng.BND):
-        mesh.SetRefinementFlag(el, False)
-    mesh.Refine(onlyonce=True)
-    mesh.Curve(2)
+        jump = sq(ng.Cross(nrm, ce - ce.Other())), sq(nrm * (de - de.Other()))
+        g, dv = ng.Grad(hv), ng.Trace(ng.Grad(ev))
+        cc = ng.CF((g[2, 1] - g[1, 2], g[0, 2] - g[2, 0], g[1, 0] - g[0, 1]))
+        for q, i, j, _ in goals:
+            for c in (i, j):
+                key = (q, np.asarray(c, complex).tobytes())
+                if key in eta:
+                    continue
+                k2 = (2 * math.pi * sol.freqs[q] * 1e9 / C0) ** 2
+                e.vec.FV().NumPy()[:] = np.asarray(c, complex) @ sol.x[q]
+                ev.Set(e); hv.Set(ce)
+                v = ng.Integrate((size**2 * (sq(cc - k2 * de) + k2 * er * sq(dv))) * dx + inner * size / 2 * (jump[0] + k2 / er * jump[1]) * dx(element_boundary=True), mesh, element_wise=True)
+                eta[key] = np.sqrt(np.abs(np.array(v)))
+                ge = ng.Grad(ev)
+                ten[key] = np.array([np.array(ng.Integrate(sum((g[c, a] * ng.Conj(g[c, b])).real + k2 * er * (ge[c, a] * ng.Conj(ge[c, b])).real for c in range(3)) * dx, mesh, element_wise=True)).real
+                                     for a in range(3) for b in range(3)]).T.reshape(-1, 3, 3)
+    out, t = [], 0
+    for q, i, j, tol in goals:
+        w = 2 * math.pi * sol.freqs[q] * 1e9
+        out.append(w * MU0 / tol * eta[(q, np.asarray(i, complex).tobytes())] * eta[(q, np.asarray(j, complex).tobytes())])
+        for c in (i, j):
+            t = t + w * MU0 / tol * ten[(q, np.asarray(c, complex).tobytes())]
+    return np.array(out), t
 
 
-def adapt(m, freqs, quantity, tol, max_pass=20, max_tets=260000):
-    """Refine until quantity(solution) (array) moves by less than tol in two passes running. Returns the last solution and the history."""
-    t0, last, good, hist = time.time(), None, 0, []
+def tail(values):
+    """Estimated remaining error: the changes of the last passes continued as a geometric series (ratio from the last two, at most 0.9)."""
+    d = [np.abs(b - a) for a, b in zip(values[-3:-1], values[-2:])]
+    r = np.clip(d[1] / np.maximum(d[0], 1e-30), 0.5, 0.9)
+    return d[1] * r / (1 - r)
+
+
+def adapt(m, freqs, quantity, tol, order=2, max_pass=20, max_unknowns=1.5e6, goals=port_goals, circles=(), share=0.6, stretch=20.0, bias=0.2, on_pass=None):
+    """Refine for 'goals' by direction-aware edge splits (edgesplit.py) until the estimated remaining error of every entry of quantity(solution) is below
+    tol in two passes running. Every goal has the same weight in the marking. circles: round walls (x, y, radius) of the geometry. m.mesh is
+    replaced by flat meshes. Returns the last solution, the history and whether it converged."""
+    from edgesplit import Tets
+    t0, vals, good, hist, cells = time.time(), [], 0, [], Tets(m.mesh)
+    cells.round_walls(circles)
+    m.mesh = cells.mesh()
     for k in range(1, max_pass + 1):
-        sol = solve(m, freqs)
-        q = np.atleast_1d(quantity(sol))
-        d = float(np.abs(q - last).max()) if last is not None else float("nan")
-        last, good = q, good + 1 if d < tol else 0
-        hist.append(dict(tets=m.mesh.ne, unknowns=sol.fes.ndof, change=d, reciprocity=float(sol.recip)))
-        print(f"  pass {k}: {m.mesh.ne} tetrahedra, {sol.fes.ndof} unknowns, change {d:.2e} (limit {tol:.0e}), {time.time()-t0:.0f} s", flush=True)
-        if good >= 2 or k == max_pass or m.mesh.ne > max_tets:
+        sol = solve(m, freqs, order=order)
+        vals.append(np.atleast_1d(quantity(sol)))
+        change = float(np.abs(vals[-1] - vals[-2]).max()) if k > 1 else float("nan")
+        left = float(tail(vals).max()) if k > 2 else float("nan")
+        good = good + 1 if left < tol else 0
+        hist.append(dict(tets=m.mesh.ne, unknowns=sol.fes.ndof, change=change, remaining=left, reciprocity=float(sol.recip)))
+        print(f"  pass {k}: {m.mesh.ne} tetrahedra, {sol.fes.ndof} unknowns, change {change:.2e}, estimated remaining error {left:.2e} (limit {tol:.0e}), {time.time()-t0:.0f} s", flush=True)
+        if on_pass:
+            on_pass(sol, hist)
+        if good >= 2 or k == max_pass or sol.fes.ndof > max_unknowns:
             break
-        refine(sol)
+        err, tensor = indicators(sol, goals(sol))
+        cells.split((err / err.sum(axis=1)[:, None]).sum(axis=0), tensor, share, stretch, bias)
+        m.mesh = cells.mesh()
     print("  adaption " + ("converged" if good >= 2 else "NOT CONVERGED"), flush=True)
     return sol, hist, good >= 2
 
@@ -220,7 +268,7 @@ def shape_gradient(sol, velocities):
     w = 2 * math.pi * sol.freqs[0] * 1e9
     n, er = len(m.names), m.er()
     e = [ng.GridFunction(sol.fes, autoupdate=False) for _ in range(n)]
-    for g, x in zip(e, sol.x):
+    for g, x in zip(e, sol.x[0]):
         g.vec.FV().NumPy()[:] = x
     out = []
     with ng.TaskManager():

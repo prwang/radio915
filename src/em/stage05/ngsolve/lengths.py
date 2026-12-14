@@ -50,7 +50,7 @@ def solve_all(m, vel):
     """Z and dZ/dp at every frequency."""
     z, dz = [], []
     for f in FREQ:
-        s = fem.solve(m, [f])
+        s = fem.solve(m, [f], order=em.ORDER)
         z.append(s.z[0]); dz.append(fem.shape_gradient(s, vel))
     return np.array(z), np.array(dz)
 
@@ -84,7 +84,7 @@ if __name__ == "__main__":
     for it in range(6):
         print(f"\nLengths against the design (mm): " + ", ".join(f"{n} {v:+.3f}" for n, v in zip(NAMES.values(), d)), flush=True)
         m, lay, info = em.start_model(dict(zip(NAMES, d)))
-        em.adapt(m)
+        em.adapt(m, lay)
         vel = velocities(m, lay, info)
         z, dz = solve_all(m, vel)
         r = met(z)
@@ -96,7 +96,7 @@ if __name__ == "__main__":
                 q = []
                 for h in (0.02, -0.02):
                     fem.morph(m.mesh, [vel[i]], h)
-                    q.append(fem.solve(m, [FREQ[1]]).z[0])
+                    q.append(fem.solve(m, [FREQ[1]], order=em.ORDER).z[0])
                 cd = (q[0] - q[1]) / 0.04
                 e = np.abs(cd - dz[1][i]).max() / np.abs(cd).max()
                 worst = max(worst, e)
