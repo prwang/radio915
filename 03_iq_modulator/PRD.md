@@ -9,7 +9,7 @@ Modulation: O-QPSK with half-sine chips (constant envelope), 1 Mchip/s default (
 | Port | Description | Level |
 |---|---|---|
 | `RP_03_LO` | From stage 02 `LO_OUT`, 50 Ω | +13 dBm (raised from +7.5 dBm on 11 December 2026; PRD 04 explains why) |
-| `I_BB`, `Q_BB` | From stage 07 DAC via reconstruction filter and V-to-I | ±9 mA half-sine into each mixer IF port (start value, §2.1; rated maximum 40 mA) |
+| `I_BB`, `Q_BB` | From the stage 07 DAC (8 Msps per channel) via reconstruction filter and V-to-I | ±9 mA half-sine into each mixer IF port (start value, §2.1; rated maximum 40 mA) |
 | `RP_03_RF` | To stage 04 SAW input, 50 Ω | −1.5 dBm typical (−3.1 dBm at the mixer's maximum loss), §2.1 |
 
 ## 2. Circuit
@@ -19,7 +19,7 @@ Modulation: O-QPSK with half-sine chips (constant envelope), 1 Mchip/s default (
 | HY1 | **TTM (Anaren) XC0900A-03S**, 3 dB 90° hybrid, 811–1000 MHz, insertion loss 0.12 dB (Mouser listing; 6,882 in stock, Active) | Isolated port: 50 Ω, 0402, via-in-pad |
 | MX1, MX2 | **Mini-Circuits MCA1-24LH+** (level 10, 300–2400 MHz, IF DC–700 MHz; conversion loss 7.26 dB at 901 MHz in the typical-performance table, 6.5 dB typical and 8.9 dB maximum over the band; L–R isolation 42 dB at 901 MHz; IF current 40 mA maximum; 1 dB compression at +5 dBm input). Mouser: 255 in stock, Active: thin. The datasheet names MAC-24LH+ as its recommended replacement, same footprint (126 in stock at Mouser, $37.80): layout must take either | LO port from HY1 at about +9.0 dBm each (the hybrid and lines take 3.8 dB; the mixer is specified at +10 dBm, so read the loss at +7 and +10 dBm from the datasheet curves, 03-DAT-1); IF port = baseband current; RF port → combiner. Output level: `modulator_level.py`, §2.1 |
 | CB1 | Lumped Wilkinson: 2 × 12.3 nH (0402 HQ) series arms, 2 × 2.46 pF shunts to ground, 100 Ω isolation | At 915 MHz Z = 70.7 Ω arms |
-| BB filter | 3rd-order 1.5 MHz Bessel low-pass per channel, then an op-amp V-to-I (±9 mA, DC-coupled with offset trim; op-amp not selected yet, 00 §4.3) | Offset trim nulls LO leakage |
+| BB filter | 3rd-order 3.0 MHz Bessel low-pass per channel (one filter for both chip rates, `dac_sample_rate.py`), then an op-amp V-to-I (±9 mA, DC-coupled with offset trim; op-amp not selected yet, 00 §4.3) | Offset trim nulls LO leakage |
 
 
 ### 2.1 Output level with the selected mixer

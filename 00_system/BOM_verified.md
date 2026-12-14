@@ -19,6 +19,7 @@ Rule (00 §4.3): a part is named here only if its page, opened in a live browser
 | MX alternate | Mini-Circuits MAC-24LH+ | Same footprint | Mouser product page | 126 in stock | 19 |
 | Y1 | ABRACON FT1MHUPM26.0-T1 | 26 MHz TCXO | Mouser, In Stock + Active filters | 1,790 in stock | 20 |
 | D2 | Vishay MMSZ5239B-G3-08 | 9.1 V Zener | Mouser, In Stock + Active filters | 9,058 in stock | 21 |
+| U6 | ST STM32G431C6T6 | MCU | Mouser, In Stock + Active filters | 10,966 in stock | 23 |
 | C2, C4 | Murata GJM1555C1H2R4WB01D | 2.4 pF ±0.05 pF C0G 0402, output network | Mouser, In Stock + Active filters | 79,888 in stock | 25 |
 | C3 alternate | Murata GJM1555C1H2R2WB01D | 2.2 pF ±0.05 pF C0G 0402, bench tuning (PRD 05 §4.6) | Mouser, In Stock + Active filters | 7,778 in stock | 28 |
 | CH | Murata GJM1555C1H3R9BB01D | 3.9 pF ±0.1 pF C0G 0402, output network | Mouser, In Stock + Active filters | 12,170 in stock | 30 |
@@ -28,7 +29,7 @@ Rule (00 §4.3): a part is named here only if its page, opened in a live browser
 | L1 | printed on layer 1 | VCO tank loop (PRD 02 §2) | — | no part | — |
 
 ## Not covered: no part number chosen yet
-U6, the STM32N657 MCU chosen by the owner (package and ordering code open), with its serial NOR flash, the dual I/Q DAC and the trim DAC (task 07-DAT-1). Op-amps (gate-bias buffer, current-sense amplifier, baseband V-to-I), analog switch, sense MOSFET, Wilkinson inductors, and generic resistors, decoupling capacitors and chokes. Each needs a part number and the same live check before layout.
+Op-amps (gate-bias buffer, current-sense amplifier, baseband V-to-I), analog switch, sense MOSFET, Wilkinson inductors, and generic resistors, decoupling capacitors and chokes. Each needs a part number and the same live check before layout.
 
 ## Flags
 - ADF4106BRUZ: 448 pieces and a 52-week lead time. MCA1-24LH+: 255 pieces, and its datasheet names MAC-24LH+ as the recommended replacement.

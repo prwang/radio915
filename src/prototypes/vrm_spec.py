@@ -52,5 +52,5 @@ if __name__ == "__main__":
                        ("after an LC post-filter: 2 mV pk", 0.002)):
         print(f"  {name}: {20*np.log10(r_pk/(V_PA_NOM-VK)/2):5.1f} dBc per sideband")
     for rt in (1.0e6, 1.2e6):
-        print(f"Set-point trim from a 0-2.8 V DAC through {rt/1e6:.1f} Mohm into FB: "
-              f"{R1/rt*V_FB*1e3:+.0f} mV (DAC 0 V) ... {-R1/rt*(2.8-V_FB)*1e3:+.0f} mV (DAC 2.8 V)")
+        print(f"Set-point trim from a 0-2.8 V output through {rt/1e6:.1f} Mohm into FB: "
+              f"{R1/rt*V_FB*1e3:+.0f} mV (0 V) ... {-R1/rt*(2.8-V_FB)*1e3:+.0f} mV (2.8 V)")

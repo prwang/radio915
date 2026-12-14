@@ -13,7 +13,8 @@
 |---|---|---|
 | Band / channels | 902–928 MHz ISM; channels 903–927 MHz in 1 MHz steps; default 915.000 MHz | requirement |
 | Frequency accuracy | Stratum 4 or better (±32 ppm); ≈ ±8 ppm after 10 years (26 MHz TCXO ±2.5 ppm) | requirement |
-| Modulation | O-QPSK, half-sine pulses (constant envelope = MSK), 1 Mchip/s default | requirement |
+| Modulation | O-QPSK, half-sine pulses (constant envelope = MSK), 1 Mchip/s default, 2 Mchip/s option | requirement |
+| Payload | Packets from a separate video MCU over SPI (PRD 07 §1.1). Video capture, codec and the video MCU are outside this package | requirement |
 | Supply | One Li-ion cell, 3.0–4.2 V. A TI TPS63070 buck-boost VRM set to 8.28 V (8.05–8.68 V with tolerance; its output range ends at 9 V) feeds the final | requirement; `epc2038_sizing.py`, `vrm_spec.py` |
 | Output | +28.0 dBm at the design drive, set per unit (stage 07); the final saturates near +29.0 dBm at 8.28 V and +29.4 dBm at 8.68 V if fully driven | `final_stage_drive.py`, `epc2038_sizing.py` |
 | Efficiency target | Battery-to-RF ≥ 50 %, MCU excluded. Design point (EPC2038 typical curves, board 25 °C, output-network allowance 0.25 dB): 50.9 % at a 3.7 V cell and 50.1 % at 3.0 V, with overhead 236 mW, drain efficiency 75.5 % and the VRM at 88.2 / 86.5 % (read from TI's curve). It needs η_d × η_VRM ≥ 65.1 %. At a 60 °C board: 49.0–50.3 %. With the output network's computed loss of 0.21 dB: 51.3 % and 50.5 % | `efficiency_budget.py`, `final_stage_drive.py` |
@@ -29,7 +30,7 @@
 | SAW → driver (one Guerrilla RF GRF2013 gain block, no pre-driver) | 04 | −1.5 | +14.1 (+13.4 to +15.4 over temperature) | +3.0 V RF |
 | Final: one EPC2038 eGaN FET die (0.9 mm), class F; output network of three printed loops, one printed trace and five C0G 0402 capacitors (no wound or chip inductor), inside 12 × 12 mm | 05 | +14.1 (+13.4 to +15.4) | +28.0 at antenna (set by the drive) | V_PA (VRM) |
 | TPS63070 VRM, buck, LDOs, bias | 06 | — | — | — |
-| STM32N657 firmware, external I/Q DAC, scrambler, PLL, sequencing | 07 | — | — | +2.8 V DIG |
+| STM32G431C6T6 firmware: packet input from the video MCU, I/Q DAC, scrambler, PLL, sequencing | 07 | — | — | +2.8 V DIG |
 
 Efficiency is the priority. Every decision in stage 05 is judged by drain efficiency at the intrinsic device, and the VRM carries only the final's drain current (plus 0.5 mA for the charge-pump supply).
 
@@ -72,7 +73,7 @@ Ground stitching: via fence along every RF line edge and around each stage, pitc
 |---|---|---|
 | Sizing prototypes | Python + numpy/scipy, `src/prototypes/` | Starting values for every stage; regression reference |
 | Schematic / layout | KiCad 10, driven by the agent through the KiCad MCP server | The agent draws the schematic and does the board layout: placement, routing, zones, DRC. The layout is open. RF geometry is **generated**, never hand-drawn (§4) |
-| Firmware | ST vendor package for the STM32N657, under the home directory | Compiler, programmer and debugger of stage 07 |
+| Firmware | ST vendor package for the STM32G431, under the home directory | Compiler, programmer and debugger of stage 07 |
 | Parametric geometry | Python 3.11 + OpenCASCADE via Netgen's `netgen.occ` | One generator per stage builds the 3D model from `params.yaml` |
 | 3D FEM with adjoint (tuning loop) | **NGSolve / Netgen**, complex time-harmonic Maxwell, H(curl) Nédélec elements of order ≥ 2 | Forward and adjoint solves; shape derivative via NGSolve's automated shape differentiation, projected onto parameter velocity fields (§5) |
 | Adjoint alternative | Firedrake (complex build) + pyadjoint + Fireshape (ROL optimisers) | Only if NGSolve's shape-derivative path blocks progress |

@@ -13,7 +13,7 @@
 | +3.0 V RF | 3.0 V | Buck from V_CELL | Stage 02 LO stage (15 mA), stage 04 driver U8 (25 mA at the design point, 15–40 mA by calibration and temperature) | 40 mA typical, 30–55 mA; plus the 2.8 V rails behind it (about 27 mA counted, MCU and baseband extra) | **TI TPS62842DGRR** (1.8–6.5 V input, 750 mA, HVSSOP-8; Mouser: 5,189 in stock, Active). Output set to 3.0 V by the VSET resistor (TI SLVSEC6 table, 2.4–3.6 V range in 100 mV steps for this version); MODE pin tied high for forced PWM; this version has no STOP pin. 100 % duty near an empty cell and the efficiency at 40–80 mA are to be read from the datasheet (06-CHK-2). LC post-filter 1 µH + 10 µF |
 | +2.8 V VCO | 2.8 V | LDO from +3.0 V | VCO (6 mA) + cascode (4 mA) | 10 mA | **TI LP5907MFX-2.8/NOPB** (250 mA, SOT-23-5, input to 5.5 V; DigiKey: 70,914 in stock, Active). Dropout at 0.2 V headroom and output noise to be read from its datasheet (06-CHK-3) |
 | +2.8 V SYN | 2.8 V | LDO from +3.0 V | ADF4106 (AVDD/DVDD 2.7–3.3 V), TCXO, bias references | 17 mA | TI LP5907MFX-2.8/NOPB |
-| +2.8 V DIG | 2.8 V | LDO from +3.0 V | STM32N657, I/Q DAC, trim DAC, NOR flash, op-amps | Open: set by 07-DAT-1 from the STM32N657 and DAC datasheets and the ±9 mA mixer drive, then checked against the 250 mA rating of this LDO and the 750 mA rating of the buck; excluded from the efficiency target (00 §2) | TI LP5907MFX-2.8/NOPB |
+| +2.8 V DIG | 2.8 V | LDO from +3.0 V | STM32G431, baseband op-amps | 5–10 mA start value; the STM32G431 at 170 MHz with two DAC channels at 8 Msps and the ±9 mA mixer drive will exceed it (07-DAT-1). The video MCU is not on this rail; excluded from the efficiency target (00 §2) | TI LP5907MFX-2.8/NOPB |
 
 Load figures are the design targets used in `efficiency_budget.py`.
 
@@ -41,7 +41,7 @@ Design values. Source: `vrm_spec.py` → `results/vrm_spec.txt` (tolerance stack
 | Post-filter to the stage-05 feed | 1 µH (≥ 0.5 A, low DCR) + 22 µF | Ripple ≤ 20 mV peak at the feed: −57 dBc AM sidebands; 8 mV gives −65 dBc |
 | Enable / UVLO | EN from the MCU through a divider that also holds the VRM off below V_CELL ≈ 3.0 V rising | Start-up needs ≥ 3.0 V |
 | Power good | PG pulled up to +2.8 V DIG; gates the PLL lock wait and `PA_EN` | 96 % of the set-point |
-| Set-point trim (optional) | 1.2 MΩ from the trim DAC (0–2.8 V) into FB: +125 / −312 mV | Calibrates output power; firmware keeps V_PA ≤ 8.8 V |
+| Set-point trim (optional) | 1.2 MΩ from a filtered MCU PWM output (0–2.8 V) into FB: +125 / −312 mV | Calibrates output power; firmware keeps V_PA ≤ 8.8 V |
 | Backstop | **Vishay MMSZ5239B-G3-08** (9.1 V, 0.5 W, 5 %, SOD-123; Mouser: 9,058 in stock, Active) at V_PA | SYS-8; protects the converter output and the VP LDO, not the transistor. Its leakage at 8.28 V (5 % low part: 8.65 V knee) must be read from the datasheet and added to the budget if it exceeds 10 µA (06-CHK-1) |
 
 ## 3. Bias networks (all positive)
@@ -50,9 +50,9 @@ All values are start values.
 
 | Bias | Circuit | Value | Control |
 |---|---|---|---|
-| Final gate (EPC2038), `VG_FINAL` | Trim DAC (0–2.8 V) through a ×1.25 non-inverting buffer on the +5.0 V VP rail (0–3.5 V), an RC (10 kΩ, 100 nF) and an analog switch; 470 Ω feed to the gate trace (stage 05) | Set per unit for 10 mA of quiescent drain current: 2.33 V on the typical curve, 1.4–3.2 V over the threshold spread (0.8–2.5 V at 0.1 mA). The DAC alone (2.8 V) would not reach a part at the threshold maximum | `PA_EN` from the MCU closes the switch, gated in hardware by PLL lock (MUXOUT) and VRM power good; RC ramp ≈ 10 µs. With the switch open a 10 kΩ pull-down holds the gate at 0 V (the device is normally off) |
+| Final gate (EPC2038), `VG_FINAL` | MCU DAC (0–2.8 V) through a ×1.25 non-inverting buffer on the +5.0 V VP rail (0–3.5 V), an RC (10 kΩ, 100 nF) and an analog switch; 470 Ω feed to the gate trace (stage 05) | Set per unit for 10 mA of quiescent drain current: 2.33 V on the typical curve, 1.4–3.2 V over the threshold spread (0.8–2.5 V at 0.1 mA). The DAC alone (2.8 V) would not reach a part at the threshold maximum | `PA_EN` from the MCU closes the switch, gated in hardware by PLL lock (MUXOUT) and VRM power good; RC ramp ≈ 10 µs. With the switch open a 10 kΩ pull-down holds the gate at 0 V (the device is normally off) |
 | Quiescent-current sense | 1 Ω in the V_PA feed, shorted by a 0 Ω link or a MOSFET after calibration; differential amplifier to an MCU ADC | 10 mV at 10 mA | Used only during the per-unit bias calibration (stage 07) |
-| Driver U8 (GRF2013) quiescent current | Trim DAC `DRV_TRIM` through the series resistor into VENABLE (value per the datasheet curves, 04-DAT-1) | 25 mA at the design point; 15–40 mA, set per unit with a temperature term (stage 07) | `PA_EN` gates VENABLE; below 0.2 V is off |
+| Driver U8 (GRF2013) quiescent current | MCU DAC `DRV_TRIM` through the series resistor into VENABLE (value per the datasheet curves, 04-DAT-1) | 25 mA at the design point; 15–40 mA, set per unit with a temperature term (stage 07) | `PA_EN` gates VENABLE; below 0.2 V is off |
 | LO stage (Q2c) | Base divider from +2.8 V VCO with an emitter resistor, 15 mA, run into saturation | 15 mA | Enabled with the rail |
 | VCO, cascode | Emitter resistor and base divider from +2.8 V VCO | 6 mA + 4 mA | Enabled with the rail |
 | Charge pump VP | +5.0 V VP LDO from V_PA, 100 Ω and 10 µF at the pin | 5.0 V | Needs the VRM on before lock |

@@ -14,7 +14,7 @@
 | `RP_04_OUT` | To stage 05 `RP_05_IN`, 50 Ω | +14.1 dBm (25.7 mW) at the design point; +13.4 to +15.4 dBm over −20 to +60 °C and the VRM tolerance; set per unit, with a temperature term |
 | Rails | +3.0 V RF through the driver's choke | 25 mA at the design point; 15–40 mA |
 | `PA_EN` | Enables U8 through its VENABLE pin (stage 06/07) | logic; below 0.2 V is off |
-| `DRV_TRIM` | Trim DAC (stage 07) → series resistor → U8 VENABLE: sets the quiescent current, and with it the output power of the transmitter | 15–40 mA |
+| `DRV_TRIM` | MCU DAC (stage 07) → series resistor → U8 VENABLE: sets the quiescent current, and with it the output power of the transmitter | 15–40 mA |
 
 The drive level comes from `final_stage_drive.py`, a harmonic balance on the EPC2038 datasheet curves (PRD 05 §4.1). For +28.0 dBm at the antenna the final needs 25.7 mW at `RP_05_IN` at the design point (gain 14.1 dB), 31.1 mW with the board at 60 °C and 34.7 mW with the board at 60 °C and V_PA at its minimum. These figures include 0.3 dB for the final's input match.
 

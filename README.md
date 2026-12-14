@@ -12,7 +12,7 @@ Every inductor of the final stage and of the VCO tank is a printed loop on layer
 - Output network (PRD 05 §4.3): three printed loops, one printed trace and five C0G capacitors inside 11.90 × 9.71 mm; loss 0.210 dB; harmonic mask met at nominal values, also with the loops' stray capacitance 20 % off either way (`output_network_printed.py`). Tuning ranges against the device bounds: `output_network_tuning.py`.
 - Driver (PRD 04): one GRF2013 gain block with no pre-driver; the LO runs at +13 dBm to give it enough input (PRDs 02, 03); the VCO and buffer transistor is the Mini-Circuits SAV-541+ (PRD 02 §2.1).
 - Battery-to-RF efficiency (`efficiency_budget.py`): 50.9 % at a 3.7 V cell and 50.1 % at 3.0 V with the 0.25 dB allowance for the output network; 51.3 % and 50.5 % with its computed loss; 49.0 % with the board at 60 °C and the cell at 3.0 V.
-- Parts: every part named in the bill of materials has been opened in a live browser and shown active and in stock; the log is `00_system/parts_live_check.md` and the list `00_system/BOM_verified.md`. Parts without a part number (the STM32N657 ordering code, its NOR flash, the I/Q and trim DACs, op-amps, analog switch, Wilkinson inductors, generic passives) are listed there as not verified.
+- Parts: every part named in the bill of materials has been opened in a live browser and shown active and in stock; the log is `00_system/parts_live_check.md` and the list `00_system/BOM_verified.md`. Parts without a part number (op-amps, analog switch, Wilkinson inductors, generic passives) are listed there as not verified.
 - Nothing has been simulated in 3D or measured.
 
 Read `00_system/PRD.md` first: stackup, open-source toolchain, repository layout, the adjoint FEM
@@ -27,7 +27,7 @@ tuning method, and the provenance rule (every calculated value names the program
 | 04_saw_driver | SAW, then one Guerrilla RF GRF2013 gain block as the driver on 3.0 V; no pre-driver | S-parameter check, stability; no transistor and no nonlinear model |
 | 05_final_output_network | One EPC2038 in class F; printed output network (3 loops, 1 trace, 5 capacitors) for the load, the harmonic terminations and the low-pass; layout picture; tuning ranges for the device unknowns | footprint check, open-model harmonic balance, 3D model of the loops, adjoint optimisation (5 lengths and the loop dimensions) |
 | 06_power_bias | TPS63070 VRM design, 3.0 V buck, 2.8 V LDOs, bias, turn-on order | power tree, V_PA transients, spur budget |
-| 07_baseband_firmware | O-QPSK half-sine I/Q, scrambler, PLL control, sequencing, calibration | none |
+| 07_baseband_firmware | Packet input from a separate video MCU, O-QPSK half-sine I/Q, scrambler, PLL control, sequencing, calibration | none |
 | src/prototypes | The sizing programs behind every calculated value, with stored outputs and a README | starting point for `circuit/` |
 
 Suggested order: 05 (05-DAT-1 first: footprint) → 06 → 04 → 02 → 03 → 01 → 07.

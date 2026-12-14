@@ -23,5 +23,5 @@ Ripple to AM, AM = ripple / (V_PA - Vk):
   power save, 22 uF effective: 25 mV pk: -55.6 dBc per sideband
   power save, 66 uF effective: about 8 mV pk: -65.2 dBc per sideband
   after an LC post-filter: 2 mV pk: -77.5 dBc per sideband
-Set-point trim from a 0-2.8 V DAC through 1.0 Mohm into FB: +150 mV (DAC 0 V) ... -374 mV (DAC 2.8 V)
-Set-point trim from a 0-2.8 V DAC through 1.2 Mohm into FB: +125 mV (DAC 0 V) ... -312 mV (DAC 2.8 V)
+Set-point trim from a 0-2.8 V output through 1.0 Mohm into FB: +150 mV (0 V) ... -374 mV (2.8 V)
+Set-point trim from a 0-2.8 V output through 1.2 Mohm into FB: +125 mV (0 V) ... -312 mV (2.8 V)
