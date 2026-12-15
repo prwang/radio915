@@ -6,6 +6,7 @@
  * block is 4 x 6: 24 sums, 48 fmla in at least 12 cycles, two dependent ones per sum (8 cycles). */
 #include <arm_neon.h>
 #include <omp.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 enum { MR = 4, NR = 6, KC = 256, MC = 192 };             /* A block 192 x 256 = 0.75 MB in the 2 MB L2; strips of A and B 16 + 24 KB in the 64 KB L1 */
@@ -85,20 +86,23 @@ static void zblock(int mc, int i0, int j0, int j1, int n, int kc, const double *
     }
 }
 
-static int zbeta_ok(const double *be) { return be[1] == 0 && (be[0] == 0 || be[0] == 1); }
+/* MUMPS calls the products with beta 0 or 1 only, and memory for the packed blocks is small: anything else stops the run, with no other path */
+static void zstop(const char *what) { fprintf(stderr, "zgemm_split.h: %s\n", what); exit(9); }
+static void zbeta_check(const double *be) { if (be[1] != 0 || (be[0] != 0 && be[0] != 1)) zstop("beta neither 0 nor 1"); }
+static void *zalloc(size_t bytes) { void *p; if (posix_memalign(&p, 64, bytes)) zstop("no memory for the packed blocks"); return p; }
 
 /* C += alpha A B (beta 0 or 1), A and B not transposed, on all threads of a new parallel region. For each depth slice of KC, A and B are packed
    once into shared buffers (all threads, one strip each), then the threads take tiles of T x T from the packed data: small tiles balance the threads,
    and no tile packs anything. upper: only tiles on or above the diagonal of C (m == n), which write at most 8 rows below it. The waits are the
-   barriers of the loops, which sleep (src/CLAUDE.md rule 8). 1: done; 0: the caller has to use another zgemm. */
-static int zgemm_tiles(int m, int n, int k, const double *al, const double *a, long la, const double *b, long lb, const double *be, double *c, long lc,
+   barriers of the loops, which sleep (src/CLAUDE.md rule 8). */
+static void zgemm_tiles(int m, int n, int k, const double *al, const double *a, long la, const double *b, long lb, const double *be, double *c, long lc,
                        int upper, int T) {
     static double *pa, *pb; static size_t na, nb;
-    if (!zbeta_ok(be)) return 0;
+    zbeta_check(be);
     int mr = (m + MR - 1) / MR * MR, nr = (n + NR - 1) / NR * NR, kk = k < KC ? k : KC;
     size_t ga = (size_t)mr * kk * 16 + 64, gb = (size_t)nr * kk * 16 + 64;
-    if (ga > na) { free(pa); na = 0; if (posix_memalign((void **)&pa, 64, ga)) { pa = 0; return 0; } na = ga; }
-    if (gb > nb) { free(pb); nb = 0; if (posix_memalign((void **)&pb, 64, gb)) { pb = 0; return 0; } nb = gb; }
+    if (ga > na) { free(pa); pa = zalloc(ga); na = ga; }
+    if (gb > nb) { free(pb); pb = zalloc(gb); nb = gb; }
     int qi = (m + T - 1) / T, qj = (n + T - 1) / T;
 #pragma omp parallel
     {
@@ -120,16 +124,15 @@ static int zgemm_tiles(int m, int n, int k, const double *al, const double *a, l
             }
         }
     }
-    return 1;
 }
 
-/* 1: done; 0: the caller has to use another zgemm (no memory, or beta neither 0 nor 1). Each thread keeps its packing buffers. */
-static int zgemm_split(int m, int n, int k, const double *al, const double *a, long la, const double *b, long lb, const double *be, double *c, long lc, int upper) {
+/* On the calling thread. Each thread keeps its packing buffers. */
+static void zgemm_split(int m, int n, int k, const double *al, const double *a, long la, const double *b, long lb, const double *be, double *c, long lc, int upper) {
     static __thread double *pa, *pb; static __thread size_t nb;
-    if (!zbeta_ok(be)) return 0;
+    zbeta_check(be);
     size_t need = (size_t)((n + NR - 1) / NR * NR) * (k < KC ? k : KC) * 16 + 64;
-    if (!pa && posix_memalign((void **)&pa, 64, (size_t)MC * KC * 16)) { pa = 0; return 0; }
-    if (need > nb) { free(pb); nb = 0; if (posix_memalign((void **)&pb, 64, need)) { pb = 0; return 0; } nb = need; }
+    if (!pa) pa = zalloc((size_t)MC * KC * 16);
+    if (need > nb) { free(pb); pb = zalloc(need); nb = need; }
     if (be[0] == 0) for (int j = 0; j < n; j++) memset(c + 2 * lc * j, 0, 16 * (size_t)(upper && j + 9 < m ? j + 9 : m));
     for (int l = 0; l < k; l += KC) {
         int kc = k - l < KC ? k - l : KC;
@@ -141,5 +144,4 @@ static int zgemm_split(int m, int n, int k, const double *al, const double *a, l
             zblock(mc, i, upper ? i / NR * NR : 0, n, n, kc, pa, pb, c, lc, upper);
         }
     }
-    return 1;
 }

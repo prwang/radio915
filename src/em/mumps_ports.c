@@ -12,8 +12,6 @@
  *
  * MUMPS counts complex operations; the printed flops are real ones (4 per complex operation).
  *
- * MUMPS_KEEP="468:1,399:1" in the environment sets entries of MUMPS' KEEP array (1-based) after the initialisation, for experiments.
- *
  * Build: fem.py build_driver()      Run: cache/mumps_ports <dir> <low-rank tolerance> <memory limit, MB> <1: write x.bin>
  * (dir holds head.bin, irn, jcn, K, M, S, B, rhs, coef) */
 #include <cblas.h>
@@ -48,9 +46,9 @@ static CBLAS_TRANSPOSE tr(const char *c) { return *c == 'N' || *c == 'n' ? Cblas
 /* one tile on the calling thread */
 static void one(CBLAS_TRANSPOSE x, CBLAS_TRANSPOSE y, int m, int n, int k, const Z *al, const Z *a, int la, const Z *b, int lb, const Z *be, Z *c, int lc) {
     /* own kernel; the small products stay with OpenBLAS, packing dominates there */
-    if (x == CblasNoTrans && y == CblasNoTrans && m >= 8 && n >= 6 && k >= 8 &&
-        zgemm_split(m, n, k, (const double *)al, (const double *)a, la, (const double *)b, lb, (const double *)be, (double *)c, lc, 0)) return;
-    cblas_zgemm(CblasColMajor, x, y, m, n, k, al, a, la, b, lb, be, c, lc);
+    if (x == CblasNoTrans && y == CblasNoTrans && m >= 8 && n >= 6 && k >= 8)
+        zgemm_split(m, n, k, (const double *)al, (const double *)a, la, (const double *)b, lb, (const double *)be, (double *)c, lc, 0);
+    else cblas_zgemm(CblasColMajor, x, y, m, n, k, al, a, la, b, lb, be, c, lc);
 }
 void zgemm_(const char *ta, const char *tb, const int *m, const int *n, const int *k, const Z *al, const Z *a, const int *la, const Z *b, const int *lb, const Z *be, Z *c, const int *lc) {
     LOG0 CBLAS_TRANSPOSE x = tr(ta), y = tr(tb);
@@ -67,19 +65,15 @@ void zgemm_(const char *ta, const char *tb, const int *m, const int *n, const in
     }
     LOG1('G', *m, *n, *k)
 }
-/* Upper triangle of C += alpha A B, for a MUMPS built with -DGEMMT_AVAILABLE (src/env/build-mumps.sh); the conda-forge build would never call it.
+/* Upper triangle of C += alpha A B; MUMPS calls it because src/env/build-mumps.sh builds it with -DGEMMT_AVAILABLE.
  * Like the zgemm strips of MUMPS it also writes below the diagonal, at most 8 rows deep. On one thread: one call, A and B packed once. On all
  * threads: A and B packed once per depth slice into shared buffers, then tiles of 96 (balance against packing, profile/syrk_test.c). */
 void zgemmt_(const char *ul, const char *ta, const char *tb, const int *n, const int *k, const Z *al, const Z *a, const int *la, const Z *b, const int *lb, const Z *be, Z *c, const int *lc) {
     if ((*ul != 'U' && *ul != 'u') || tr(ta) != CblasNoTrans || tr(tb) != CblasNoTrans) { fprintf(stderr, "zgemmt_: case not written\n"); exit(7); }
     LOG0
     const double *A = (const double *)a, *B = (const double *)b, *AL = (const double *)al, *BE = (const double *)be;
-    int done = omp_in_parallel() || (double)*n * *n * *k < 2 * SERIAL ? zgemm_split(*n, *n, *k, AL, A, *la, B, *lb, BE, (double *)c, *lc, 1)
-                                                                      : zgemm_tiles(*n, *n, *k, AL, A, *la, B, *lb, BE, (double *)c, *lc, 1, 96);
-    if (!done) for (int j = 0; j < *n; j += 8) {                  /* no memory, or beta neither 0 nor 1: strips of 8, at most 7 rows below */
-        int w = *n - j < 8 ? *n - j : 8;
-        cblas_zgemm(CblasColMajor, CblasNoTrans, CblasNoTrans, j + w, w, *k, al, a, *la, b + (long)j * *lb, *lb, be, c + (long)j * *lc, *lc);
-    }
+    if (omp_in_parallel() || (double)*n * *n * *k < 2 * SERIAL) zgemm_split(*n, *n, *k, AL, A, *la, B, *lb, BE, (double *)c, *lc, 1);
+    else zgemm_tiles(*n, *n, *k, AL, A, *la, B, *lb, BE, (double *)c, *lc, 1, 96);
     LOG1('S', *n, *n, *k)
 }
 enum { TNB = 48 };                                          /* diagonal blocks of the triangular solve */
@@ -103,7 +97,7 @@ void ztrsm_(const char *sd, const char *ul, const char *ta, const char *dg, cons
     Z *v = 0;
     if (left && u == CblasUpper && tr(ta) == CblasTrans && d == CblasUnit && al->r == 1 && al->i == 0 && tri >= 2 * TNB && len >= 16) {     /* below 16 columns OpenBLAS is faster than the copy */
         size_t need = (size_t)tri * tri;
-        if (need > nbuf) { free(buf); buf = malloc(need * sizeof(Z)); nbuf = buf ? need : 0; }
+        if (need > nbuf) { free(buf); buf = malloc(need * sizeof(Z)); if (!buf) { fprintf(stderr, "ztrsm_: no memory for the triangle\n"); exit(9); } nbuf = need; }
         v = buf;
         if (p > 1) { step = ((len + p - 1) / p + 5) / 6 * 6; step = step < 24 ? 24 : step; }  /* one strip per thread, no barrier (profile/trsm_test.c) */
     }
@@ -169,10 +163,6 @@ int main(int argc, char **argv) {
     openblas_set_num_threads(1);                                 /* OPENBLAS_NUM_THREADS does not hold outside parallel regions (num_cpu_avail) */
     id.keep[398] = 1;                                            /* distribute the entries without the global OpenMP lock, which spins */
     id.keep[467] = 1;                                            /* search pivots inside the block, not over the whole front: no parallel region per pivot */
-    for (const char *q = getenv("MUMPS_KEEP"); q && *q; q = strchr(q, ','), q = q ? q + 1 : q) {
-        int i, v; if (sscanf(q, "%d:%d", &i, &v) != 2 || i < 1 || i > 500) { fprintf(stderr, "MUMPS_KEEP: cannot read %s\n", q); return 6; }
-        id.keep[i - 1] = v;
-    }
     id.n = n; id.nnz = nz; id.irn = load(d, "irn", nz * 4); id.jcn = load(d, "jcn", nz * 4);
     const char *nm[4] = {"K", "M", "S", "B"}; Z *part[4];
     for (int k = 0; k < 4; k++) part[k] = load(d, nm[k], nz * sizeof(Z));

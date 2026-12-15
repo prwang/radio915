@@ -58,8 +58,12 @@ def build_driver():
     os.makedirs(os.path.join(CACHE, "sys"), exist_ok=True)
     exe, src = os.path.join(CACHE, "mumps_ports"), os.path.join(HERE, "mumps_ports.c")
     if not os.path.exists(exe) or os.path.getmtime(exe) < max(os.path.getmtime(q) for q in (src, os.path.join(HERE, "zgemm_split.h"))):
-        subprocess.run(["gcc", "-O3", "-mcpu=native", "-fopenmp", "-rdynamic", src, "-o", exe, f"-I{MUMPS}/include", f"-L{GEMMT}/lib", f"-L{MUMPS}/lib", f"-Wl,-rpath,{MUMPS}/lib",
-                        "-lzmumps", "-lmumps_common", "-lpord", "-lmpiseq", "-lmetis", "-lopenblas", "-lgfortran", "-lm"], check=True)
+        own = [os.path.join(GEMMT, "lib", f) for f in ("libzmumps.a", "libmumps_common.a", "libpord.a", "libmpiseq.a")]     # by path: no other MUMPS can be linked
+        missing = [f for f in own if not os.path.exists(f)]
+        if missing:
+            raise RuntimeError(f"MUMPS is not built: {missing}; run src/env/build-mumps.sh")
+        subprocess.run(["gcc", "-O3", "-mcpu=native", "-fopenmp", "-rdynamic", src, "-o", exe, f"-I{MUMPS}/include", *own, f"-L{MUMPS}/lib", f"-Wl,-rpath,{MUMPS}/lib",
+                        "-lmetis", "-lopenblas", "-lgfortran", "-lm"], check=True)
     return exe
 
 

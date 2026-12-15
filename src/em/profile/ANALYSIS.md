@@ -64,10 +64,19 @@ So the machine limits the activity of its cores when more than 4 to 8 of them lo
 is not visible from inside the virtual machine (the chip's power management or the host). **For this kind of work, 16 cores deliver about 77 to 86 % of the
 834 Gflop/s, 640 to 720 Gflop/s, not 834.** No program on this machine can go above that.
 
+**One version.** Every call MUMPS makes has one route, fixed by its shape from the measurements above; there are no switches and no fallback paths.
+- `zgemm_`: inside a parallel region or below 3·10⁵ (m n k), one thread; otherwise tiles over all threads. Each tile: our kernel if neither operand is
+  transposed and m ≥ 8, n ≥ 6, k ≥ 8, OpenBLAS otherwise (packing costs more than it saves on smaller blocks).
+- `zgemmt_` (upper triangle): one call on one thread inside a parallel region or below 6·10⁵; otherwise `zgemm_tiles`, tiles of 96 on all threads.
+- `ztrsm_`: MUMPS' panel solve (left, upper, transposed, unit, alpha 1) with a triangle of 96 or more and 16 or more columns goes through the copied triangle by
+  halves, one strip of columns per thread; every other solve is OpenBLAS.
+- Beta other than 0 or 1, or no memory for the packed blocks, stops the run with a message; MUMPS passes only 0 and 1. The driver links our MUMPS build by the path of
+  its libraries, so a missing build stops the build of the driver instead of linking another MUMPS.
+
 **Correctness of the driver's products.** `check_blas.c` compares `zgemm_`, `zgemmt_` and `ztrsm_` in full against OpenBLAS at sizes that are no multiples of the
-blocks, on one and on 16 threads, beta 0, 1 and 0.5: largest relative difference 2.2·10⁻¹⁵, and `zgemmt_` writes no entry more than 8 rows below the diagonal
-(`check_blas.txt`). Through the field solver (`check_field.py`, Murata's fixture, 46,239 unknowns, three frequencies) Z differs from the previous build by 1.2·10⁻¹²,
-reciprocity 8.5·10⁻¹⁶.
+blocks, on one and on 16 threads, beta 0 and 1: largest relative difference 2.2·10⁻¹⁵, and `zgemmt_` writes no entry more than 8 rows below the diagonal
+(`check_blas.txt`). Through the field solver (`check_field.py`, Murata's fixture, 46,239 unknowns, three frequencies): Z11 at 915 MHz 2.483099 − 132.532854j, reciprocity
+1.3·10⁻¹⁵. On the large matrix the port result equals the reference of the first row of the table above (conda-forge MUMPS, OpenBLAS products) to 7·10⁻¹⁰.
 
 **Waits.** The driver sets the sleeping-wait environment itself and restarts once, because the OpenMP library reads it before `main`; without it 10 % of the cycles were
 spent polling when a caller dropped the variables. No wait loop is above 0.3 % of the cycles (`flat.txt`).

@@ -17,7 +17,7 @@ Matrix, machine and findings: `ANALYSIS.md`. Program: `src/em/mumps_ports.c`.
 
 The C tests link the driver as a library (`main` renamed), from `src/em`:
 
-    P=~/opt/mumps; Q=~/opt/mumps-gemmt; L="-L$Q/lib -L$P/lib -Wl,-rpath,$P/lib -lzmumps -lmumps_common -lpord -lmpiseq -lmetis -lopenblas -lgfortran -lm"
+    P=~/opt/mumps; Q=~/opt/mumps-gemmt; L="$Q/lib/libzmumps.a $Q/lib/libmumps_common.a $Q/lib/libpord.a $Q/lib/libmpiseq.a -L$P/lib -Wl,-rpath,$P/lib -lmetis -lopenblas -lgfortran -lm"
     gcc -O3 -mcpu=native -fopenmp -I. -I$P/include -Dmain=driver_main -c mumps_ports.c -o cache/mp_lib.o
     gcc -O3 -mcpu=native -fopenmp -I$P/include profile/check_blas.c cache/mp_lib.o -o cache/check_blas $L     # likewise syrk_test.c, trsm_test.c
     KMP_BLOCKTIME=0 OMP_WAIT_POLICY=passive timeout 45 cache/check_blas

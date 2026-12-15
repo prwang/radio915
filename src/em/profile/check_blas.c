@@ -1,5 +1,5 @@
 /* The driver's zgemm_, zgemmt_ and ztrsm_ against OpenBLAS, whole results, at sizes that are not multiples of the blocks (4, 6, 12, 48, 96,
- * 192, 256), on one thread and on all threads, beta 0 and 1 (own code) and 0.5 (the fallbacks). zgemmt_ must also leave C untouched more than 8 rows below the diagonal.
+ * 192, 256), on one thread and on all threads, beta 0 and 1 (the only values MUMPS passes; others stop the run). zgemmt_ must also leave C untouched more than 8 rows below the diagonal.
  * Prints the largest relative difference per case and FAIL above 1e-12. Build and run: see profile/README.md. */
 #include <cblas.h>
 #include <math.h>
@@ -30,8 +30,8 @@ int main(void) {
     int P = omp_get_max_threads(), sz[][3] = {{7, 5, 3}, {101, 37, 259}, {517, 2051, 263}, {1001, 1001, 517}, {3001, 3001, 300}};
     for (int t = 0; t < 2; t++) {
         omp_set_num_threads(t ? P : 1);
-        for (int c = 0; c < 5; c++) for (int bz = 0; bz < 3; bz++) {
-            int m = sz[c][0], n = sz[c][1], k = sz[c][2], la = m + 3, lb = k + 5, lc = m + 7; Z al = {-.7, .3}, be = {bz == 2 ? .5 : bz, 0}; int below = 0;
+        for (int c = 0; c < 5; c++) for (int bz = 0; bz < 2; bz++) {
+            int m = sz[c][0], n = sz[c][1], k = sz[c][2], la = m + 3, lb = k + 5, lc = m + 7; Z al = {-.7, .3}, be = {bz, 0}; int below = 0;
             Z *a = rnd((size_t)la * k, 1), *b = rnd((size_t)lb * n, 1), *c1 = rnd((size_t)lc * n, 1), *c2 = malloc((size_t)lc * n * sizeof(Z));
             memcpy(c2, c1, (size_t)lc * n * sizeof(Z));
             zgemm_("N", "N", &m, &n, &k, &al, a, &la, b, &lb, &be, c1, &lc);
