@@ -76,7 +76,7 @@ Ground stitching: via fence along every RF line edge and around each stage, pitc
 | Firmware | ST vendor package for the STM32G431, under the home directory | Compiler, programmer and debugger of stage 07 |
 | Parametric geometry | Python 3.14 + OpenCASCADE 7.9 via Netgen's `netgen.occ` | One generator per stage builds the 3D model from `params.yaml` |
 | 3D FEM with adjoint (tuning loop) | **NGSolve / Netgen**, complex time-harmonic Maxwell, H(curl) Nédélec elements of order ≥ 2 | Forward and adjoint solves; shape derivative via NGSolve's automated shape differentiation, projected onto parameter velocity fields (§5) |
-| Sparse direct solver of the FEM | **MUMPS** 5.8.2 (conda-forge build: OpenMP threads, no MPI) with METIS and OpenBLAS, `src/env/install-mumps.sh` | One factorisation per frequency serves all ports; waiting threads sleep (`src/CLAUDE.md` rule 8) |
+| Sparse direct solver of the FEM | **MUMPS** 5.8.2 from source with one patch (`src/env/mumps-arrowheads.patch`: matrix entries into the fronts in one parallel pass), OpenMP threads, no MPI, with METIS, OpenBLAS and our own matrix-product kernel: `src/env/install-mumps.sh`, then `src/env/build-mumps.sh`; `src/em/mumps_ports.c` | One factorisation per frequency serves all ports; waiting threads sleep (`src/CLAUDE.md` rule 8) |
 | Adjoint alternative | Firedrake (complex build) + pyadjoint + Fireshape (ROL optimisers) | Only if NGSolve's shape-derivative path blocks progress |
 | Independent 3D FEM verification | **Palace** (awslabs/palace), driven solver, lumped and wave ports, Gmsh mesh | Re-solve the final tuned geometry; acceptance numbers come from Palace |
 | Optional FDTD cross-check | openEMS (+ gerber2ems from the KiCad Gerbers) | Post-layout broadband check up to 7 GHz |

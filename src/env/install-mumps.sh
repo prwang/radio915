@@ -1,5 +1,5 @@
 #!/bin/bash
-# Threaded MUMPS for src/em/mumps_ports.c, into ~/opt/mumps. No root, no MPI. Prebuilt for arm64 by conda-forge: one process, OpenMP, METIS ordering
+# METIS, OpenBLAS and the MUMPS headers for src/em/mumps_ports.c, into ~/opt/mumps; build-mumps.sh then builds MUMPS itself. No root, no MPI. Prebuilt for arm64 by conda-forge: one process, OpenMP, METIS ordering
 # (the MUMPS package of Ubuntu has neither threads nor METIS). OpenBLAS is called with one thread per call (see mumps_ports.c).
 set -euo pipefail
 P=$HOME/opt/mumps; M=$HOME/opt/micromamba

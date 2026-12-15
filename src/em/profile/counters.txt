@@ -1,0 +1,9 @@
+factorisation 9.5 s on 14.2 cores, 480 Gflop/s
+      462184563027      cycles:u
+     1656773399625      instructions:u
+     4721791379174      r80C1:u
+            130767      context-switches
+         149061.74 msec task-clock
+      17.337827685 seconds time elapsed
+     142.113727000 seconds user
+       6.848826000 seconds sys

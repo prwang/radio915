@@ -1,0 +1,21 @@
+                                       all  own kernel    OpenBLAS MUMPS other       METIS      OpenMP
+share of cycles, %                   100.0        78.0         5.6        10.9         3.7         0.2
+flops per cycle (peak 16)            10.23       12.61        6.46        0.24        0.05        0.27
+instructions per cycle                3.59        3.94        3.47        2.09        1.61        2.99
+slots: retiring, %                   38.49       42.46       40.44       20.06       14.74       27.58
+slots: bad speculation, %             1.03       -0.01        0.40        1.85       21.38       -0.11
+slots: front end, %                  18.53       18.50       30.10        9.64       30.27       32.61
+slots: back end, %                   42.28       39.35       29.22       68.65       33.79       33.47
+cycles with nothing issued, %        24.62       17.17       22.41       68.07       39.58       46.08
+  back end, %                        23.73       17.34       20.85       65.28       22.19       35.12
+    of it memory, %                   7.70        3.27        9.22       35.92       12.18       20.74
+  front end, %                        0.94        0.06        0.29        1.45       17.67       20.33
+branches per 1000 cycles            117.30       73.62      154.77      333.35      285.71      455.20
+mispredicted per 1000                 1.19        0.06        0.16        1.71       25.06        4.74
+L1D refills per 1000 cycles          10.81        6.20       19.95       28.76       26.21       75.64
+L2 refills per 1000                  15.30        9.99       17.95       47.32       16.37       20.37
+L2 misses per 1000                    1.18        0.39        2.03        5.20        3.46       12.00
+TLB walks per 1000                    0.00        0.00        0.02        0.01        0.00        0.36
+L1I refills per 1000                  0.22        0.02        0.54        0.50        0.09       35.70
+
+data beyond L2 (64 B lines): 35 GB, into L2: 451 GB, over the whole run (analysis, factorisation and solution, about 17 s): a few GB/s at most

@@ -1,0 +1,79 @@
+--- a/src/zarrowheads.F	2026-12-15 00:46:46.197576324 +0000
++++ b/src/zarrowheads.F	2026-12-15 00:46:46.208179161 +0000
+@@ -316,6 +316,12 @@
+       INTEGER, DIMENSION(:,:), ALLOCATABLE :: BUFI
+       COMPLEX(kind=8), DIMENSION(:,:), ALLOCATABLE :: BUFR
+       LOGICAL :: DOIT, OMP_FLAG, OMP_FLAG_P
++C     OWN(K): the thread that stores entry K, decided once for all
++C     threads (each thread used to look at every entry)
++      INTEGER(1), ALLOCATABLE :: OWN(:)
++      LOGICAL :: USE_OWN, USE_OWN_P
++      INTEGER :: P2_O, IO_, JO_, IA_, ALLOK_
++      INTEGER(8) :: KO
+       INTEGER NOMP, NOMP_P, IOMP, P2
+       LP = ICNTL(1)
+       LPOK = ( LP .GT. 0 .AND. ICNTL(4) .GE. 1 )
+@@ -407,6 +413,42 @@
+ !$    NOMP=omp_get_max_threads()
+       OMP_FLAG = KEEP(399).EQ.1 .AND. NOMP.GE.2 .AND. SLAVEF.EQ.1
+      &           .AND. KEEP(46) .EQ. 1
++      USE_OWN = .FALSE.
++      P2_O = 0
++      IF (OMP_FLAG) THEN
++        IF (NOMP.GE.16) THEN
++          P2_O = 4
++        ELSE IF (NOMP.GE.8) THEN
++          P2_O = 3
++        ELSE IF (NOMP.GE.4) THEN
++          P2_O = 2
++        ELSE
++          P2_O = 1
++        ENDIF
++        ALLOCATE(OWN(NZ), stat=ALLOK_)
++        USE_OWN = ALLOK_ .EQ. 0
++      ENDIF
++      IF (USE_OWN) THEN
++!$OMP   PARALLEL DO PRIVATE(IO_, JO_, IA_) SCHEDULE(STATIC)
++        DO KO = 1, NZ
++          IO_ = IRN(KO)
++          JO_ = ICN(KO)
++          IF ( (IO_.GT.N).OR.(JO_.GT.N).OR.(IO_.LT.1)
++     &         .OR.(JO_.LT.1) ) THEN
++            OWN(KO) = -1_1
++          ELSE
++            IF (IO_.EQ.JO_) THEN
++              IA_ = IO_
++            ELSE IF (PERM(IO_).LT.PERM(JO_)) THEN
++              IA_ = IO_
++            ELSE
++              IA_ = JO_
++            ENDIF
++            OWN(KO) = int(ibits(IA_, P2_O-1, P2_O), 1)
++          ENDIF
++        ENDDO
++!$OMP   END PARALLEL DO
++      ENDIF
+ !$OMP PARALLEL PRIVATE(K, I, DEST, I_AM_CAND_LOC,
+ !$OMP&          T4MASTER, T4_MASTER_CONCERNED,
+ !$OMP&          INIV2, NCAND, IROW_GRID, JCOL_GRID,
+@@ -440,8 +482,12 @@
+         NOMP_P = 1
+         P2 = 0
+       ENDIF
++      USE_OWN_P = USE_OWN .AND. OMP_FLAG_P .AND. P2.EQ.P2_O
+       IF ( IOMP .LT. NOMP_P ) THEN
+        DO K=1, NZ
++        IF (USE_OWN_P) THEN
++          IF (int(OWN(K)).NE.IOMP) CYCLE
++        ENDIF
+         IOLD = IRN(K)
+         JOLD = ICN(K)
+         IF ( (IOLD.GT.N).OR.(JOLD.GT.N).OR.(IOLD.LT.1)
+@@ -676,6 +722,7 @@
+        ENDDO
+       ENDIF
+ !$OMP END PARALLEL
++      IF (ALLOCATED(OWN)) DEALLOCATE(OWN)
+        KEEP(49) = ARROW_ROOT
+        IF (NBUFS.GT.0) THEN
+         CALL ZMUMPS_ARROW_FINISH_SEND_BUF(

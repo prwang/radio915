@@ -24,7 +24,7 @@ from ngsolve import ds, dx, curl
 HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(HERE, "cache")
 C0, MU0, SIGMA = 299.792458e9, 4e-10 * math.pi, 5.8e4                     # mm/s, H/mm, S/mm
-MUMPS, MEM_MB = os.path.expanduser("~/opt/mumps"), 45000                   # src/env/install-mumps.sh; limit for MUMPS' own memory estimate
+MUMPS, GEMMT, MEM_MB = os.path.expanduser("~/opt/mumps"), os.path.expanduser("~/opt/mumps-gemmt"), 45000                   # src/env/install-mumps.sh (METIS, OpenBLAS), src/env/build-mumps.sh (MUMPS); limit for MUMPS' own memory estimate
 THREADS = dict(OMP_NUM_THREADS=str(os.cpu_count()), OPENBLAS_NUM_THREADS="1", OMP_WAIT_POLICY="passive", GOMP_SPINCOUNT="0", KMP_BLOCKTIME="0")      # waiting threads sleep
 
 
@@ -57,9 +57,9 @@ class Solution:
 def build_driver():
     os.makedirs(os.path.join(CACHE, "sys"), exist_ok=True)
     exe, src = os.path.join(CACHE, "mumps_ports"), os.path.join(HERE, "mumps_ports.c")
-    if not os.path.exists(exe) or os.path.getmtime(exe) < os.path.getmtime(src):
-        subprocess.run(["gcc", "-O3", "-mcpu=native", "-fopenmp", "-rdynamic", src, "-o", exe, f"-I{MUMPS}/include", f"-L{MUMPS}/lib", f"-Wl,-rpath,{MUMPS}/lib",
-                        "-lzmumps_seq", "-lmumps_common_seq", "-lopenblas", "-lm"], check=True)
+    if not os.path.exists(exe) or os.path.getmtime(exe) < max(os.path.getmtime(q) for q in (src, os.path.join(HERE, "zgemm_split.h"))):
+        subprocess.run(["gcc", "-O3", "-mcpu=native", "-fopenmp", "-rdynamic", src, "-o", exe, f"-I{MUMPS}/include", f"-L{GEMMT}/lib", f"-L{MUMPS}/lib", f"-Wl,-rpath,{MUMPS}/lib",
+                        "-lzmumps", "-lmumps_common", "-lpord", "-lmpiseq", "-lmetis", "-lopenblas", "-lgfortran", "-lm"], check=True)
     return exe
 
 
