@@ -7,7 +7,9 @@ program, do not wait for it.
 ## 1. Hard time limit: 45 seconds, for prototype and piloting programs
 
 **Scope** (set by the project owner on 14 December 2026). The limit covers the programs in `src/prototypes/` and any new piloting
-program that finds or tunes a design parameter before the FEM simulations. It does not cover work that is known to be slow and
+program that finds or tunes a design parameter before the FEM simulations. It also covers every data readout (set by the project owner on 15 December 2026):
+reading, converting or tabulating results that exist already, for example `perf report`, `perf script`, `perf annotate`, `objdump`, a parser of a log or
+of a trace. Such a command runs under `timeout 45`; if it does not finish, the readout is narrowed (one process, one symbol, fewer files), not given more time. It does not cover work that is known to be slow and
 heavy by nature: the FEM runs (`src/em/`: meshing, factorisation, frequency sweeps, adjoint solves), other external field or
 circuit solvers, and one-time work such as building a library. Those may take as long as they need and may run in the
 background; their size and expected time are estimated first, their time and peak memory are recorded, and they are not used for a search
@@ -54,6 +56,7 @@ Each of these was done in this project and cost minutes for nothing.
 | SLSQP with finite-difference gradients: 8 to 11 s of optimiser time per run, with a 21-condition constraint vector re-evaluated for every variable | Finite differences | Automatic differentiation: the same run took 1.1 s in 12 calls |
 | E24 rounding by trying all 16 combinations of the two nearest values of four capacitors, each re-optimised | A combination scan | One capacitor at a time, nearest to a standard value first |
 | Commands wrapped in `timeout 280`, `timeout 300`, `timeout 200` three times in one loop, and tool time limits of 590 s | A long limit hides a failed program | `timeout 45`, one run per command |
+| `perf report` over ten profiles without a limit: one of them ran for 6 minutes resolving symbols of the `sudo` and `env` wrappers (14 December 2026) | A readout without a limit | `timeout 45`, and only the solver process (`--comm`) |
 | Three limit variants chained in one shell loop (`for opt in "2f=-50" "2f=-55" "2f=-60"`), up to 600 s, pushed to the background | A scan by hand, and far beyond the limit | One question, one run, 45 s |
 
 ## 4. The frequency mask is a design goal at nominal values
