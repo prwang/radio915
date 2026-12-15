@@ -125,6 +125,7 @@ Negative examples, 13 and 14 December 2026:
    "supersed", "no longer", "earlier", "legacy", "replaced". Only this file may match. Then run the programs that
    were touched, from the unpacked copy.
 9. Before ending the turn: is `git status` clean, and is every answer given in this turn also what the documents say (rule 7)?
+10. Before and with a merge into `main`: are the unused paths, fallbacks and experiment switches removed, and the branch and worktree retired (rule 9)?
 
 ## 7. Version control and reconciliation
 
@@ -149,3 +150,24 @@ everything else down, and its 100 % in `top` hides that nothing is computed.
 - **Measure before parallelizing further.** With blocking waits, CPU time divided by wall time is the number of cores that do work. Sample the
   stacks, find the serial or waiting part from that, and parallelize that part.
 - **A failed run is reported as failed.** A chain of commands does not end in a step that prints a result file of an earlier run.
+
+## 9. Code on main is the current design, in one version
+
+Set by the project owner on 15 December 2026. Rule 5 holds for code as it does for documents, on the `main` branch.
+
+- **On `main`, every program, solver and build script is about the current design or solver, in one unambiguous version.** No alternative paths kept
+  "just in case", no fallbacks that silently take another route (a failure stops the run with a message), no switches or environment variables left from
+  experiments, no unused functions, no commented-out code, no second build of a library that could be linked instead.
+- **A choice made by measurement is part of the design, not an alternative:** for example, OpenBLAS for products too small for our kernel. Such a route is
+  fixed by the shape of the call, and the measurement that set it is written where the route is (comment or `ANALYSIS.md`).
+- **Feature branches may carry debt:** variants side by side, experiment switches, fallbacks, unfinished paths. That is what they are for.
+- **Merging into `main` includes the cleanup.** Before or with the merge: unused paths are removed, the variants are reduced to the one that was chosen, and
+  the documents describe that one (rule 5). Then the branch and its worktree are retired: the worktree removed, the branch deleted. Further work on the merged
+  code is done on `main` or on a new branch.
+- **History moves forward only.** Git history keeps every removed path, so nothing is kept in the code for the record. On `main` no commit is amended, rebased,
+  reset away, squashed after the fact or force-pushed, and no history is rewritten or filtered (`filter-branch`, `filter-repo` or the like). A mistake on
+  `main` is corrected by a new commit.
+
+Negative example, 15 December 2026: the solver was merged with fallbacks to OpenBLAS for a failed allocation and for beta other than 0 or 1, an environment
+switch for MUMPS' KEEP array, and a link line that would have taken the conda-forge MUMPS if our build was missing; the worktree and branch stayed. The owner
+had them removed: one version at 524 Gflop/s, failures stop the run, the libraries linked by path, the branch retired.
