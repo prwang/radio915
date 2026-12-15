@@ -92,22 +92,6 @@ static void tsolve(int q0, int q1, int s, const Z *a, int la, const Z *v, int lv
     one(CblasNoTrans, CblasNoTrans, q1 - h, s, h - q0, &mone, v + h + (long)q0 * lv, lv, x + q0, lx, &plus, x + h, lx);
     tsolve(h, q1, s, a, la, v, lv, x, lx);
 }
-/* The same on all threads for all columns of X: halves of the triangle down to TBASE, each update one shared-packing product (zgemm_tiles),
-   the diagonal solves of TBASE in strips of columns. Called outside a parallel region. */
-enum { TBASE = 768 };                                       /* sizes from profile/trsm_test.c */
-static void tsolve_all(int q0, int q1, int len, const Z *a, int la, const Z *v, int lv, Z *x, int lx) {
-    if (q1 - q0 <= TBASE) {
-        int p = omp_get_max_threads(), step = ((len + p - 1) / p + 5) / 6 * 6; step = step < 24 ? 24 : step;  /* one strip per thread */
-#pragma omp parallel for schedule(dynamic)
-        for (int i = 0; i < len; i += step) tsolve(q0, q1, len - i < step ? len - i : step, a, la, v, lv, x + (long)i * lx, lx);
-        return;
-    }
-    int h = q0 + ((q1 - q0) / 2 + TNB - 1) / TNB * TNB; const double mone[2] = {-1, 0}, plus[2] = {1, 0};
-    tsolve_all(q0, h, len, a, la, v, lv, x, lx);
-    if (!zgemm_tiles(q1 - h, len, h - q0, mone, (const double *)(v + h + (long)q0 * lv), lv, (const double *)(x + q0), lx, plus, (double *)(x + h), lx, 0, 96))
-        cblas_zgemm(CblasColMajor, CblasNoTrans, CblasNoTrans, q1 - h, len, h - q0, mone, v + h + (long)q0 * lv, lv, x + q0, lx, plus, x + h, lx);
-    tsolve_all(h, q1, len, a, la, v, lv, x, lx);
-}
 void ztrsm_(const char *sd, const char *ul, const char *ta, const char *dg, const int *m, const int *n, const Z *al, const Z *a, const int *la, Z *b, const int *lb) {
     int left = *sd == 'L' || *sd == 'l', tri = left ? *m : *n, len = left ? *n : *m;
     CBLAS_UPLO u = *ul == 'U' || *ul == 'u' ? CblasUpper : CblasLower; CBLAS_DIAG d = *dg == 'U' || *dg == 'u' ? CblasUnit : CblasNonUnit;
@@ -117,13 +101,14 @@ void ztrsm_(const char *sd, const char *ul, const char *ta, const char *dg, cons
     step = step < 48 ? 48 : step > 240 ? 240 : (step + 5) / 6 * 6;
     static __thread Z *buf; static __thread size_t nbuf;           /* grows only: a new block per call would be zeroed by the kernel each time */
     Z *v = 0;
-    if (left && u == CblasUpper && tr(ta) == CblasTrans && d == CblasUnit && al->r == 1 && al->i == 0 && tri >= 2 * TNB && len >= 6) {
+    if (left && u == CblasUpper && tr(ta) == CblasTrans && d == CblasUnit && al->r == 1 && al->i == 0 && tri >= 2 * TNB && len >= 16) {     /* below 16 columns OpenBLAS is faster than the copy */
         size_t need = (size_t)tri * tri;
         if (need > nbuf) { free(buf); buf = malloc(need * sizeof(Z)); nbuf = buf ? need : 0; }
         v = buf;
+        if (p > 1) { step = ((len + p - 1) / p + 5) / 6 * 6; step = step < 24 ? 24 : step; }  /* one strip per thread, no barrier (profile/trsm_test.c) */
     }
     /* MUMPS' panels: U' X = B with U' unit lower. All threads copy U' below its diagonal blocks (in tiles of 64, so that reads and writes stay in
-       cache). Then on all threads tsolve_all, on one thread tsolve on strips of X: both halve the triangle, so that the updates have an inner
+       cache). Then each thread solves its strip of columns of X through the whole triangle by halves (tsolve), so that the updates have an inner
        dimension of half the remaining triangle, not TNB. */
 #pragma omp parallel if (p > 1)
     {
@@ -137,7 +122,6 @@ void ztrsm_(const char *sd, const char *ul, const char *ta, const char *dg, cons
                 }
             }
         }
-        if (!(v && p > 1)) {
 #pragma omp for schedule(dynamic)
         for (int i = 0; i < len; i += step) {
             int s = len - i < step ? len - i : step;
@@ -145,9 +129,7 @@ void ztrsm_(const char *sd, const char *ul, const char *ta, const char *dg, cons
             if (!v) cblas_ztrsm(CblasColMajor, left ? CblasLeft : CblasRight, u, tr(ta), d, left ? *m : s, left ? s : *n, al, a, *la, x, *lb);
             else tsolve(0, tri, s, a, *la, v, tri, x, *lb);
         }
-        }
     }
-    if (v && p > 1) tsolve_all(0, tri, len, a, *la, v, tri, b, *lb);
     LOG1('t', *m, *n, 0)
 }
 static double cpu(void) { struct rusage r; getrusage(RUSAGE_SELF, &r); return r.ru_utime.tv_sec + r.ru_stime.tv_sec + 1e-6 * (r.ru_utime.tv_usec + r.ru_stime.tv_usec); }

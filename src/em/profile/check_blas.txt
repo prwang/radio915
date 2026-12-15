@@ -28,7 +28,7 @@ zgemm   m  3001 n  3001 k   300 beta 1 threads  1: 1.8e-15
 zgemmt  m  3001 n  3001 k   300 beta 1 threads  1: 9.0e-16
 zgemm   m  3001 n  3001 k   300 beta 0.5 threads  1: 0.0e+00
 zgemmt  m  3001 n  3001 k   300 beta 0.5 threads  1: 0.0e+00
-ztrsm   m    97 n     7 k     0 beta 0 threads  1: 1.1e-16
+ztrsm   m    97 n     7 k     0 beta 0 threads  1: 0.0e+00
 ztrsm   m   131 n  1001 k     0 beta 0 threads  1: 1.7e-16
 ztrsm   m  1153 n  3001 k     0 beta 0 threads  1: 6.3e-16
 ztrsm   m  2999 n   517 k     0 beta 0 threads  1: 9.4e-16
@@ -62,7 +62,7 @@ zgemm   m  3001 n  3001 k   300 beta 1 threads 16: 2.0e-15
 zgemmt  m  3001 n  3001 k   300 beta 1 threads 16: 8.9e-16
 zgemm   m  3001 n  3001 k   300 beta 0.5 threads 16: 5.5e-16
 zgemmt  m  3001 n  3001 k   300 beta 0.5 threads 16: 1.6e-16
-ztrsm   m    97 n     7 k     0 beta 0 threads 16: 1.6e-16
+ztrsm   m    97 n     7 k     0 beta 0 threads 16: 0.0e+00
 ztrsm   m   131 n  1001 k     0 beta 0 threads 16: 1.7e-16
 ztrsm   m  1153 n  3001 k     0 beta 0 threads 16: 6.3e-16
 ztrsm   m  2999 n   517 k     0 beta 0 threads 16: 7.9e-16

@@ -1,2 +1,2 @@
-analysis 7.1 s on 1.0 cores: ordering 5 (5 = METIS), factor entries 674 M, 4.6 Tflop, largest front 6396, estimated memory 18041 MB
-frequency 1 of 1: 16.5 s; factorisation 8.8 s on 15.0 cores, 517 Gflop/s; solution 0.6 s on 9.9 cores; memory used 15605 MB; 0 delayed pivots
+analysis 6.8 s on 1.0 cores: ordering 5 (5 = METIS), factor entries 674 M, 4.6 Tflop, largest front 6396, estimated memory 18041 MB
+frequency 1 of 1: 16.2 s; factorisation 8.7 s on 15.0 cores, 522 Gflop/s; solution 0.6 s on 10.0 cores; memory used 15605 MB; 0 delayed pivots

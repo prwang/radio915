@@ -12,7 +12,7 @@ int main(int argc, char **argv) {
     for (size_t i = 0; i < (size_t)la * tri; i++) a[i] = (Z){(drand48() - .5) / tri, (drand48() - .5) / tri};
     for (size_t i = 0; i < (size_t)lb * len; i++) x[i] = b[i] = (Z){drand48(), drand48()};
     double best = 1e9;
-    for (int r = 0; r < 5; r++) {
+    for (int r = 0; r < (getenv("REP") ? atoi(getenv("REP")) : 5); r++) {
         for (size_t i = 0; i < (size_t)lb * len; i++) x[i] = b[i];
         double t = omp_get_wtime(); ztrsm_("L", "U", "T", "U", &tri, &len, &one, a, &la, x, &lb); t = omp_get_wtime() - t; if (t < best) best = t;
     }
