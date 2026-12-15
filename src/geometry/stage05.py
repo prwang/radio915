@@ -37,7 +37,7 @@ def layout(lengths=None):
     for n, d in (lengths or {}).items():
         res["values"][n] += d
     x = [res["values"][n] for n in net.NAMES]
-    s, _, _ = net.build(x, {k: (d["side_mm"], d["folded"]) for k, d in res["inductors"].items()})
+    s, touch, paths = net.build(x, {k: (d["side_mm"], d["folded"]) for k, d in res["inductors"].items()})
     t = PAR["bump_tab_mm"] / 2
     cu = [g for n, g in s.items() if "capacitor" not in n]
     cu += [diamond(*p) for p in ((B, 0), (-B, 0), (0, B), (0, -B))]
@@ -63,7 +63,7 @@ def layout(lengths=None):
     for nm in ("CH", "C2", "C3", "C4"):
         c = s[f"{nm} ground land"].centroid
         vias += [(c.x - PAR["via_offset_mm"], c.y), (c.x + PAR["via_offset_mm"], c.y)]
-    return dict(shapes=s, copper=copper, ports=ports, vias=vias, x_edge=s["50 ohm line"].bounds[2], values=res["values"], result=res)
+    return dict(shapes=s, touch=touch, paths=paths, copper=copper, ports=ports, vias=vias, x_edge=s["50 ohm line"].bounds[2], values=res["values"], result=res)
 
 
 def p2_sheet(lay):

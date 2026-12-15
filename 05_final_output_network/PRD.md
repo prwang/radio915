@@ -279,8 +279,18 @@ These are device-bound corners. Under the nominal-mask rule they are reported, a
    | 3f at the load | −70 dBc | −70.0 | −61.0 |
    | 4f, 5f, 6f; 7f | −70; −55 dBc | −80.2, −72.2, −74.2; −59.5 | −82.6, −71.3, −75.4; −60.9 |
 
-   **The lengths of §4.3 are not final: in the field solution the branches resonate too high.** First estimate from the stored 8-port result, a length taken as series inductance at 0.522 nH/mm (`trap_offsets.py`, `results/trap_offsets.txt`; T1 and the loops as drawn): C2 +0.67 mm, C4 +0.62 mm, CH +0.47 mm, C3 −0.09 mm bring 2f to −69.2 and 3f to −69.8 dBc. \|Z(2f)\| (7.9 Ω) and \|Z(3f)\| (47 Ω) stay outside their limits, so T1 and the loops are re-tuned too. The estimate carries the mesh error above. `lengths.py` (exact shape gradients, all five lengths) has not been run.
-   **Open, in this order:** (a) the result on the mesh above; (b) `lengths.py` on one mesh that is moved, not rebuilt, with the difference to the fine mesh added as a fixed correction and checked again at the end.
+   **The lengths of §4.3 are not final: in the field solution the branches resonate too high.** One Gauss–Newton step of the five lengths (`lengths.py`, `results/lengths.txt`, picture `results/lengths_step.png`) on the order-3 mesh of 1.79 M unknowns: the 8-port Z and its adjoint shape gradient at f0 to 7f0 (the port solutions are their own adjoints; 1.6 s a length against 77 s for the solution; checked against meshes moved by ±0.02 mm, largest error 8e-4). Each length has the range of §4.6, narrowed to what passes the clearance check and the 12 × 12 mm outline, and the lengths together are held inside the outline. Step: CH +0.384, T1 +0.062, C2 +0.732, C3 −0.098, C4 +0.577 mm. T1 is held by the outline width (11.96 mm); without bounds the step would lengthen it by 0.95 mm. The mesh moved along the step can follow 0.09 of it (thin elements at the copper edges turn over beyond that); there the solution matches the gradient's prediction to 0.01 dB. On a mesh built and adapted at the stepped lengths (2.07 M unknowns, estimated remaining error 1.03 tolerances):
+
+   | | Limit | Stored lengths | Step, predicted | Step, solved |
+   |---|---|---|---|---|
+   | Reflection against 48.0 Ω | 0.03 | 0.062 | 0.055 | 0.055 |
+   | \|Z(2f)\| | ≤ 4.8 Ω | 21.2 Ω | 6.9 Ω | 7.0 Ω |
+   | \|Z(3f)\| | ≥ 240 Ω | 59 Ω | 47 Ω | 47 Ω |
+   | Loss | 0.25 dB | 0.258 dB | 0.267 dB | 0.267 dB |
+   | 2f, 3f at the load | −70 dBc | −26.9, −61.3 | −69.4, −69.8 | −69.3, −68.9 |
+   | 4f, 5f, 6f; 7f | −70; −55 dBc | −82.7, −71.5, −75.6; −61.1 | −84.4, −69.6, −73.7; −59.2 | −85.0, −69.7, −73.7; −59.1 |
+
+   The step does what the gradient says: 2f falls by 42 dB. The lengths cannot meet the other conditions: the step computed without bounds leaves the same violations (reflection 0.059, \|Z(2f)\| 4.3 Ω, \|Z(3f)\| 50 Ω, loss 0.274 dB). \|Z(3f)\| is a factor of 5 short and falls further as the traps are lengthened. The 3f termination, the match at f0 and the loss are set by T1 and the loops, so the next variables are the loop sizes and trace widths (05-OPT) or a change of the topology for the 3f termination. **Open:** that choice; the stored design keeps the lengths of §4.3 until it is made.
 7. **05-OPT, adjoint optimisation.** Continuous controls: `ch_len, t1_len, c2_len, c3_len, c4_len` and the side and trace width of each loop (shape derivatives), starting from §4.3. Capacitor values are discrete: after each adjoint convergence, check whether a neighbouring verified value lowers J.
    ```
    J = 100·|Γ_i(0.915)|² + 30·Σ_{0.902,0.928} |Γ_i(f)|²                     (Γ_i against R_L = 48.0 Ω at RP_05_INTR)
@@ -288,7 +298,7 @@ These are device-bound corners. Under the nominal-mask rule they are reported, a
      +  Σ_{k=2..7} w_k·T_k          (T_k = power at the load per unit harmonic current at RP_05_INTR, w_k from the 05-HB-1 currents and the mask)
      +  50·(1 − G_net(0.915))             (delivered/available, includes losses)
    ```
-   Cost per gradient: 9 frequencies × (forward + adjoint) = 18 solves, independent of the number of controls.
+   Cost per gradient: one solution of the 8 ports at each of the 9 frequencies. The system is complex-symmetric and J depends on the port impedances only, so the port solutions are their own adjoints: no further solution, whatever the number of controls; each control adds three sparse assemblies on the elements its motion changes (1.6 s for a tuning length, `fem.shape_gradient`).
 8. **05-VER.** Palace re-solve on an independent mesh; openEMS on the KiCad Gerbers.
 9. **05-COSIM.** Put the EM S-parameters (0.5–10 GHz) and the input-match EM block into the Xyce HB deck with the open model. Report efficiency, output power, harmonics and stability with the real network, at C_OUT 2.7, 3.84 and 5.0 pF. This is the stage's release result.
 

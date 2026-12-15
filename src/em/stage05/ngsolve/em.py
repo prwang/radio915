@@ -11,6 +11,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "../..")]
 import fem
+import runs
 import network as nw
 g = nw.g
 F_ADAPT, ORDER = [0.915, 1.83, 2.745], 3
@@ -57,8 +58,15 @@ def goals(sol):
     return out
 
 
-def adapt(m, lay, **kw):
-    """Adaption for the six goals; the values are in units of their tolerances."""
+def model_code():
+    """What the model and the goals are made of, for the keys of the checkpoints (runs.py)."""
+    root = g.ROOT
+    return [os.path.join(HERE, f) for f in ("em.py", "network.py")] + [os.path.join(root, f) for f in ("geometry/stage05.py", "params/stage05.yaml", g.PAR["network"],
+            "prototypes/output_network_printed.py", "prototypes/epc2038_sizing.py", "prototypes/data/murata_gjm1555.json", "em/cap0402/sheet.json")]
+
+
+def adapt(m, lay, run, lengths=None):
+    """Adaption for the six goals; the values are in units of their tolerances. Each pass is a checkpoint of run."""
     z_all, unit = [], []
 
     def quantity(sol):
@@ -67,7 +75,8 @@ def adapt(m, lay, **kw):
         u = np.ravel([nw.tolerances(f * 1e9, *q) for f, q in zip(F_ADAPT, v)])
         unit.append(u)
         return np.ravel(v) / unit[0]
-    sol, hist, ok = fem.adapt(m, F_ADAPT, quantity, 1.0, order=ORDER, goals=goals, circles=[(x, y, g.PAR["via_drill_mm"] / 2) for x, y in lay["vias"]], **kw)
+    sol, hist, ok = fem.adapt(m, F_ADAPT, quantity, 1.0, run, dict(lengths=lengths), model_code(), keep=dict(z_all=z_all, unit=unit), order=ORDER, goals=goals,
+                              circles=[(x, y, g.PAR["via_drill_mm"] / 2) for x, y in lay["vias"]])
     for h, z in zip(hist, z_all):
         h["z"] = [[[c.real, c.imag] for c in q.ravel()] for q in z]
     return sol, hist, ok
@@ -79,11 +88,13 @@ def main():
     os.makedirs(os.path.join(HERE, "cache"), exist_ok=True)
     m, lay, _ = start_model()
     m.mesh.ngmesh.Save(os.path.join(HERE, "cache/start.vol"))
-    _, hist, ok = adapt(m, lay)
+    run = runs.Run("em")
+    _, hist, ok = adapt(m, lay, run)
     m.mesh.ngmesh.Save(os.path.join(HERE, "cache/converged.vol"))
-    sol = fem.solve(m, F_SWEEP, quiet=False, keep=False, order=ORDER)
-    np.savez_compressed(os.path.join(out, "stage05_8port_Y.npz"), f=np.array(F_SWEEP) * 1e9, Y=sol.y(), ports=m.names, ndof=sol.fes.ndof, tets=m.mesh.ne, recip=sol.recip)
+    sol = fem.stored_solve(run, "frequency sweep", m, F_SWEEP, None, model_code(), order=ORDER)
+    np.savez_compressed(os.path.join(out, "stage05_8port_Y.npz"), f=np.array(F_SWEEP) * 1e9, Y=np.linalg.inv(sol["z"]), ports=m.names, ndof=sol["ndof"], tets=m.mesh.ne, recip=sol["recip"])
     json.dump(dict(f_adapt_ghz=F_ADAPT, tolerances=nw.TOL, converged=ok, passes=hist, seconds=time.time() - t0), open(os.path.join(out, "adaption.json"), "w"), indent=1)
+    run.finish()
     print(f"whole run {time.time()-t0:.0f} s")
 
 

@@ -1,0 +1,46 @@
+Mesh of em.py: 94245 tetrahedra, 1789842 unknowns, order 3; frequencies 0.915, 1.830, 2.745, 3.660, 4.575, 5.490, 6.405 GHz
+Solution, 8 ports at 7 frequencies (assembly, ordering, 7 factorisations): 77 s
+Adjoint gradient, dZ of 8 x 8 ports at 7 frequencies: one length 1.8 s, all five 8.2 s (1.6 s a length, no solution; one more solution would cost 77 s)
+
+Gradient check at 1.83 GHz, the mesh moved by +0.02 and -0.02 mm for each length: largest error of dZ against its size
+  CH: 2.5e-07
+  T1: 8.4e-04
+  C2: 1.4e-06
+  C3: 1.4e-06
+  C4: 5.3e-04
+GRADIENT CHECK PASS
+
+Effect of +0.1 mm on each length alone, from the gradient
+  CH: reflection -0.00169  Z2f -9.18  Z3f -3.27  loss +0.000539  2f -2.55  3f -0.0849  4f +0.295  5f +0.141  6f +0.127  7f +0.127
+  T1: reflection -0.000577  Z2f -7.26  Z3f -0.404  loss +0.00087  2f -2.82  3f -0.346  4f -0.1  5f -0.0924  6f -0.0932  7f -0.0493
+  C2: reflection +0.000288  Z2f -5.34  Z3f -0.378  loss -5.98e-05  2f -2.06  3f -2.29  4f +0.2  5f +0.371  6f +0.36  7f +0.392
+  C3: reflection +0.000266  Z2f -1.36  Z3f -0.00199  loss -1.21e-05  2f -0.294  3f -0.474  4f +1.68  5f +0.675  6f +0.573  7f +0.638
+  C4: reflection -0.000317  Z2f -1.37  Z3f -0.000193  loss +0.00121  2f -2.5  3f +0.187  4f -0.0822  5f +0.000967  6f -0.0182  7f -0.0484
+
+Range of each length (mm, change against the design), and what ends it
+  CH: -1.253 (clearance or outline) to +2.000 (tuning bound)
+  T1: -1.904 (tuning bound) to +0.100 (tuning bound)
+  C2: -0.934 (tuning bound) to +2.000 (tuning bound)
+  C3: -0.900 (tuning bound) to +2.000 (tuning bound)
+  C4: -4.015 (tuning bound) to +2.000 (tuning bound)
+
+Step without bounds (mm): CH +0.170, T1 +0.953, C2 +0.770, C3 -0.074, C4 +0.563; predicted violation 5.261 (linear model, far from the design an extrapolation)
+Step taken, inside the ranges (mm): CH +0.384, T1 +0.062, C2 +0.732, C3 -0.098, C4 +0.577; at the end of its range: none
+Geometry at the step: clearance at 0.1524 mm no violation; outline 11.96 x 10.29 mm inside 12 x 12 mm
+Picture: results/lengths_step.png
+
+Same mesh moved by 0.09 of the step (the most it can follow with every element keeping half its volume; smallest ratio 0.52)
+Mesh built and adapted at the stepped lengths (em.py's adaption):
+  109279 tetrahedra, 2072970 unknowns, 273 s
+
+Conditions (reflection at the die, |Z| at 2f and 3f in ohm, loss dB, harmonics at the load dBc) and the sum of squared violations
+                                     reflection        Z2f        Z3f       loss         2f         3f         4f         5f         6f         7f  violation
+  stored design                         0.06237      21.21       59.2     0.2576     -26.92     -61.26     -82.74     -71.45     -75.57      -61.1    230.575
+  0.09 of the step, predicted            0.0617      14.09      57.78     0.2583      -30.3     -62.58     -82.73     -71.24     -75.36     -60.89    189.284
+  0.09 of the step, moved mesh           0.0617      14.09      57.78     0.2583      -30.3     -62.59     -82.73     -71.24     -75.36     -60.89    189.261
+  step, predicted                       0.05475      6.936      47.31     0.2672     -69.35      -69.8     -84.42     -69.64     -73.72     -59.16      5.816
+  step, mesh built and adapted          0.05465      6.958      47.25     0.2672     -69.32     -68.86     -85.01     -69.66      -73.7     -59.09      5.973
+  step without bounds, predicted          0.059      4.286      49.96     0.2742     -69.41     -69.84     -84.09     -69.76     -74.42     -59.23      5.261
+  limit                                    0.03      4.802      240.1       0.25        -70        -70        -70        -70        -70        -55
+
+Whole run 660 s

@@ -13,11 +13,14 @@ sys.path[:0] = [HERE, os.path.join(HERE, "../geometry")]
 from ngsolve import CF
 import numpy as np
 import fem
+import runs
 import cap0402 as c
 import stage05 as g
 from cap0402_geometry import start
 F = 1.83
 W = 2 * math.pi * F * 1e9
+RUN = runs.Run("cap0402_sheet")
+CODE = [os.path.abspath(__file__), c.__file__, os.path.join(HERE, "cap0402_geometry.py")]
 FIT = json.load(open(os.path.join(HERE, "cap0402/fit.json")))["parts"]
 PART = {"CH": "3.9", "C2": "2.4", "C3": "1.2", "C4": "2.4", "CB": "47", "CBY": "47"}     # CBY: no part number yet, the 47 pF body
 BOARD = {"Murata": dict(c.FIX), "ours": dict(c.FIX, h_mm=g.H_SUB, er=g.ER, tand=g.TAND, z0_ohm=50.0)}
@@ -52,7 +55,7 @@ def shunt_nh(board, kind, gap=None, width=None):
 
     def l(s):
         return np.linalg.inv(np.linalg.inv(s.z[0])[:2, :2])[1, 0].imag / W * 1e9
-    sol, _, ok = fem.adapt(m, [F], l, 3e-3, order=3, goals=goals, circles=c.vias())
+    sol, _, ok = fem.adapt(m, [F], l, 3e-3, RUN, dict(kind=kind, width=width, fix=c.FIX, par=c.PAR), CODE, order=3, goals=goals, circles=c.vias())
     assert ok
     return float(l(sol))
 

@@ -5,8 +5,8 @@ solve      open-circuit impedance matrix of the ports, one factorisation per fre
 indicators estimated error of chosen quantities (goals) in every tetrahedron
 adapt      solve, mark for the goals, split, until the estimated remaining error of a chosen quantity is below its limit
 velocity   smooth motion of the mesh that belongs to one geometry parameter
-shape_gradient   exact dZ/dp of the discrete model for such a motion. Z = c b'A^-1 b with A symmetric, so dZ_ij = -c x_i' (dA/dp) x_j: no
-           further solution is needed. dA/dp follows from E and curl E transforming with the mesh (covariant and contravariant Piola maps)
+shape_gradient   exact dZ/dp of the discrete model for such a motion, by the adjoint method. Z = c b'A^-1 b with A symmetric, so dZ_ij = -c x_i' (dA/dp) x_j: no
+           further solution is needed, whatever the number of parameters. dA/dp follows from E and curl E transforming with the mesh (covariant and contravariant Piola maps)
 morph      moves the mesh by p times its velocity; the next solve uses the moved mesh
 newton     solves q(p) = target with that gradient
 
@@ -140,6 +140,30 @@ def solve(m, freqs, quiet=True, keep=True, order=2):
     return Solution(m, fes, freqs, (z + z.transpose(0, 2, 1)) / 2, recip, keep)
 
 
+def solver_code():
+    """What a solution depends on besides the model, for the keys of checkpoints (runs.py)."""
+    return [solve, assemble, build_driver, Model.__init__, Model.er, Model.zs, (C0, MU0, SIGMA, MEM_MB, THREADS),
+            os.path.join(HERE, "mumps_ports.c"), os.path.join(HERE, "zgemm_split.h")]
+
+
+def mesh_arrays(mesh):
+    """Points, elements and names of a mesh: its identity in the keys of checkpoints."""
+    from edgesplit import Tets
+    t = Tets(mesh)
+    return dict(points=t.pts, tets=t.tet, regions=t.reg, faces=t.tri, face_nr=t.fac, names=(t.mats, t.faces))
+
+
+def stored_solve(run, name, m, freqs, inputs, code, order=2):
+    """Impedances of solve(m, freqs) as checkpoints of run, at most 7 frequencies each (about 80 s on 1.8 M unknowns, inside the 2 minutes of
+    src/CLAUDE.md rule 10): a part is read back if the mesh, inputs and code are those of a stored step. Returns z, recip and ndof."""
+    code, mesh, parts = list(code) + solver_code(), mesh_arrays(m.mesh), []
+    for i in range(0, len(freqs), 7):
+        f = list(freqs[i:i + 7])
+        parts.append(run.step(f"{name}, {f[0]:g} to {f[-1]:g} GHz", code, dict(mesh=mesh, freqs=f, order=order, inputs=inputs),
+                              lambda: (lambda s: dict(z=s.z, recip=s.recip, ndof=s.fes.ndof))(solve(m, f, keep=False, order=order))))
+    return dict(z=np.concatenate([q["z"] for q in parts]), recip=max(q["recip"] for q in parts), ndof=parts[0]["ndof"])
+
+
 def s50(z):
     i = np.eye(len(z))
     return np.linalg.solve((z + 50 * i).T, (z - 50 * i).T).T
@@ -233,31 +257,52 @@ def tail(values):
     return d[1] * r / (1 - r)
 
 
-def adapt(m, freqs, quantity, tol, order=2, max_pass=20, max_unknowns=1.5e6, goals=port_goals, circles=(), share=0.6, stretch=20.0, bias=0.2, on_pass=None):
+def adapt(m, freqs, quantity, tol, run, inputs, code=(), keep=None, order=2, max_pass=20, max_unknowns=1.5e6, goals=port_goals, circles=(), share=0.6,
+          stretch=20.0, bias=0.2):
     """Refine for 'goals' by direction-aware edge splits (edgesplit.py) until the estimated remaining error of every entry of quantity(solution) is below
     tol in two passes running. Every goal has the same weight in the marking. circles: round walls (x, y, radius) of the geometry. m.mesh is
-    replaced by flat meshes. Returns the last solution, the history and whether it converged."""
+    replaced by flat meshes. Returns the last solution (impedances only), the history and whether it converged.
+    Every pass is a checkpoint of run (runs.py), keyed by the start mesh, inputs (what else defines the model), code (the caller's functions and
+    files) and the pass before: a run that stopped resumes after its last stored pass. keep: lists of the caller (filled by quantity) that are stored
+    with each pass and put back on resuming."""
     from edgesplit import Tets
-    t0, vals, good, hist, cells = time.time(), [], 0, [], Tets(m.mesh)
+    t0, keep = time.time(), keep or {}
+    cells = Tets(m.mesh)
     cells.round_walls(circles)
     m.mesh = cells.mesh()
+    state = dict(vals=[], hist=[], good=0)
+    prev = dict(points=cells.pts, tets=cells.tet, faces=cells.tri, inputs=inputs, freqs=freqs, tol=tol, order=order, settings=(max_pass, max_unknowns, share, stretch, bias))
+    code = list(code) + solver_code() + [compiled, indicators, adapt, os.path.join(HERE, "edgesplit.py")]
     for k in range(1, max_pass + 1):
-        sol = solve(m, freqs, order=order)
-        vals.append(np.atleast_1d(quantity(sol)))
-        change = float(np.abs(vals[-1] - vals[-2]).max()) if k > 1 else float("nan")
-        left = float(tail(vals).max()) if k > 2 else float("nan")
-        good = good + 1 if left < tol else 0
-        hist.append(dict(tets=m.mesh.ne, unknowns=sol.fes.ndof, change=change, remaining=left, reciprocity=float(sol.recip)))
-        print(f"  pass {k}: {m.mesh.ne} tetrahedra, {sol.fes.ndof} unknowns, change {change:.2e}, estimated remaining error {left:.2e} (limit {tol:.0e}), {time.time()-t0:.0f} s", flush=True)
-        if on_pass:
-            on_pass(sol, hist)
-        if good >= 2 or k == max_pass or sol.fes.ndof > max_unknowns:
+        def one_pass():
+            sol = solve(m, freqs, order=order)
+            vals = state["vals"] + [np.atleast_1d(quantity(sol))]
+            change = float(np.abs(vals[-1] - vals[-2]).max()) if k > 1 else float("nan")
+            left = float(tail(vals).max()) if k > 2 else float("nan")
+            good = state["good"] + 1 if left < tol else 0
+            h = dict(tets=m.mesh.ne, unknowns=sol.fes.ndof, change=change, remaining=left, reciprocity=float(sol.recip))
+            print(f"  pass {k}: {m.mesh.ne} tetrahedra, {sol.fes.ndof} unknowns, change {change:.2e}, estimated remaining error {left:.2e} (limit {tol:.0e}), {time.time()-t0:.0f} s", flush=True)
+            last = good >= 2 or k == max_pass or sol.fes.ndof > max_unknowns
+            out = dict(mesh=m.mesh, z=sol.z, recip=float(sol.recip), ndof=sol.fes.ndof, vals=np.array(vals), hist=state["hist"] + [h], good=good, last=last,
+                       **{"keep_" + n: np.array(v) for n, v in keep.items()})
+            if not last:
+                cells = Tets(m.mesh)
+                err, tensor = indicators(sol, goals(sol))
+                cells.split((err / err.sum(axis=1)[:, None]).sum(axis=0), tensor, share, stretch, bias)
+                out["next"] = cells.mesh()
+            return out
+        r = run.step(f"adaption pass {k}", code, prev, one_pass)
+        prev = r.key
+        state.update(vals=list(r["vals"]), hist=r["hist"], good=r["good"])
+        for n, v in keep.items():
+            v[:] = list(r["keep_" + n])
+        m.mesh = r["mesh"]
+        sol = Solution(m, ng.HCurl(m.mesh, order=order, complex=True, type1=True, autoupdate=False), freqs, r["z"], r["recip"], False)
+        if r["last"]:
             break
-        err, tensor = indicators(sol, goals(sol))
-        cells.split((err / err.sum(axis=1)[:, None]).sum(axis=0), tensor, share, stretch, bias)
-        m.mesh = cells.mesh()
-    print("  adaption " + ("converged" if good >= 2 else "NOT CONVERGED"), flush=True)
-    return sol, hist, good >= 2
+        m.mesh = r["next"]
+    print("  adaption " + ("converged" if state["good"] >= 2 else "NOT CONVERGED"), flush=True)
+    return sol, state["hist"], state["good"] >= 2
 
 
 def velocity(mesh, direction, moving, free="", amount=1.0):
@@ -280,44 +325,76 @@ def velocity(mesh, direction, moving, free="", amount=1.0):
     return vec
 
 
-def morph(mesh, velocities, p):
-    """Move the mesh by the sum of p_i times velocity i (p = 0: the mesh as built). Returns the smallest volume ratio of an element."""
-    mesh.UnsetDeformation()
+def displacement(mesh, velocities, p):
+    """The sum of p_i times velocity i as one VectorH1 field."""
     d = ng.GridFunction(ng.VectorH1(mesh, order=1, autoupdate=False), autoupdate=False)
     d.vec[:] = 0
     for v, q in zip(velocities, np.atleast_1d(p)):
         d.vec.data += float(q) * v.vec
-    ratio = min(ng.Integrate(ng.Det(ng.Id(3) + ng.Grad(d)), mesh, element_wise=True).NumPy() / ng.Integrate(ng.CF(1), mesh, element_wise=True).NumPy())
+    return d
+
+
+def volume_ratio(mesh, velocities, p):
+    """Smallest volume ratio of an element after moving the mesh as built by p (below 0: an element turns inside out)."""
+    mesh.UnsetDeformation()
+    d = displacement(mesh, velocities, p)
+    return float(min(ng.Integrate(ng.Det(ng.Id(3) + ng.Grad(d)), mesh, element_wise=True).NumPy() / ng.Integrate(ng.CF(1), mesh, element_wise=True).NumPy()))
+
+
+def morph(mesh, velocities, p):
+    """Move the mesh by the sum of p_i times velocity i (p = 0: the mesh as built). Returns the smallest volume ratio of an element."""
+    ratio = volume_ratio(mesh, velocities, p)
     if ratio < 0.2:
         raise RuntimeError(f"mesh motion too large: an element shrinks to {ratio:.2f} of its volume; build the mesh at a nearer point")
+    d = displacement(mesh, velocities, p)
     mesh.SetDeformation(d)
     mesh._deformation_keep = d
-    return float(ratio)
+    return ratio
 
 
 def shape_gradient(sol, velocities):
-    """dZ/dp at the first frequency, one matrix per velocity [ohm per mm], on the mesh as it is now (moved or not)."""
-    m, mesh = sol.model, sol.model.mesh
-    w = 2 * math.pi * sol.freqs[0] * 1e9
-    n, er = len(m.names), m.er()
-    e = [ng.GridFunction(sol.fes, autoupdate=False) for _ in range(n)]
-    for g, x in zip(e, sol.x[0]):
-        g.vec.FV().NumPy()[:] = x
-    out = []
-    with ng.TaskManager():
-        for v in velocities:
-            g = ng.Grad(v)
-            s = g + g.trans
-            t = ng.Trace(g) * ng.Id(3) - s                               # change of the mass term; the curl term changes by its negative
-            gb = ng.Grad(v).Trace()
-            tb = ng.Trace(gb) * ng.Id(3) - (gb + gb.trans)
-            d = np.zeros((n, n), complex)
-            for i in range(n):
-                for j in range(i, n):
-                    vol = ng.Integrate(-(t * curl(e[i])) * curl(e[j]) - (w / C0) ** 2 * er * ((t * e[i]) * e[j]), mesh)
-                    srf = ng.Integrate((tb * e[i].Trace()) * e[j].Trace(), mesh, ng.BND, definedon=mesh.Boundaries(m.cu))
-                    d[i, j] = d[j, i] = -1j * w * MU0 * (vol + 1j * w * MU0 / m.zs(w) * srf)
-            out.append(d)
+    """dZ/dp at every frequency of sol, array [frequency, velocity, port, port] [ohm per mm], on the mesh as it is now (moved or not); sol must keep x.
+    Adjoint method: A is complex-symmetric and Z = c b'A^-1 b, so the port solutions x are their own adjoints and dZ_ij = -c x_i' (dA/dp) x_j. A velocity
+    costs three sparse assemblies (curl, mass and copper terms of dA/dp, the same at every frequency) and products with x; no solution of a system.
+    dA/dp is zero where the motion is rigid or zero, so it is assembled only on the elements where the velocity varies."""
+    import scipy.sparse as sp
+    m, mesh, fes = sol.model, sol.model.mesh, sol.fes
+    u, v = fes.TnT()
+    w = 2 * np.pi * np.array(sol.freqs) * 1e9
+    x = sol.x.reshape(-1, fes.ndof)                                       # all frequencies and ports
+    nf, n = len(w), len(m.names)
+    cells = {k: (list(mesh.Elements(k)), np.array([[q.nr for q in e.vertices] for e in mesh.Elements(k)])) for k in (ng.VOL, ng.BND)}
+    out = np.zeros((nf, len(velocities), n, n), complex)
+    for iv, vel in enumerate(velocities):
+        nodal = np.stack([c.vec.FV().NumPy()[:mesh.nv] for c in vel.components])
+        marked, dofs = {}, []
+        for k, (el, idx) in cells.items():
+            on = np.flatnonzero(np.ptp(nodal[:, idx], axis=2).max(axis=0) > 0)
+            marked[k] = ng.BitArray(len(el))
+            marked[k][:] = False
+            for i in on:
+                marked[k][int(i)] = True
+                dofs += fes.GetDofNrs(el[i])
+        dofs = np.unique(dofs)
+        g = ng.Grad(vel)
+        t = ng.Trace(g) * ng.Id(3) - (g + g.trans)                       # change of the mass term; the curl term changes by its negative
+        gb = ng.Grad(vel).Trace()
+        tb = ng.Trace(gb) * ng.Id(3) - (gb + gb.trans)
+        xs = x[:, dofs]
+        terms = []
+        for form in (-(t * curl(u)) * curl(v) * dx(definedonelements=marked[ng.VOL]), m.er() * (t * u) * v * dx(definedonelements=marked[ng.VOL]),
+                     (tb * u.Trace()) * v.Trace() * ds(m.cu, definedonelements=marked[ng.BND])):
+            a = ng.BilinearForm(fes)
+            a += form
+            with ng.TaskManager():
+                a.Assemble()
+            val, col, ptr = a.mat.CSR()
+            d = sp.csr_matrix((np.asarray(val), np.asarray(col), np.asarray(ptr)), shape=(fes.ndof, fes.ndof))[dofs][:, dofs]
+            del a
+            pq = (xs @ (d @ xs.T)).reshape(nf, n, nf, n)
+            terms.append(np.array([pq[q, :, q, :] for q in range(nf)]))
+        for q, wq in enumerate(w):
+            out[q, iv] = -1j * wq * MU0 * (terms[0][q] - (wq / C0) ** 2 * terms[1][q] + 1j * wq * MU0 / m.zs(wq) * terms[2][q])
     return out
 
 

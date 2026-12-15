@@ -126,6 +126,7 @@ Negative examples, 13 and 14 December 2026:
    were touched, from the unpacked copy.
 9. Before ending the turn: is `git status` clean, and is every answer given in this turn also what the documents say (rule 7)?
 10. Before and with a merge into `main`: are the unused paths, fallbacks and experiment switches removed, and the branch and worktree retired (rule 9)?
+11. Heavy run: is every step of more than 2 minutes a checkpoint in the run database, so that the run resumes after its last good step (rule 10)?
 
 ## 7. Version control and reconciliation
 
@@ -171,3 +172,22 @@ Set by the project owner on 15 December 2026. Rule 5 holds for code as it does f
 Negative example, 15 December 2026: the solver was merged with fallbacks to OpenBLAS for a failed allocation and for beta other than 0 or 1, an environment
 switch for MUMPS' KEEP array, and a link line that would have taken the conda-forge MUMPS if our build was missing; the worktree and branch stayed. The owner
 had them removed: one version at 524 Gflop/s, failures stop the run, the libraries linked by path, the branch retired.
+
+## 10. Long computations keep checkpoints on disk and resume
+
+Set by the project owner on 15 December 2026.
+
+- **Every computation that takes longer than 2 minutes is split into steps whose results are written to disk:** a solution, a gradient, a pass of
+  an adaption, a check by moved meshes, a frequency sweep. A step that could itself take longer than 2 minutes is split further.
+- **A local SQLite database tracks them:** `src/em/runs.py`, database `src/em/cache/runs.sqlite`, files in `src/em/cache/runs/` (both outside version
+  control). A step's key is a hash of its name, of the code it depends on (functions by their source, files by their contents) and of its inputs
+  (the mesh itself, parameters, the keys of the steps it starts from). `python3 src/em/runs.py` lists the runs and which steps were computed or read.
+- **A run that stopped, failed or was changed resumes after its last good step.** Steps whose code and inputs are unchanged are read back, not
+  computed again; a step whose code or inputs changed is computed again, with everything that depends on it. A step is recorded only after its
+  files are complete.
+- **One version (rule 9):** the checkpoint is the way the step runs, not a switch beside it; there is no "recompute everything" flag. To force a step,
+  change what it depends on.
+
+Negative example, 15 December 2026: `lengths.py` stopped at the moved-mesh solve after 7 minutes (base solution, gradient, check by 10 moved
+meshes). The corrected program started again from nothing and repeated the 77 s solution and the 3 minute check, whose results were unchanged.
+

@@ -11,6 +11,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "../geometry")]
 import fem
+import runs
 import ngsolve as ng
 import cap0402 as c
 from cap0402_geometry import start
@@ -57,11 +58,13 @@ def shunt(z, dz=None):
 nh = lambda z: z.imag / W * 1e9
 t0 = time.time()
 print(f"Fixture at {F} GHz; limit of the remaining error 0.003 nH")
+RUN = runs.Run("cap0402_fit")
+CODE = [os.path.abspath(__file__), c.__file__, os.path.join(HERE, "cap0402_geometry.py")]
 ms = model("short")
-sol, _, ok1 = fem.adapt(ms, [F], lambda s: nh(shunt(s.z[0])), 3e-3, order=ORDER, goals=goals, circles=c.vias())
+sol, _, ok1 = fem.adapt(ms, [F], lambda s: nh(shunt(s.z[0])), 3e-3, RUN, dict(kind="short", fix=c.FIX, par=c.PAR), CODE, order=ORDER, goals=goals, circles=c.vias())
 ref = shunt(sol.z[0])
 mp = model("part")
-sol, hist, ok2 = fem.adapt(mp, [F], lambda s: nh(shunt(s.z[0])), 3e-3, order=ORDER, goals=goals, circles=c.vias())
+sol, hist, ok2 = fem.adapt(mp, [F], lambda s: nh(shunt(s.z[0])), 3e-3, RUN, dict(kind="part", fix=c.FIX, par=c.PAR), CODE, order=ORDER, goals=goals, circles=c.vias())
 h0 = c.PAR["electrode_mm"][0]
 vel = fem.velocity(mp.mesh, (1, 0, 0), "elec|CAP", free="slide", amount=ng.x / h0)
 print(f"lands and via alone {nh(ref):.4f} nH; with the part {nh(shunt(sol.z[0])):.4f} nH; part alone with a {h0} mm bar: {nh(shunt(sol.z[0])-ref):.4f} nH")
@@ -73,7 +76,7 @@ def at(width, slope=True):
     s = fem.solve(mp, [F], order=ORDER)
     if not slope:
         return shunt(s.z[0]) - ref
-    z, d = shunt(s.z[0], fem.shape_gradient(s, [vel])[0])
+    z, d = shunt(s.z[0], fem.shape_gradient(s, [vel])[0, 0])
     return z - ref, d
 
 
