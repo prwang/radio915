@@ -5,12 +5,13 @@ One task at a time: the task under "Now" is worked on, the others wait in this o
 ## Now
 
 - **B2. Harmonics and match of stage 05.** Two Gauss–Newton runs with exact adjoint shape gradients (`lengths.py`; five tuning lengths, then also the
-  heights of the three loops; PRD 05 task 05-EM-2). Squared violations 230.6 → 5.25: 2f −26.9 → −69.2 dBc, reflection 0.062 → 0.037, \|Z(2f)\|
-  21.2 → 5.2 Ω. Left: \|Z(3f)\| 50 Ω against 240 Ω (5.16 of the 5.25); no length, height or single neighbouring capacitor value raises it. The drain
-  land needs j12.5 Ω at 3f (±6 %) and sees j19.6 Ω: 0.41 nH too much. Also the loss rose to 0.307 dB (0.25; not in the objective yet) and T1 is at
-  the 12 mm outline. **Waits for the owner:** the topology change at the drain land that lowers its 3f reactance by 7.1 Ω (0.41 nH less inductance
-  from the die to the CH node, about 8.2 pF in series, or about 2.0 nH in shunt behind a DC block). Then: the loss term and the band edges of 05-OPT in the objective; the adaption's limit of
-  1.5 M unknowns stops it above tolerance on these layouts (3.1 tolerances at the last point).
+  heights of the three loops; PRD 05 task 05-EM-2). Squared violations 230.6 → 5.25 (the second run's gain is inside its mesh error): 2f −26.9 → −69.2
+  dBc, reflection 0.062 → 0.037, \|Z(2f)\| 21.2 → 5.2 Ω. Left: \|Z(3f)\| 50 Ω against 240 Ω. The drain land needs j12.5 Ω at 3f (±6 %) and sees j19.6 Ω;
+  the circuit model has j13.5 Ω with the same topology. Shortening CH reaches it but detunes the 2f trap at the drain: the CH branch must do both, and
+  a larger CH capacitance is the lever (no verified value between 3.9 and 13 pF). The loss is 0.307 dB (limit 0.25, more than half of the efficiency
+  margin; not in the objective yet); T1 is at the 12 mm outline. Next: calibrate the drain neck and pad into the circuit model (05-EM-1 c) and re-design
+  the network with it, then a topology change only if that cannot reach the 3f open; the loss and band-edge terms in the objective; the adaption's
+  limit of 1.5 M unknowns stopped the last check at 3.1 tolerances.
 
 ## Next
 
