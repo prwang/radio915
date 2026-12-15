@@ -4,10 +4,13 @@ One task at a time: the task under "Now" is worked on, the others wait in this o
 
 ## Now
 
-- **B2. Harmonics and match of stage 05.** One Gauss–Newton step of the five tuning lengths with exact adjoint shape gradients (`lengths.py`, PRD 05 task
-  05-EM-2): 2f at the load from −26.9 to −69.4 dBc, as predicted; T1 at the end of its range (12 mm outline). Left: \|Z(3f)\| 47 Ω against 240 Ω
-  (5.49 of the 5.92 squared violations left), reflection 0.054 (0.03), \|Z(2f)\| 6.8 Ω (4.8), 2f, 3f, 5f up to 1.1 dB above −70 dBc, loss 0.267 dB
-  (0.25, not optimised). Next: the heights of the three loops as variables (rectangular loops), then the loop widths or the topology for 3f.
+- **B2. Harmonics and match of stage 05.** Two Gauss–Newton runs with exact adjoint shape gradients (`lengths.py`; five tuning lengths, then also the
+  heights of the three loops; PRD 05 task 05-EM-2). Squared violations 230.6 → 5.25: 2f −26.9 → −69.2 dBc, reflection 0.062 → 0.037, \|Z(2f)\|
+  21.2 → 5.2 Ω. Left: \|Z(3f)\| 50 Ω against 240 Ω (5.16 of the 5.25); no length, height or single neighbouring capacitor value raises it. The drain
+  land needs j12.5 Ω at 3f (±6 %) and sees j19.6 Ω: 0.41 nH too much. Also the loss rose to 0.307 dB (0.25; not in the objective yet) and T1 is at
+  the 12 mm outline. **Waits for the owner:** the topology change at the drain land that lowers its 3f reactance by 7.1 Ω (0.41 nH less inductance
+  from the die to the CH node, about 8.2 pF in series, or about 2.0 nH in shunt behind a DC block). Then: the loss term and the band edges of 05-OPT in the objective; the adaption's limit of
+  1.5 M unknowns stops it above tolerance on these layouts (3.1 tolerances at the last point).
 
 ## Next
 
@@ -26,3 +29,10 @@ One task at a time: the task under "Now" is worked on, the others wait in this o
   `src/env/`. `src/CLAUDE.md` rule 8.
 - **B5. Remaining mesh error.** The 915 MHz impedance gains less from the refinement than the harmonics (3.2 against 4.9 times). Order 4 on stretched elements, or a
   closer look at which edges carry the rest.
+- **B7. Adaptive frequency sweep.** Research on branch `worktree-agent-a29fb18aa3d23fb92` (not merged; `src/em/research/adaptive_sweep/README.md`):
+  a Galerkin reduced model on the port solutions of the solved frequencies (the method of Palace's adaptive sweep; the surface impedance stays an exact
+  scalar), the next frequency chosen by rational interpolation, stopped when the model predicts the next solution within tolerance; passive and
+  reciprocal by construction. Estimate from a synthetic model and the stored 26 points: 7 to 10 solutions for 0.5–6.4 GHz instead of 26, 8 to 14 for
+  0.5–10 GHz. Little wall time is saved now (about 260 s against 120–240 s; one ordering needs `mumps_ports.c` to stay alive between frequencies); the
+  gains are a stated accuracy, Z at any frequency and the 0.5–10 GHz check. Unverified on our 3D model: the solve count, the memory of the basis
+  (about 2.3 GB) and the cost of the projection.

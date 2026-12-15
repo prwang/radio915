@@ -1,17 +1,21 @@
-"""Stage 05: one Gauss-Newton step of the five tuning lengths (PRD 05 section 4.6) from exact shape gradients of the field solution.
+"""Stage 05: one Gauss-Newton step of the printed lengths from exact shape gradients of the field solution.
 
-Unknowns: ch_len, t1_len, c2_len, c3_len, c4_len. For each, a velocity field moves the mesh: the end of a tuning trace with its ground land and vias, or,
-for T1, everything from node A to the board edge. The step:
-1. Solve the 8-port field problem at f0 to 7f0 on the converged mesh of em.py (cache/converged.vol), keeping the fields.
-2. dZ/dp of all 8 ports at all 7 frequencies for all five lengths by the adjoint method (fem.shape_gradient): the port solutions are their own adjoints,
-   so the gradient needs no solution beyond step 1, whatever the number of lengths. Checked against a moved mesh at 1.83 GHz, +-0.02 mm.
-3. Range of each length: the tuning bounds of PRD 05 section 4.6, narrowed to what the layout allows (clearance check and 12 x 12 mm outline).
+Unknowns: the five tuning lengths of PRD 05 section 4.6 (CH, T1, C2, C3, C4) and the heights of the three loops LF, L2, L3 away from the axis (a loop
+keeps its side along the axis and becomes a rectangle). For each, a velocity field moves the mesh: the end of a tuning trace with its ground land and
+vias; for T1 everything from node A to the board edge; for a loop height the far side of the loop and everything beyond it.
+Start point: the point the last step reached, "point_mm" of results/lengths.json (changes against the stored design of section 4.3); each run makes
+one step from there. The step:
+1. Build and adapt the mesh at the start point as em.py does; solve the 8-port field problem at f0 to 7f0 on it, keeping the fields.
+2. dZ/dp of all 8 ports at all 7 frequencies for all unknowns by the adjoint method (fem.shape_gradient): the port solutions are their own adjoints,
+   so the gradient needs no solution beyond step 1, whatever the number of unknowns. Checked against a moved mesh at 1.83 GHz, +-0.005 mm.
+3. Range of each unknown: the tuning bounds of PRD 05 section 4.6 for the lengths, an opening of at least 0.7 mm for a loop (section 4.3),
+   narrowed to what the layout allows (clearance check and 12 x 12 mm outline).
 4. Step: Z linear in the lengths, the circuit on top of it exact; the smallest change of length that removes the violations of the conditions
    (reflection, |Z(2f)|, |Z(3f)|, 2f to 7f against the mask). Computed without bounds (where the optimum lies) and inside the ranges (the step taken:
    a length that wants to go further stops at the end of its range). Geometry checked again at the step, picture results/lengths_step.png.
 5. Solve again, twice. (a) The same mesh moved along the step as far as every element keeps half of its volume: prediction against result on one
    mesh, a test of the gradient. (b) A mesh built and adapted at the full step as em.py does: the conditions there are the result of the step.
-The stored design is not changed by this program. Run after em.py: python3 lengths.py   (FEM: outside the 45 s limit of src/CLAUDE.md rule 1)
+The stored design is not changed by this program. Run: python3 lengths.py   (FEM: outside the 45 s limit of src/CLAUDE.md rule 1)
 Every computation longer than a pass of the solver is a checkpoint (runs.py, src/CLAUDE.md rule 10): a run that stopped resumes after its last
 good step. Writes results/lengths.json and results/lengths.txt."""
 import json, math, os, sys, time
@@ -22,10 +26,19 @@ import em, fem, runs
 import network as nw
 from network import HERE
 g, net = nw.g, nw.net
-NAMES = {"lH_mm": "CH", "l1_mm": "T1", "l2_mm": "C2", "l3_mm": "C3", "l4_mm": "C4"}
+NAMES = {"lH_mm": "CH", "l1_mm": "T1", "l2_mm": "C2", "l3_mm": "C3", "l4_mm": "C4", "hF_mm": "LF height", "h2_mm": "L2 height", "h3_mm": "L3 height"}
+LOOP = {v: k for k, v in g.HEIGHT.items()}                                       # height name -> loop
 KS = [1, 2, 3, 4, 5, 6, 7]
 FREQ = [k * nw.F0 / 1e9 for k in KS]
-LO, HI = {"lH_mm": 0.3, "l1_mm": 2.0, "l2_mm": 0.3, "l3_mm": 0.3, "l4_mm": 0.3}, {"lH_mm": 2.0, "l1_mm": 0.1, "l2_mm": 2.0, "l3_mm": 2.0, "l4_mm": 2.0}      # least length; greatest increase (PRD 05 section 4.6)
+OPENING = 0.7                                                                     # least opening of a loop [mm], PRD 05 section 4.3
+WIDTH = {"LF": nw.VAL["wF_mm"], "L2": nw.VAL["w2_mm"], "L3": nw.VAL["w3_mm"]}
+BASE = {**{n: nw.VAL[n] for n in list(NAMES)[:5]}, **{h: nw.RES["inductors"][k]["side_mm"] for h, k in LOOP.items()}}       # stored design [mm]
+LO = {"lH_mm": 0.3, "l1_mm": 2.0, "l2_mm": 0.3, "l3_mm": 0.3, "l4_mm": 0.3, **{h: OPENING + 2 * WIDTH[k] for h, k in LOOP.items()}}      # least length or height
+HI = {"lH_mm": 2.0, "l1_mm": 0.1, "l2_mm": 2.0, "l3_mm": 2.0, "l4_mm": 2.0, **{h: 4.0 for h in LOOP}}   # greatest increase: section 4.6; loops: the layout decides
+PREV = json.load(open(os.path.join(HERE, "results/lengths.json")))
+START = np.array([PREV["point_mm"].get(n, 0.0) for n in NAMES.values()])        # where the last step ended
+N = len(NAMES)
+H = 0.005                                                                         # mm, the moves of the gradient check: thin elements at copper edges allow little more
 LINES = []
 
 
@@ -43,7 +56,18 @@ def velocities(m, lay, info):
     s, xe = lay["shapes"], lay["x_edge"]
     field = {"l1_mm": (0, ramp(x, 1.8, s["C2 ground land"].bounds[0] - 0.05) * (1 - ramp(x, xe, info["x1"])))}       # the whole height moves
     side = {"CH": (-3.0, 5.2), "C2": (1.65, 7.2), "C3": (5.7, 9.7), "C4": (8.6, 20.0)}                         # where the window is zero again
-    for nm, n in NAMES.items():
+    for h, k in LOOP.items():                                           # the far side of the loop moves away from the axis, the loop's sides stretch
+        pts, w = lay["paths"][k]
+        loop = pts[1:-1] if k == "LF" else pts[2:-2]
+        xs, ys = [q[0] for q in loop], [q[1] for q in loop]
+        near, sg = loop[0][1], (1 if k == "LF" else -1)
+        far = max(ys) if k == "LF" else min(ys)
+        u, length = sg * (y - near), abs(far - near)
+        beyond = 1 - (ramp(y, far + w / 2 + 0.03, info["y1"]) if k == "LF" else ramp(-y, -far + w / 2 + 0.03, -info["y0"]))
+        xl, xr = min(xs) - w / 2 - 0.03, max(xs) + w / 2 + 0.03
+        win = ramp(x, xl - 0.4, xl) * (1 - ramp(x, xr, xr + 0.4))      # 0.4 mm: clear of the next loop (L2 to L3 0.53 mm), gentle on thin elements
+        field[h] = (1, sg * ramp(u, w / 2 + 0.03, length - w / 2 - 0.03) * beyond * win * up)
+    for nm, n in list(NAMES.items())[:5]:
         if n == "T1":
             continue
         a, b, c, d = s[f"{n} ground land"].bounds
@@ -84,17 +108,18 @@ def step(z, dz, lo=-np.inf, hi=np.inf, start=None):
         return 100 * (max(0.0, max(size) - net.OUTLINE) + sum(net.MIN - d for _, _, d in bad))
     bounded = np.all(np.isfinite(lo))
     f = lambda p: np.r_[residual(z + np.einsum("p,kpij->kij", p, dz)), 0.03 * p, layout_misfit(p) if bounded else 0.0]
-    x0 = np.zeros(5) if start is None else np.clip(start, lo + 1e-9, hi - 1e-9)
+    x0 = np.zeros(N) if start is None else np.clip(start, lo + 1e-9, hi - 1e-9)
     return least_squares(f, x0, bounds=(lo, hi), x_scale=0.1, diff_step=1e-4, xtol=1e-10, ftol=1e-10).x
 
 
 def ranges():
-    """Least and greatest change of each length alone: the tuning bounds, narrowed by bisection to what passes the clearance check and the outline."""
+    """Least and greatest change of each unknown alone from the start point: the bounds of LO and HI, narrowed by bisection to what passes the
+    clearance check and the outline."""
     lo, hi, why = [], [], []
     for i, n in enumerate(NAMES):
         ends = []
-        for end, tune in ((-1, LO[n] - nw.VAL[n]), (1, HI[n])):
-            ok = lambda d: (lambda r: not r[1] and r[3])(geometry(np.eye(5)[i] * d))
+        for end, tune in ((-1, LO[n] - BASE[n] - START[i]), (1, HI[n] - START[i])):
+            ok = lambda d: (lambda r: not r[1] and r[3])(geometry(np.eye(N)[i] * d))
             if ok(tune):
                 ends.append((tune, "tuning bound"))
                 continue
@@ -108,8 +133,8 @@ def ranges():
 
 
 def geometry(p):
-    """Layout at the stepped lengths: clearance violations, outline [mm], whether inside 12 x 12 mm."""
-    lay = g.layout(dict(zip(NAMES, p)))
+    """Layout at the start point moved by p: clearance violations, outline [mm], whether inside 12 x 12 mm."""
+    lay = g.layout(dict(zip(NAMES, START + p)))
     bad = net.clearances(lay["shapes"], lay["touch"], lay["paths"])
     bx = net.stage_box(lay["shapes"])
     size = (bx[2] - bx[0], bx[3] - bx[1])
@@ -128,15 +153,20 @@ def picture(lay0, lay, p, bad, size, fname):
         ax.add_patch(Poly(np.array(q.exterior.coords), fc="none", ec="k", ls="--", lw=0.8))
     for x, y in lay["vias"]:
         ax.add_patch(plt.Circle((x, y), g.PAR["via_drill_mm"] / 2, fc="w", ec="k", lw=0.8))
-    for nm, n in NAMES.items():
-        if n != "T1":
-            c = lay["shapes"][f"{n} ground land"].centroid
-            ax.annotate(f"{n} {p[list(NAMES).index(nm)]:+.3f} mm", (c.x, c.y), (c.x + 0.8, c.y - 0.1), ha="left", fontsize=10, color="#06c")
-    a = lay["shapes"]["node A"].centroid
-    ax.annotate(f"T1 {p[1]:+.3f} mm", (a.x, a.y), (a.x - 0.5, a.y - 2.4), ha="center", fontsize=10, color="#06c")
+    for i, (nm, n) in enumerate(NAMES.items()):
+        if nm in LOOP:
+            b = lay["shapes"][LOOP[nm]].bounds
+            c = ((b[0] + b[2]) / 2, b[3] + 0.15 if LOOP[nm] == "LF" else b[1] - 0.5)
+        elif n == "T1":
+            a = lay["shapes"]["node A"].centroid
+            c = (a.x - 1.2, a.y + 0.9)
+        else:
+            q = lay["shapes"][f"{n} ground land"].centroid
+            c = (q.x + 0.8, q.y - 0.1)
+        ax.text(*c, f"{n} {p[i]:+.3f} mm", fontsize=9, color="#06c", ha="center" if nm in LOOP else "left")
     for a1, b1, d in bad:
         ax.text(0, 5.2, f"CLEARANCE: {a1} to {b1}: {d:.3f} mm", color="r")
-    ax.set_title(f"Stage 05 at the stepped lengths (copper) over the stored design (dashed). Clearance: {'no violation' if not bad else 'VIOLATION'}; "
+    ax.set_title(f"Stage 05 after the step (copper; labels: the step) over the start point (dashed). Clearance: {'no violation' if not bad else 'VIOLATION'}; "
                  f"outline {size[0]:.2f} x {size[1]:.2f} mm", fontsize=10)
     ax.set_aspect("equal"); ax.autoscale_view(); ax.set_xlabel("x [mm]"); ax.set_ylabel("y [mm]")
     fig.tight_layout(); fig.savefig(fname, dpi=130); plt.close(fig)
@@ -152,8 +182,10 @@ def table(rows):
 
 def main():
     t0, run = time.time(), runs.Run("lengths")
-    m, lay0, info = em.start_model()
-    m.mesh = ng.Mesh(os.path.join(HERE, "cache/converged.vol"))
+    say("Start point (mm, against the stored design; from results/lengths.json): " + ", ".join(f"{n} {v:+.3f}" for n, v in zip(NAMES.values(), START)))
+    point = dict(zip(NAMES, START.tolist()))
+    m, lay0, info = em.start_model(point)
+    em.adapt(m, lay0, run, point)
     vel = velocities(m, lay0, info)
     code = em.model_code() + fem.solver_code() + [fem.shape_gradient, fem.volume_ratio, fem.morph, fem.displacement, velocities, (NAMES, FREQ)]
     base = dict(mesh=fem.mesh_arrays(m.mesh), order=em.ORDER)
@@ -161,28 +193,28 @@ def main():
     def solution_and_gradient():
         t = time.time(); sol = fem.solve(m, FREQ, order=em.ORDER); ts = time.time() - t
         t = time.time(); fem.shape_gradient(sol, vel[:1]); t1 = time.time() - t
-        t = time.time(); dz = fem.shape_gradient(sol, vel); t5 = time.time() - t
-        return dict(z=sol.z, dz=dz, ndof=sol.fes.ndof, seconds=dict(solve=ts, grad1=t1, grad5=t5))
+        t = time.time(); dz = fem.shape_gradient(sol, vel); ta = time.time() - t
+        return dict(z=sol.z, dz=dz, ndof=sol.fes.ndof, seconds=dict(solve=ts, grad1=t1, grad_all=ta))
     r = run.step("solution and adjoint gradient at f0 to 7f0", code, base, solution_and_gradient)
     z, dz, T = r["z"], r["dz"], r["seconds"]
-    say(f"Mesh of em.py: {m.mesh.ne} tetrahedra, {r['ndof']} unknowns, order {em.ORDER}; frequencies {', '.join(f'{f:.3f}' for f in FREQ)} GHz")
+    say(f"Mesh adapted at the start point: {m.mesh.ne} tetrahedra, {r['ndof']} unknowns, order {em.ORDER}; frequencies {', '.join(f'{f:.3f}' for f in FREQ)} GHz")
     say(f"Solution, 8 ports at 7 frequencies (assembly, ordering, 7 factorisations): {T['solve']:.0f} s")
-    say(f"Adjoint gradient, dZ of 8 x 8 ports at 7 frequencies: one length {T['grad1']:.1f} s, all five {T['grad5']:.1f} s "
-        f"({T['grad5'] / 5:.1f} s a length, no solution; one more solution would cost {T['solve']:.0f} s)")
+    say(f"Adjoint gradient, dZ of 8 x 8 ports at 7 frequencies: one unknown {T['grad1']:.1f} s, all {N} {T['grad_all']:.1f} s "
+        f"({T['grad_all'] / N:.1f} s an unknown, no solution; one more solution would cost {T['solve']:.0f} s)")
     r0, c0 = met(z), float((residual(z) ** 2).sum())
 
-    say("\nGradient check at 1.83 GHz, the mesh moved by +0.02 and -0.02 mm for each length: largest error of dZ against its size")
+    say(f"\nGradient check at 1.83 GHz, the mesh moved by +{H} and -{H} mm for each unknown: largest error of dZ against its size")
     def moved_solutions(i):
         q = []
-        for h in (0.02, -0.02):
+        for h in (H, -H):
             fem.morph(m.mesh, [vel[i]], h)
             q.append(fem.solve(m, [FREQ[1]], order=em.ORDER, keep=False).z[0])
         m.mesh.UnsetDeformation()
         return dict(z=np.array(q))
     worst = 0
     for i, n in enumerate(NAMES.values()):
-        q = run.step(f"gradient check: {n} moved by +-0.02 mm at 1.83 GHz", code, dict(base, length=i), lambda: moved_solutions(i))["z"]
-        cd = (q[0] - q[1]) / 0.04
+        q = run.step(f"gradient check: {n} moved by +-{H} mm at 1.83 GHz", code, dict(base, length=i, h=H), lambda: moved_solutions(i))["z"]
+        cd = (q[0] - q[1]) / (2 * H)
         e = np.abs(cd - dz[1, i]).max() / np.abs(cd).max()
         worst = max(worst, e)
         say(f"  {n}: {e:.1e}")
@@ -191,7 +223,7 @@ def main():
         run.finish(False)
         sys.exit(1)
 
-    say("\nEffect of +0.1 mm on each length alone, from the gradient")
+    say("\nEffect of +0.1 mm on each unknown alone, from the gradient")
     sens = {}
     for i, n in enumerate(NAMES.values()):
         q = met(z + 0.1 * dz[:, i])
@@ -199,7 +231,7 @@ def main():
         say(f"  {n}: " + "  ".join(f"{k} {v:+.3g}" for k, v in sens[n].items()))
 
     lo, hi, why = ranges()
-    say("\nRange of each length (mm, change against the design), and what ends it")
+    say("\nRange of each unknown (mm, change from the start point), and what ends it")
     for n, a, b, (wa, wb) in zip(NAMES.values(), lo, hi, why):
         say(f"  {n}: {a:+.3f} ({wa}) to {b:+.3f} ({wb})")
     lin = lambda p: z + np.einsum("p,kpij->kij", p, dz)
@@ -235,25 +267,26 @@ def main():
         m.mesh.UnsetDeformation()
         return out
     zm = run.step("solution on the mesh moved along the step", code, dict(base, move=frac * p), moved)["z"]
-    say(f"Mesh built and adapted at the stepped lengths (em.py's adaption):")
-    lengths = dict(zip(NAMES, p.tolist()))
+    say(f"Mesh built and adapted after the step (em.py's adaption):")
+    lengths = dict(zip(NAMES, (START + p).tolist()))
     m2, lay2, _ = em.start_model(lengths)
     em.adapt(m2, lay2, run, lengths)
     s2 = fem.stored_solve(run, "solution at the step, f0 to 7f0", m2, FREQ, lengths, em.model_code(), order=em.ORDER)
     say(f"  {m2.mesh.ne} tetrahedra, {s2['ndof']} unknowns")
     v = lambda q: float((residual(q) ** 2).sum())
-    rows = [("stored design", r0, c0), (f"{frac:.2f} of the step, predicted", met(lin(frac * p)), v(lin(frac * p))), (f"{frac:.2f} of the step, moved mesh", met(zm), v(zm)),
+    rows = [("start point", r0, c0), (f"{frac:.2f} of the step, predicted", met(lin(frac * p)), v(lin(frac * p))), (f"{frac:.2f} of the step, moved mesh", met(zm), v(zm)),
             ("step, predicted", met(zp), v(zp)), ("step, mesh built and adapted", met(s2["z"]), v(s2["z"])), ("step without bounds, predicted", met(lin(pu)), v(lin(pu)))]
     say("\nConditions (reflection at the die, |Z| at 2f and 3f in ohm, loss dB, harmonics at the load dBc) and the sum of squared violations")
     table(rows)
     say("\nSquared violations by condition (1 = clearly wrong: reflection 0.1 over, |Z(2f)| 10 % over, |Z(3f)| a factor 2 short, a harmonic 3 dB over)")
     say(f"  {'':34s}" + "".join(f"{k:>11s}" for k in TERMS))
-    for name, q in (("stored design", z), ("step, predicted", zp), ("step, mesh built and adapted", s2["z"]), ("step without bounds, predicted", lin(pu))):
+    for name, q in (("start point", z), ("step, predicted", zp), ("step, mesh built and adapted", s2["z"]), ("step without bounds, predicted", lin(pu))):
         say(f"  {name:34s}" + "".join(f"{v * v:11.3f}" for v in residual(q)))
     say(f"\nWhole run {time.time() - t0:.0f} s")
     run.finish()
     open(os.path.join(HERE, "results/lengths.txt"), "w").write("\n".join(LINES) + "\n")
-    json.dump(dict(design_mm={n: nw.VAL[k] for k, n in NAMES.items()}, range_mm={n: [a, b] for n, a, b in zip(NAMES.values(), lo.tolist(), hi.tolist())},
+    json.dump(dict(design_mm={n: BASE[k] for k, n in NAMES.items()}, start_mm=dict(zip(NAMES.values(), START.tolist())), point_mm=dict(zip(NAMES.values(), (START + p).tolist())),
+                   range_mm={n: [a, b] for n, a, b in zip(NAMES.values(), lo.tolist(), hi.tolist())},
                    step_without_bounds_mm=dict(zip(NAMES.values(), pu.tolist())), step_mm=dict(zip(NAMES.values(), p.tolist())), moved_fraction=frac, gradient_check=worst,
                    effect_of_plus_0p1_mm=sens, metrics={nm: {k: v[0] for k, v in r.items()} for nm, r, c in rows}, violation={nm: c for nm, r, c in rows},
                    clearance_violations=bad, outline_mm=size, min_volume_ratio=ratio, seconds=T), open(os.path.join(HERE, "results/lengths.json"), "w"), indent=1)

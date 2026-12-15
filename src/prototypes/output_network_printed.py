@@ -393,24 +393,27 @@ def branch_z(c, length, f):
     return ESR_1G * math.sqrt(f / 1e9) + 1j * (w * ESL - 1 / (w * c)) + (ch * zt + ln.z0 * sh) / (sh / ln.z0 * zt + ch)
 
 
-def loop_local(a, w, notched):
+def loop_local(a, w, notched, b):
+    """Loop of width a along the axis and height b away from it (a folded loop is square)."""
     if notched:
+        if b != a:
+            raise ValueError("a folded loop is square")
         return fold3(a, a, w, SLOT, max_depth(a, a, w, SLOT), a / 2)
     g = (w + T_GAP) / 2
-    return [(a / 2 + g, 0), (a, 0), (a, a), (0, a), (0, 0), (a / 2 - g, 0)]
+    return [(a / 2 + g, 0), (a, 0), (a, b), (0, b), (0, 0), (a / 2 - g, 0)]
 
 
-def lf_path(a, w, notched=True):
+def lf_path(a, w, notched, b):
     xg, yb = 0.85 - (w + T_GAP) / 2, 2.55 + 0.225 + w / 2
-    loop = [(xg - a / 2 + x, yb + y) for x, y in loop_local(a, w, notched)]
+    loop = [(xg - a / 2 + x, yb + y) for x, y in loop_local(a, w, notched, b)]
     return [(0.85, 0.5)] + loop + [(loop[-1][0], 2.55)]
 
 
-def series_path(a, w, x_in, x_out_min, notched=True):
+def series_path(a, w, x_in, x_out_min, notched, b):
     """Series inductor hanging toward -y: from x_in on the axis, lead, loop, lead, along the axis to at least x_out_min."""
     yt = -(0.6 + 0.3 + w / 2)
     xg = x_in + 0.30 + w / 2 + (w + T_GAP) / 2
-    loop = [(xg - a / 2 + x, yt - y) for x, y in loop_local(a, w, notched)][::-1]
+    loop = [(xg - a / 2 + x, yt - y) for x, y in loop_local(a, w, notched, b)][::-1]
     x_out = max(loop[-1][0] + 0.35, x_out_min)
     return [(x_in, 0.0), (loop[0][0], 0.0)] + loop + [(loop[-1][0], 0.0), (x_out, 0.0)]
 
@@ -439,17 +442,17 @@ def size_loop(path_fn, w, l_target):
 
 
 def build(x, geo):
-    """Copper and component outlines of the stage for the values x and the loop sizes geo = {name: (a, notched)}."""
+    """Copper and component outlines of the stage for the values x and the loops geo = {name: (width a, folded, height b)}."""
     v = dict(zip(NAMES, x))
     WIDTH.update(LF=v["wF_mm"], L2=v["w2_mm"], L3=v["w3_mm"])
     xa, w1 = 1.1 + v["l1_mm"], v["w1_mm"]
-    p_lf = lf_path(geo["LF"][0], WIDTH["LF"], geo["LF"][1])
-    p_l2 = series_path(geo["L2"][0], WIDTH["L2"], xa + 0.5, 0.0, geo["L2"][1])
+    p_lf = lf_path(geo["LF"][0], WIDTH["LF"], geo["LF"][1], geo["LF"][2])
+    p_l2 = series_path(geo["L2"][0], WIDTH["L2"], xa + 0.5, 0.0, geo["L2"][1], geo["L2"][2])
     cb_x = p_l2[-1][0] - OVL                                           # CB sits on the end of the L2 exit trace
     xb = cb_x + CAP - OVL                                              # node B pad starts under the other end of CB
     x_l3 = xb + 1.2
     l2_right = max(px for px, py in p_l2) + WIDTH["L2"] / 2
-    p_l3 = series_path(geo["L3"][0], WIDTH["L3"], x_l3, 0.0, geo["L3"][1])
+    p_l3 = series_path(geo["L3"][0], WIDTH["L3"], x_l3, 0.0, geo["L3"][1], geo["L3"][2])
     shift = max(0.0, l2_right + 0.40 - (min(px for px, py in p_l3[2:-2]) - WIDTH["L3"] / 2))      # keep the two loops 0.4 mm apart
     if shift > 0:
         p_l3 = [(x_l3, 0.0)] + [(px + shift, py) for px, py in p_l3[1:]]
@@ -556,9 +559,9 @@ def field_solutions(x):
     v = dict(zip(NAMES, x))
     WIDTH.update(LF=v["wF_mm"], L2=v["w2_mm"], L3=v["w3_mm"])
     geo, sol = {}, {}
-    for name, fn in (("LF", lambda a, w, n: lf_path(a, w, n)), ("L2", lambda a, w, n: series_path(a, w, 0.0, 0.0, n)), ("L3", lambda a, w, n: series_path(a, w, 0.0, 0.0, n))):
+    for name, fn in (("LF", lambda a, w, n: lf_path(a, w, n, a)), ("L2", lambda a, w, n: series_path(a, w, 0.0, 0.0, n, a)), ("L3", lambda a, w, n: series_path(a, w, 0.0, 0.0, n, a))):
         a, notched, l, r, q, c = size_loop(fn, WIDTH[name], v[f"{name}_nH"] * 1e-9)
-        geo[name] = (a, notched)
+        geo[name] = (a, notched, a)
         sol[name] = dict(side_mm=a, folded=notched, L_nH=l * 1e9, R_ohm=r, Q=q, C_pF=c * 1e12, width_mm=WIDTH[name], length_mm=mi.length_of(fn(a, WIDTH[name], notched)))
     return geo, sol
 

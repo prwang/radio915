@@ -28,16 +28,23 @@ def diamond(x, y):
     return Polygon([(x + r, y), (x, y + r), (x - r, y), (x, y - r)])
 
 
+HEIGHT = {"LF": "hF_mm", "L2": "h2_mm", "L3": "h3_mm"}                     # height of each loop away from the axis, as a change against its side
+
+
 def layout(lengths=None):
-    """Copper, port rectangles and vias. lengths: changes [mm] of the trace lengths against the stored design, by name (lH_mm, l1_mm, l2_mm, l3_mm, l4_mm). Ports: name -> list of (polygon, unit vector from - to +, width, length)."""
+    """Copper, port rectangles and vias. lengths: changes [mm] against the stored design, by name: the trace lengths lH_mm, l1_mm, l2_mm, l3_mm,
+    l4_mm and the loop heights hF_mm, h2_mm, h3_mm (a loop keeps its side along the axis; its height starts equal to it). Ports: name -> list of
+    (polygon, unit vector from - to +, width, length)."""
     proto = os.path.join(ROOT, "prototypes")
     sys.path.insert(0, proto)
     import output_network_printed as net
     res = json.load(open(os.path.join(ROOT, PAR["network"])))
     for n, d in (lengths or {}).items():
-        res["values"][n] += d
+        if n not in HEIGHT.values():
+            res["values"][n] += d
     x = [res["values"][n] for n in net.NAMES]
-    s, touch, paths = net.build(x, {k: (d["side_mm"], d["folded"]) for k, d in res["inductors"].items()})
+    height = {k: d["side_mm"] + (lengths or {}).get(HEIGHT[k], 0.0) for k, d in res["inductors"].items()}
+    s, touch, paths = net.build(x, {k: (d["side_mm"], d["folded"], height[k]) for k, d in res["inductors"].items()})
     t = PAR["bump_tab_mm"] / 2
     cu = [g for n, g in s.items() if "capacitor" not in n]
     cu += [diamond(*p) for p in ((B, 0), (-B, 0), (0, B), (0, -B))]
