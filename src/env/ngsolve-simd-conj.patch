@@ -1,0 +1,13 @@
+diff --git a/basiclinalg/simd_complex.hpp b/basiclinalg/simd_complex.hpp
+index 882fbd2..86f980b 100644
+--- a/basiclinalg/simd_complex.hpp
++++ b/basiclinalg/simd_complex.hpp
+@@ -154,6 +154,8 @@ namespace ngcore
+   inline SIMD<double, N> Real(SIMD<Complex, N> a) { return a.real(); }
+   template <int N>
+   inline SIMD<double, N> Imag(SIMD<Complex, N> a) { return a.imag(); }
++  template <int N>
++  inline SIMD<Complex, N> conj(SIMD<Complex, N> a) { return SIMD<Complex, N> (a.real(), -a.imag()); }
+ 
+   template <int N> INLINE auto operator+ (SIMD<Complex, N> a, SIMD<Complex, N> b)
+   { return SIMD<Complex, N> (a.real()+b.real(), a.imag()+b.imag()); }

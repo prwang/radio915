@@ -25,6 +25,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(HERE, "cache")
 C0, MU0, SIGMA = 299.792458e9, 4e-10 * math.pi, 5.8e4                     # mm/s, H/mm, S/mm
 MUMPS, GEMMT, MEM_MB = os.path.expanduser("~/opt/mumps"), os.path.expanduser("~/opt/mumps-gemmt"), 45000                   # src/env/install-mumps.sh (METIS, OpenBLAS), src/env/build-mumps.sh (MUMPS); limit for MUMPS' own memory estimate
+os.environ["PATH"] = os.path.expanduser("~/opt/ngsolve/bin") + os.pathsep + os.environ["PATH"]          # ngscxx, NGSolve's compiler for compiled()
 THREADS = dict(OMP_NUM_THREADS=str(os.cpu_count()), OPENBLAS_NUM_THREADS="1", OMP_WAIT_POLICY="passive", GOMP_SPINCOUNT="0", KMP_BLOCKTIME="0")      # waiting threads sleep
 
 
@@ -68,36 +69,46 @@ def build_driver():
 
 
 def assemble(m, order=2):
-    """K, M, S, B on one sparsity pattern (lower triangle) and the port vectors, written for mumps_ports."""
+    """K, M, S, B on one sparsity pattern (lower triangle, rows in order) and the port vectors, written for mumps_ports.
+    NGSolve stores each matrix whole, by rows with sorted columns: K and M on the pattern of the volume, S and B on parts of it, placed by search."""
     tmp, mesh = os.path.join(CACHE, "sys"), m.mesh
     fes = ng.HCurl(mesh, order=order, complex=True, type1=True, autoupdate=False)
     u, v = fes.TnT()
     n = fes.ndof
 
-    def lower(form):
+    def stored(form):
         a = ng.BilinearForm(fes, symmetric=True)
         a += form
-        a.Assemble()
-        i, j, val = (np.asarray(q) for q in a.mat.COO())
-        keep = i >= j
-        key, val = i[keep].astype(np.int64) * n + j[keep], np.asarray(val[keep], complex)
-        o = np.argsort(key)
-        return key[o], val[o]
+        with ng.TaskManager():
+            a.Assemble()
+        val, col, ptr = a.mat.CSR()                                       # views into the matrix: the form is returned too and kept while they are used
+        return a, np.asarray(val), np.asarray(col), np.asarray(ptr)
 
-    key, kv = lower(curl(u) * curl(v) * dx + 0.0 * u * v * dx)
-    used = np.zeros(n, bool)                                              # unknowns that touch no tetrahedron get a unit diagonal
-    used[key // n] = used[key % n] = True
-    k = np.flatnonzero(~used)
-    key, kv = np.r_[key, k * n + k], np.r_[kv, np.ones(len(k), complex)]
-    o = np.argsort(key)
-    key, parts = key[o], {"K": kv[o]}
+    ka, kv, col, ptr = stored(curl(u) * curl(v) * dx)
+    row = np.repeat(np.arange(n, dtype=col.dtype), np.diff(ptr).astype(np.int64))
+    keep = col <= row
+    key = row[keep] * np.uint64(n) + col[keep]
+    kv = kv[keep]
+    ma, mv, mcol, mptr = stored(m.er() * u * v * dx)
+    if not (np.array_equal(ptr, mptr) and np.array_equal(col, mcol)):
+        raise RuntimeError("K and M are stored on different patterns")
+    mv = mv[keep]
+    k = np.flatnonzero(np.diff(ptr) == 0).astype(key.dtype)                  # unknowns that touch no tetrahedron get a unit diagonal
+    if len(k):
+        at = np.searchsorted(key, k * np.uint64(n) + k)
+        key, kv, mv = np.insert(key, at, k * np.uint64(n) + k), np.insert(kv, at, 1.0), np.insert(mv, at, 0.0)
+    parts = {"K": kv, "M": mv}
     nb = mesh.BoundaryCF({b: math.sqrt(e) for b, e in m.abc.items()}, default=0)
-    for nm, form in (("M", m.er() * u * v * dx), ("S", u.Trace() * v.Trace() * ds(m.cu)), ("B", nb * u.Trace() * v.Trace() * ds("|".join(m.abc)))):
-        k2, v2 = lower(form)
-        at = np.minimum(np.searchsorted(key, k2), len(key) - 1)
-        assert np.array_equal(key[at], k2), "sparsity patterns differ"
+    for nm, form in (("S", u.Trace() * v.Trace() * ds(m.cu)), ("B", nb * u.Trace() * v.Trace() * ds("|".join(m.abc)))):
+        a2, v2, c2, p2 = stored(form)
+        r2 = np.repeat(np.arange(n, dtype=c2.dtype), np.diff(p2).astype(np.int64))
+        low = c2 <= r2
+        k2 = r2[low] * np.uint64(n) + c2[low]
+        at = np.searchsorted(key, k2)
+        if not np.array_equal(key[np.minimum(at, len(key) - 1)], k2):
+            raise RuntimeError(f"{nm} has entries outside the pattern of the volume")
         parts[nm] = np.zeros(len(key), complex)
-        parts[nm][at] = v2
+        parts[nm][at] = v2[low]
     rhs = []
     for nm, cf in m.ports.items():
         b = ng.LinearForm(fes)
@@ -105,11 +116,10 @@ def assemble(m, order=2):
         b.Assemble()
         rhs.append(np.array(b.vec.FV().NumPy()).real.copy())
     put = lambda q, arr: arr.tofile(os.path.join(tmp, q + ".bin"))
-    put("irn", (key // n + 1).astype(np.int32)); put("jcn", (key % n + 1).astype(np.int32)); put("rhs", np.array(rhs))
+    put("irn", (key // np.uint64(n) + 1).astype(np.int32)); put("jcn", (key % np.uint64(n) + 1).astype(np.int32)); put("rhs", np.array(rhs))
     for q, arr in parts.items():
         put(q, arr)
     return tmp, fes, len(key)
-
 
 def solve(m, freqs, quiet=True, keep=True, order=2):
     exe = build_driver()
@@ -149,6 +159,16 @@ def thickness(mesh):
     return np.abs(np.linalg.det(p[:, 1:] - p[:, :1])) / 2 / np.max(area, axis=0)
 
 
+def compiled(cf):
+    """cf as C++ code generated by NGSolve and compiled by its ngscxx, which goes through ccache: the same code text is compiled once (about 20 s for
+    all integrands, the first time on a machine) and reused by every later pass (about 1 s). The integrands are complex, and so is every input
+    (grid functions of complex spaces): NGSolve's code reads every input in the type of the result. src/env/ngsolve-simd-conj.patch supplies conj
+    for its SIMD complex type."""
+    if not os.path.exists("/usr/bin/ccache"):
+        raise RuntimeError("ccache is missing (/usr/bin/ccache): every pass would compile its integrands again; install it with apt")
+    return cf.Compile(realcompile=True, wait=True, maxderiv=0)
+
+
 def indicators(sol, goals):
     """Estimated error of every goal in every tetrahedron, as a share of the goal's tolerance: array (goals, tetrahedra);
     and the tensor of the field gradients, summed over the goals, that says in which direction the fields change: (tetrahedra, 3, 3).
@@ -157,7 +177,8 @@ def indicators(sol, goals):
     attached circuit. Its error is the energy product of the errors of the two fields, so a tetrahedron counts with eta(E_i) eta(E_j):
       eta^2 = h^2 |curl curl E - k0^2 er E|^2 + h/2 |jump of n x curl E|^2 + k0^2 (h^2 |div er E|^2 + h/2 |jump of n . er E|^2) / er
     with h the smallest height of the tetrahedron, so that the estimate holds for thin elements along an edge;
-    in the units of the system itself, so that magnetic and electric errors count as they enter Z. Jumps at port sheets, copper and outer faces are left out."""
+    in the units of the system itself, so that magnetic and electric errors count as they enter Z. Jumps at port sheets, copper and outer faces are left out.
+    The integrands are compiled once (compiled()); the frequency enters as a parameter, the field through the grid functions."""
     m, mesh = sol.model, sol.model.mesh
     er, eta, ten = m.er(lossless=True), {}, {}
     with ng.TaskManager():
@@ -166,28 +187,36 @@ def indicators(sol, goals):
         ev = ng.GridFunction(ng.VectorL2(mesh, order=p, complex=True, autoupdate=False), autoupdate=False)
         hv = ng.GridFunction(ng.VectorL2(mesh, order=p - 1, complex=True, autoupdate=False), autoupdate=False)
         fs = ng.FacetFESpace(mesh, order=0, autoupdate=False, dirichlet="|".join(b for b in set(mesh.GetBoundaries()) if b not in m.interface.split("|")))
-        inner = ng.GridFunction(fs, autoupdate=False)
+        fs = ng.FacetFESpace(mesh, order=0, complex=True, autoupdate=False, dirichlet=fs.dirichlet if False else "|".join(b for b in set(mesh.GetBoundaries()) if b not in m.interface.split("|")))
+        inner = ng.GridFunction(fs, autoupdate=False)                     # complex, like every input of the compiled integrands
         inner.vec.FV().NumPy()[:] = np.array([float(q) for q in fs.FreeDofs()])
-        nrm, size = ng.specialcf.normal(3), ng.GridFunction(ng.L2(mesh, order=0, autoupdate=False), autoupdate=False)
+        nrm, size = ng.specialcf.normal(3), ng.GridFunction(ng.L2(mesh, order=0, complex=True, autoupdate=False), autoupdate=False)
         size.vec.FV().NumPy()[:] = thickness(mesh)
-        sq = lambda c: ng.InnerProduct(c, c).real
+        k2 = ng.Parameter(0.0)
+        sq = lambda c: ng.InnerProduct(c, c)                               # |c|^2, complex with zero imaginary part
         ce, de = curl(e), er * e
-        jump = sq(ng.Cross(nrm, ce - ce.Other())), sq(nrm * (de - de.Other()))
         g, dv = ng.Grad(hv), ng.Trace(ng.Grad(ev))
+        ge = ng.Grad(ev)
         cc = ng.CF((g[2, 1] - g[1, 2], g[0, 2] - g[2, 0], g[1, 0] - g[0, 1]))
+        volume = compiled(size**2 * (sq(cc - k2 * de) + k2 * er * sq(dv)))
+        faces = compiled(inner * size / 2 * (sq(ng.Cross(nrm, ce - ce.Other())) + k2 / er * sq(nrm * (de - de.Other()))))
+        t = lambda a, b: sum(g[c, a] * ng.Conj(g[c, b]) + k2 * er * ge[c, a] * ng.Conj(ge[c, b]) for c in range(3))
+        r = lambda a, b: (t(a, b) + t(b, a)) / 2 if a != b else t(a, a)  # the real part of entry (a, b), as a complex number with zero imaginary part
+        pairs = (((0, 0), (1, 1)), ((2, 2), (0, 1)), ((0, 2), (1, 2)))  # the six entries of the symmetric tensor, two in each complex integrand
+        tensor = [compiled(r(*u) + 1j * r(*w)) for u, w in pairs]
         for q, i, j, _ in goals:
             for c in (i, j):
                 key = (q, np.asarray(c, complex).tobytes())
                 if key in eta:
                     continue
-                k2 = (2 * math.pi * sol.freqs[q] * 1e9 / C0) ** 2
+                k2.Set((2 * math.pi * sol.freqs[q] * 1e9 / C0) ** 2)
                 e.vec.FV().NumPy()[:] = np.asarray(c, complex) @ sol.x[q]
                 ev.Set(e); hv.Set(ce)
-                v = ng.Integrate((size**2 * (sq(cc - k2 * de) + k2 * er * sq(dv))) * dx + inner * size / 2 * (jump[0] + k2 / er * jump[1]) * dx(element_boundary=True), mesh, element_wise=True)
-                eta[key] = np.sqrt(np.abs(np.array(v)))
-                ge = ng.Grad(ev)
-                ten[key] = np.array([np.array(ng.Integrate(sum((g[c, a] * ng.Conj(g[c, b])).real + k2 * er * (ge[c, a] * ng.Conj(ge[c, b])).real for c in range(3)) * dx, mesh, element_wise=True)).real
-                                     for a in range(3) for b in range(3)]).T.reshape(-1, 3, 3)
+                v = np.array(ng.Integrate(volume * dx, mesh, element_wise=True)).real + np.array(ng.Integrate(faces * dx(element_boundary=True), mesh, element_wise=True)).real
+                eta[key] = np.sqrt(np.abs(v))
+                z = [np.array(ng.Integrate(q * dx, mesh, element_wise=True)) for q in tensor]
+                (t00, t11), (t22, t01), (t02, t12) = ((q.real, q.imag) for q in z)
+                ten[key] = np.stack([t00, t01, t02, t01, t11, t12, t02, t12, t22], axis=1).reshape(-1, 3, 3)
     out, t = [], 0
     for q, i, j, tol in goals:
         w = 2 * math.pi * sol.freqs[q] * 1e9

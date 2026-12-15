@@ -1,10 +1,10 @@
 94245 tetrahedra, 1789842 unknowns -> 145864 tetrahedra; frequencies [0.915, 1.83, 2.745] GHz
   start model (geometry, area checks)                         1.3 s
   read converged mesh                                         0.1 s
-  assembly of K, M, S, B and port vectors                     8.5 s
-  solver: analysis, factorisations, solutions, reading       35.6 s
-  error indicators (6 goals)                                 27.5 s
+  assembly of K, M, S, B and port vectors                     3.8 s
+  solver: analysis, factorisations, solutions, reading       35.3 s
+  error indicators (6 goals)                                  9.2 s
   edge-split structure of the mesh                            0.2 s
   edge splits                                                 0.4 s
   new mesh                                                    0.2 s
-  one pass (assembly to new mesh)                            72.2 s
+  one pass (assembly to new mesh)                            48.8 s
