@@ -5,9 +5,9 @@ One task at a time: the task under "Now" is worked on, the others wait in this o
 ## Now
 
 - **B2. Harmonics and match of stage 05.** One Gauss–Newton step of the five tuning lengths with exact adjoint shape gradients (`lengths.py`, PRD 05 task
-  05-EM-2): 2f at the load from −26.9 to −69.3 dBc, as predicted. Left: reflection 0.055 (0.03), \|Z(2f)\| 7.0 Ω (4.8), \|Z(3f)\| 47 Ω (240), loss
-  0.267 dB (0.25); the lengths alone cannot reach them, and T1 is held by the 12 mm outline. Next: the owner's choice between the loop sizes and
-  widths as variables (05-OPT) and a change of the topology for the 3f termination.
+  05-EM-2): 2f at the load from −26.9 to −69.4 dBc, as predicted; T1 at the end of its range (12 mm outline). Left: \|Z(3f)\| 47 Ω against 240 Ω
+  (5.49 of the 5.92 squared violations left), reflection 0.054 (0.03), \|Z(2f)\| 6.8 Ω (4.8), 2f, 3f, 5f up to 1.1 dB above −70 dBc, loss 0.267 dB
+  (0.25, not optimised). Next: the heights of the three loops as variables (rectangular loops), then the loop widths or the topology for 3f.
 
 ## Next
 

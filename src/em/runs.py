@@ -3,7 +3,8 @@
 A step is a piece of a computation with a result: a solution, a gradient, a pass of an adaption. Its key is a hash of its name, of the code it
 depends on (functions by their source, files by their contents) and of its inputs (numbers, strings, arrays, and the keys of the steps it starts
 from). A step whose key is in the database with its files on disk is read back instead of computed; so a run that stopped resumes after the last
-good step, and a step whose code or inputs changed is computed again with everything after it.
+good step, and a step whose code or inputs changed is computed again with everything after it. A computed step returns its result as read back from
+its files, so that a run that resumes and one that does not go on with the same data (a mesh read from .vol is not bit for bit the mesh in memory).
 
 Results: a dict of numpy arrays (one .npz), ngsolve meshes (.vol) and JSON values. Files: src/em/cache/runs/<key>/; database src/em/cache/runs.sqlite;
 both outside version control (.gitignore). List the runs and their steps: python3 runs.py   (a data readout: 45 s limit)
@@ -72,6 +73,7 @@ class Run:
             out = compute()
             shutil.rmtree(path, ignore_errors=True)
             self._write(path, out)
+            out = self._read(path)                                         # the run goes on with what a resumed run would read
             with _db() as c:
                 c.execute("insert or replace into steps values (?, ?, ?, ?, ?, ?, ?)", (key, self.id, self.program, name, time.time() - t, time.time(),
                                                                                      sum(os.path.getsize(os.path.join(path, f)) for f in os.listdir(path))))

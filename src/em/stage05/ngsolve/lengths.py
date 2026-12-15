@@ -72,15 +72,20 @@ def residual(z):
     return np.array(out + [h(r[f"{k}f"][0] - r[f"{k}f"][1]) / 3 for k in KS[1:]])
 
 
-def step(z, dz, lo=-np.inf, hi=np.inf):
+TERMS = ["reflection", "Z2f", "Z3f"] + [f"{k}f" for k in KS[1:]]
+
+
+def step(z, dz, lo=-np.inf, hi=np.inf, start=None):
     """Smallest change of the lengths that removes the violations, Z linear in the lengths, inside [lo, hi]; with bounds also with the lengths
-    together inside the outline and the clearance (the ranges hold for one length alone)."""
+    together inside the outline and the clearance (the ranges hold for one length alone). start: the step without bounds moved into the ranges, so
+    that a length that wants to go further starts at the end of its range."""
     def layout_misfit(p):
         _, bad, size, _ = geometry(p)
         return 100 * (max(0.0, max(size) - net.OUTLINE) + sum(net.MIN - d for _, _, d in bad))
     bounded = np.all(np.isfinite(lo))
     f = lambda p: np.r_[residual(z + np.einsum("p,kpij->kij", p, dz)), 0.03 * p, layout_misfit(p) if bounded else 0.0]
-    return least_squares(f, np.zeros(5), bounds=(lo, hi), x_scale=0.1, diff_step=1e-4, xtol=1e-10, ftol=1e-10).x
+    x0 = np.zeros(5) if start is None else np.clip(start, lo + 1e-9, hi - 1e-9)
+    return least_squares(f, x0, bounds=(lo, hi), x_scale=0.1, diff_step=1e-4, xtol=1e-10, ftol=1e-10).x
 
 
 def ranges():
@@ -201,7 +206,7 @@ def main():
     pu = step(z, dz)
     say("\nStep without bounds (mm): " + ", ".join(f"{n} {v:+.3f}" for n, v in zip(NAMES.values(), pu))
         + f"; predicted violation {float((residual(lin(pu)) ** 2).sum()):.3f} (linear model, far from the design an extrapolation)")
-    p = step(z, dz, lo, hi)
+    p = step(z, dz, lo, hi, start=pu)
     zp = lin(p)
     at = [n for n, v, a, b in zip(NAMES.values(), p, lo, hi) if min(v - a, b - v) < 2e-3]
     say("Step taken, inside the ranges (mm): " + ", ".join(f"{n} {v:+.3f}" for n, v in zip(NAMES.values(), p)) + "; at the end of its range: " + (", ".join(at) or "none"))
@@ -241,6 +246,10 @@ def main():
             ("step, predicted", met(zp), v(zp)), ("step, mesh built and adapted", met(s2["z"]), v(s2["z"])), ("step without bounds, predicted", met(lin(pu)), v(lin(pu)))]
     say("\nConditions (reflection at the die, |Z| at 2f and 3f in ohm, loss dB, harmonics at the load dBc) and the sum of squared violations")
     table(rows)
+    say("\nSquared violations by condition (1 = clearly wrong: reflection 0.1 over, |Z(2f)| 10 % over, |Z(3f)| a factor 2 short, a harmonic 3 dB over)")
+    say(f"  {'':34s}" + "".join(f"{k:>11s}" for k in TERMS))
+    for name, q in (("stored design", z), ("step, predicted", zp), ("step, mesh built and adapted", s2["z"]), ("step without bounds, predicted", lin(pu))):
+        say(f"  {name:34s}" + "".join(f"{v * v:11.3f}" for v in residual(q)))
     say(f"\nWhole run {time.time() - t0:.0f} s")
     run.finish()
     open(os.path.join(HERE, "results/lengths.txt"), "w").write("\n".join(LINES) + "\n")
