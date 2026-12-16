@@ -20,6 +20,7 @@ AMP, HINF = 0.6, 1.5                       # IF amplitude against the bit level;
 VLOGIC = 2.8                               # V, stream swing, 50 ohm source (start value)
 CL, LO_DBM, ISO, SAW_IL, P_DRV, G_DRV = 7.26, 10.0, 42.0, 2.0, 14.1, 20.0   # mixer, LO at the mixer, SAW, driver output and expected gain
 OS, N = 8, 1 << 17
+LO_SPLIT = 915                             # MHz
 SAW_F = [0, 857.4, 857.5, 882.5, 902, 928, 970, 1005, 1006, 1110, 1111, 3000]
 SAW_A = [40, 40, 35, 35, 0, 0, 35, 35, 45, 45, 30, 30]
 rng = np.random.default_rng(1)
@@ -93,7 +94,7 @@ def chain(label, x, v, ch, rc=1.0, filt=True, saws=1, leak=True):
     band = np.abs(f) < 1.5 * rc
     if leak:                                                  # tone one IF away from the carrier
         B[np.argmin(np.abs(f + IF))] += 10 ** (leak_dbc / 20) * np.sqrt(np.sum(np.abs(B[band]) ** 2))
-    rf = ch + (f if ch <= 915 else -f)                        # LO below the carrier up to 915 MHz, above it from 916 MHz
+    rf = ch + (f if ch <= LO_SPLIT else -f)                   # LO below the carrier up to LO_SPLIT, above it from the next channel
     B = B * 10 ** (-saws * np.interp(rf, SAW_F, SAW_A) / 20)
     s = np.fft.ifft(B)
     out = []

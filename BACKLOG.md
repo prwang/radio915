@@ -15,9 +15,9 @@ One task at a time: the task under "Now" is worked on, the others wait in this o
 
 ## Next
 
-- **F1. Smaller synthesizer and modulator** (branch `slim-synth-mod`, `00_system/slim_front_end_study.md`). The one-bit digital IF at 25 MHz meets the waveform and the
-  restricted-band limit with an LC filter and two SAWs, but 7.5 dB of drive and the VCO range are open, and the STM32G431's SPI sends 50 Mbit/s (75 not confirmed), not 100. Next: simulate direct modulation of the
-  VCO for comparison, close the gain and LO plan, then the owner chooses.
+- **F1. Smaller synthesizer and modulator** (branch `slim-synth-mod`, `00_system/slim_front_end_study.md`). The one-bit digital IF at 15 MHz, with
+  8 stored patterns at 75 Mbit/s, an LC filter and two SAWs, meets the waveform and spectrum limits in simulation. Open: 1.2 dB of drive, and the STM32G431's
+  SPI guarantees 50 Mbit/s when sending (75 not confirmed). Next: simulate direct modulation of the VCO for comparison, test the SPI rate, then the owner chooses.
 - **B1. Stage 05 result on the new mesh.** The refinement is done (4.9 times fewer unknowns at the same error, PRD 05 task 05-EM-2). The production solve with the
   26-frequency sweep, its report and mesh pictures wait for the decision that the solver is settled (B4).
 - **B4. Solver speed.** Target set by the owner: 65 % of the peak. Peak measured: 16 flops per cycle at 3.26 GHz on 16 cores, 834 Gflop/s. Reached and merged: the
