@@ -1,0 +1,20 @@
+neck 0.2 stored values: refl 0.030 Z2f 1.6 Z3f 240 loss 0.210 worst margin -0.0009 hd -70.3 -70.0 -80.2 -72.2 -74.2 -59.5
+neck 0.2 caps continuous: refl 0.030 Z2f 4.8 Z3f 240 loss 0.179 worst margin -0.0032 hd -72.8 -70.3 -76.5 -72.0 -73.4 -58.8
+    {'CH_pF': 2.81, 'lH_mm': 3.5, 'l1_mm': 2.1, 'C2_pF': 2.0, 'l2_mm': 1.7, 'C3_pF': 1.8, 'l3_mm': 0.3, 'CB_pF': 47.0, 'LF_nH': 3.88, 'L2_nH': 3.84, 'L3_nH': 6.0, 'C4_pF': 2.12, 'l4_mm': 5.0, 'wF_mm': 0.53, 'w2_mm': 0.22, 'w3_mm': 0.33, 'w1_mm': 0.42}
+neck 0.2 printed only: refl 0.030 Z2f 2.0 Z3f 240 loss 0.209 worst margin -0.0014 hd -70.4 -70.1 -75.0 -74.7 -74.9 -59.5
+    {'CH_pF': 3.9, 'lH_mm': 1.92, 'l1_mm': 3.74, 'C2_pF': 2.4, 'l2_mm': 1.22, 'C3_pF': 1.2, 'l3_mm': 0.98, 'CB_pF': 47.0, 'LF_nH': 3.58, 'L2_nH': 3.41, 'L3_nH': 5.4, 'C4_pF': 2.4, 'l4_mm': 4.31, 'wF_mm': 0.32, 'w2_mm': 0.33, 'w3_mm': 0.32, 'w1_mm': 0.3}
+neck 0.3 stored values: refl 0.019 Z2f 2.9 Z3f 99 loss 0.210 worst margin -2.8669 hd -69.9 -74.7 -81.6 -73.1 -75.0 -60.1
+neck 0.3 caps continuous: refl 0.030 Z2f 2.0 Z3f 240 loss 0.230 worst margin -0.0013 hd -70.2 -70.3 -90.5 -71.8 -75.2 -60.9
+    {'CH_pF': 4.59, 'lH_mm': 1.25, 'l1_mm': 3.78, 'C2_pF': 2.45, 'l2_mm': 1.26, 'C3_pF': 1.8, 'l3_mm': 0.69, 'CB_pF': 47.0, 'LF_nH': 3.65, 'L2_nH': 3.28, 'L3_nH': 5.02, 'C4_pF': 2.91, 'l4_mm': 3.37, 'wF_mm': 0.37, 'w2_mm': 0.33, 'w3_mm': 0.35, 'w1_mm': 0.3}
+neck 0.3 printed only: no point meets the conditions
+neck 0.35 stored values: refl 0.015 Z2f 3.7 Z3f 79 loss 0.210 worst margin -4.1066 hd -69.7 -77.2 -82.2 -73.6 -75.4 -60.4
+neck 0.35 caps continuous: refl 0.030 Z2f 1.1 Z3f 240 loss 0.245 worst margin -0.0000 hd -70.0 -70.3 -81.9 -71.6 -76.2 -62.8
+    {'CH_pF': 4.72, 'lH_mm': 1.03, 'l1_mm': 3.93, 'C2_pF': 2.9, 'l2_mm': 0.94, 'C3_pF': 1.8, 'l3_mm': 0.98, 'CB_pF': 47.0, 'LF_nH': 3.64, 'L2_nH': 3.17, 'L3_nH': 4.92, 'C4_pF': 3.13, 'l4_mm': 3.03, 'wF_mm': 0.36, 'w2_mm': 0.24, 'w3_mm': 0.34, 'w1_mm': 0.3}
+neck 0.35 printed only: no point meets the conditions
+neck 0.4 stored values: refl 0.013 Z2f 4.5 Z3f 66 loss 0.210 worst margin -5.2376 hd -69.5 -79.1 -82.7 -74.0 -75.8 -60.7
+neck 0.4 caps continuous: refl 0.030 Z2f 0.9 Z3f 240 loss 0.256 worst margin -0.0001 hd -70.0 -70.2 -80.6 -71.3 -76.6 -63.9
+    {'CH_pF': 4.78, 'lH_mm': 0.85, 'l1_mm': 4.1, 'C2_pF': 3.3, 'l2_mm': 0.64, 'C3_pF': 1.2, 'l3_mm': 2.13, 'CB_pF': 47.0, 'LF_nH': 3.67, 'L2_nH': 3.13, 'L3_nH': 4.53, 'C4_pF': 3.28, 'l4_mm': 2.84, 'wF_mm': 0.38, 'w2_mm': 0.21, 'w3_mm': 0.25, 'w1_mm': 0.3}
+neck 0.4 printed only: no point meets the conditions
+neck 0.54 stored values: refl 0.020 Z2f 7.0 Z3f 48 loss 0.210 worst margin -7.9335 hd -68.9 -83.0 -84.2 -75.1 -76.7 -61.5
+neck 0.54 caps continuous: no point meets the conditions
+neck 0.54 printed only: no point meets the conditions

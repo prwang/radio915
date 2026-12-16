@@ -1,0 +1,5 @@
+>> as drawn                           shared 0.525 nH, CH branch 1.464 nH, mutual -6.013, clearance [] taper gap None 3s
+>> wide neck                          shared 0.464 nH, CH branch 1.458 nH, mutual -6.006, clearance [] taper gap 0.17803300858899107 3s
+>> 8 source vias, 4 near the bumps    shared 0.486 nH, CH branch 1.454 nH, mutual -5.989, clearance [] taper gap None 3s
+>> CH at x 0.8                        shared 0.445 nH, CH branch 1.443 nH, mutual -5.718, clearance [] taper gap None 4s
+>> all three                          shared 0.346 nH, CH branch 1.410 nH, mutual -5.727, clearance [] taper gap 0.17803300858899107 3s
