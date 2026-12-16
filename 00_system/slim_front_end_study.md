@@ -94,9 +94,9 @@ Pulling of the VCO by the final should fall, because the two are 15 MHz apart; n
 
 ### 3.6 MCU: STM32U545 instead of the STM32G431
 
-**Proposal, if the digital IF is adopted: STM32U545 (48 pins), on the +2.8 V DIG rail, not on 1.8 V.** The STM32G431 was chosen for its two 15 Msps DACs with op-amps, which this option does not use.
+**If the digital IF is adopted: STM32U545, 48 pins, version with the internal step-down converter (suffix Q), with its supply and I/O on the +2.8 V DIG rail** (owner's decision, 16 December 2026: I/O stays at 2.8 V, the core runs from the converter). The STM32G431 was chosen for its two 15 Msps DACs with op-amps, which this option does not use.
 
-Sources: ST DS12589 Rev 6 (Tables 45, 70, 83) and ST DS14216 Rev 5 (Tables 87, 96, 115, 136).
+Sources: ST DS12589 Rev 6 (Tables 45, 70, 83) and ST DS14216 Rev 5 (Tables 23, 40, 87, 96, 115, 136), ST RM0456 Rev 7 (chapters 10 and 68), ST errata ES0587.
 
 | | STM32G431 | STM32U545 |
 |---|---|---|
@@ -106,7 +106,7 @@ Sources: ST DS12589 Rev 6 (Tables 45, 70, 83) and ST DS14216 Rev 5 (Tables 87, 9
 | 78 MHz from the 26 MHz TCXO | No: above its SPI limit. 75 MHz neither: the PLL input must be 2.66 MHz or more, and 26 / 13 is 2 MHz | Yes: 26 / 2 × 24 = 312 MHz in the PLL, / 2 = 156 MHz system clock, / 2 = 78 MHz, all in whole numbers |
 | Clock jitter | 21 ps rms period at 150 MHz | 35 ps rms period, 160 ps long-term (typical, PLL at 544 MHz): 0.9° at 15 MHz, about 1.5 % of error vector |
 | Processor, memory | Cortex-M4 170 MHz, 32 KB flash, 22 KB + 10 KB RAM | Cortex-M33 160 MHz, 512 KB flash, 274 KB RAM: whole packets can be expanded beforehand |
-| Run current | Not compared | 13 mA typical at 160 MHz from flash, peripherals off |
+| Run current at 160 MHz, typical, peripherals off | Not compared | **7.35 mA at 3.0 V with the converter** (Table 40), 13.0 mA with the linear regulator |
 | DAC | Four, two of them 15 Msps | Two, 12 bit, slow: enough for `VG_TRIM` and `DRV_TRIM` |
 | SPI ports | 3 | 3: video MCU, ADF4106, stream |
 
@@ -125,9 +125,30 @@ Sources: ST DS12589 Rev 6 (Tables 45, 70, 83) and ST DS14216 Rev 5 (Tables 87, 9
 | `DRV_TRIM` | 1.6 V may not reach 40 mA in the GRF2013: its VENABLE curve is unread (04-DAT-1) |
 | ADC dividers, `VRM_TRIM` | New values |
 | Video MCU | Must accept 1.8 V logic; its level is not specified |
-| Power | None saved by a linear regulator: the current is the same at 1.8 and 2.8 V. A buck, or the U545 version with its own converter (suffix Q), would save some; the MCU is outside the efficiency target |
+| Power | The core does not need a low rail: the converter of the Q version makes its voltage from 2.8 V |
 
-Open before adoption: live-browser check of the exact part number (00 §4.3; not done); pin assignment with a stream clock pin outside the slow group; gap-free 13-bit SPI frames on a bench board; measured jitter.
+**Core supply.** At the 156 MHz system clock the core needs voltage range 1, 1.2 V (above 110 MHz); 1.0 V is range 3, up to 55 MHz. The SPI rates above also hold in range 1. The converter needs 2.2 µH, 10 µF and 2 × 2.2 µF. ST warns that its noise can disturb an application: ripple on the 2.8 V rail is amplitude noise on the stream, and 3 MHz (the frequency at which ST specifies the capacitors) is just outside the LC filter. Firmware can switch to the linear regulator while transmitting, at 5.6 mA more.
+
+### 3.7 Gaps in the SPI stream
+
+A missing bit clock shifts the IF by 69° (15 / 78 of a cycle) and every later chip by one bit, so one gap loses the packet.
+
+| | Master (chosen) | Slave with an external clock |
+|---|---|---|
+| Rate when sending | 80 MHz | 35.5 MHz: too slow for 78 Mbit/s |
+| Between frames | No gap: "SCK flow is continuous when MIDI[3:0] = 0" (RM0456, Figure 853) | Set by the external clock |
+| FIFO runs empty | The clock stops until data arrives: a gap | The clock goes on, but a dummy frame and then a fixed or stale pattern are sent: wrong bits, also a lost packet |
+
+Slave mode therefore does not remove the risk; it changes a pause into wrong data. The risk in both is an empty FIFO, and that is a matter of DMA:
+
+- **Margin.** SPI1 or SPI2 (SPI3 takes only 8- and 16-bit frames): a 16-byte FIFO holds 8 frames of 13 bits, 1.33 µs. The DMA refills 4 frames at a time with two 32-bit writes; from the request it has the other 4 frames, **667 ns or 104 clock cycles**, before the FIFO is empty.
+- **Load.** 3 million 32-bit transfers per second, one in 52 clock cycles.
+- **Nothing is computed while sending.** The packet is expanded into RAM first, 12 bytes per chip: 13 KB for 127 bytes of payload with 6 bytes of header at 1 chip per bit. One DMA block at the highest priority, no interrupt in the path.
+- **Settings.** MIDI = 0, MSSI = 0, transfer size 0 (unlimited), RDY not used, transmit only. The bit clock itself is not routed to a pin, so the slow clock pins do not matter. Data pin PA7 or PB5; PA12 and PB15 are slow.
+- **Detection.** The master has no underrun flag; the transmission-complete flag rises when the FIFO and the shifter run empty. If it rises before the end of the packet, firmware drops the packet and counts it.
+- The SPI errata listed in ES0587 concern the slave mode, mode faults and the end of a transfer; none reports gaps between frames of a master.
+
+Open before adoption: pin assignment on the 48-pin Q package, which gives up pins to the converter; bench test of §3.7 (78 Mbit/s for 10 minutes with the video SPI busy, no early transmission-complete flag, IF phase checked against the reference); measured jitter with the converter on and off. Stock: checked in the browser by the owner, 16 December 2026.
 
 ## 4. Next
 
