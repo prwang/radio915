@@ -25,7 +25,7 @@ Not counted: MCU, SAW, driver, final, switching converters, and the 20 mm betwee
 
 | Option | Area saved, estimate | For | Against |
 |---|---|---|---|
-| **One-bit digital IF**, one mixer (§3) | About 285 mm²: hybrid 150, mixer 65, Wilkinson 25 and baseband 80 out; LC filter and second SAW, about 35, in | No DAC, no I/Q balance; VCO 15 MHz away from the final's output | Two SAWs, drive level, SPI rate (§3.5) |
+| **One-bit digital IF**, one mixer (§3) | About 285 mm²: hybrid 150, mixer 65, Wilkinson 25 and baseband 80 out; LC filter and second SAW, about 35, in | No DAC, no I/Q balance; VCO 15 MHz away from the final's output | Two SAWs, drive level, another MCU (§3.5, §3.6) |
 | Direct modulation of the VCO and PLL (half-sine O-QPSK is MSK: ±250 kHz at 1 Mchip/s) | 400 mm² or more | No mixer, no image; LO level can fall well below +13 dBm | The 100 kHz loop tracks out the data, so two-point modulation is needed, calibrated over Kvco 19 to 35 MHz/V; VCO stays on the final's frequency. Not simulated |
 | Integrated I/Q modulator | Not estimated | One chip for hybrid, mixers and Wilkinson | Its supply current: the efficiency margin is 0.1 points at a 3.0 V cell (`efficiency_budget.py`). No part looked up |
 | Same architecture, smaller PLL package and hybrid, tighter tank clearance | 150 to 250 mm² | Least change | Least gain |
@@ -34,12 +34,12 @@ Not counted: MCU, SAW, driver, final, switching converters, and the 20 mm betwee
 
 ### 3.1 Chain and values
 
-`8 stored patterns → SPI, 75 Mbit/s → LC band-pass → one mixer → SAW → SAW → driver → final`
+`8 stored patterns → SPI of an STM32U545, 78 Mbit/s → LC band-pass → one mixer → SAW → SAW → driver → final`
 
 | Item | Value |
 |---|---|
 | IF | **15 MHz**, a whole number of cycles per chip. The image is 30 MHz from the carrier, so the image and its mirror stay below 960 MHz for every channel |
-| Stream | 1 bit at 75 Mbit/s, 75 bits per chip at 1 Mchip/s; IF amplitude 1.0 of the bit level |
+| Stream | 1 bit at 78 Mbit/s = 3 × the 26 MHz reference, 78 bits per chip at 1 Mchip/s; IF amplitude 1.0 of the bit level |
 | Series arm of the LC filter, from the stream | **2.4 µH in series with 47 pF**; the capacitor also blocks DC |
 | Shunt arm, across the mixer's IF port | **100 nH parallel to 1100 pF** |
 | Filter design | 2 resonators, Butterworth, 4 MHz, 50 Ω both sides (exact: 2.81 µH, 40.0 pF, 100.0 nH, 1125 pF). With inductor Q 20 (start value): loss 2.1 dB, −3 dB at 13.1 and 17.5 MHz |
@@ -51,9 +51,9 @@ The LC parts are calculated values, not selected part numbers (00 §4.3 applies 
 
 - **Eight patterns are enough.** Half-sine O-QPSK is MSK: in one chip the phase turns by +90° or −90°. Four start phases times two directions are all the waveforms there are.
 - **No history is needed.** The stream is the sum of its one-chip pieces, so its error spectrum is the sum of theirs. A pattern whose own error is small in the band is good next to any neighbour.
-- **History does not help a table cut from a delta-sigma modulator.** With 0, 1, 2 and 3 chips of history (8, 16, 32 and 64 patterns, amplitude 0.6) the error vector before the final is 6.6, 7.7, 7.7 and 9.6 %, after it 3.4, 5.5, 5.5 and 7.1 %. The state of a one-bit modulator depends on its whole past, so the pieces never join exactly.
-- **The patterns are searched instead.** For each, the 75 bits that minimise the error energy behind the LC filter, weighted 100 times more inside ±1.5 MHz. No modulator and no stability limit, so the amplitude can be 1.0 instead of 0.6: 4.4 dB more drive and less noise. Error vector before the final 3.4 / 2.4 / 2.5 % at amplitude 0.6 / 0.8 / 1.0. The bits are in `results/digital_if_table.txt`.
-- **Live work.** Per chip: the next chip and the 2-bit phase select one of eight patterns; five 15-bit SPI frames go out by DMA (the SPI takes frames of 4 to 16 bits). The table is 80 bytes; a packet can also be expanded into memory beforehand at 10 bytes per chip.
+- **History does not help a table cut from a delta-sigma modulator.** With 0, 1, 2 and 3 chips of history (8, 16, 32 and 64 patterns, amplitude 0.6) the error vector before the final is 7.4, 8.7, 7.2 and 8.8 %, after it 6.9, 6.9, 3.6 and 7.1 %: scatter, no trend. The state of a one-bit modulator depends on its whole past, so the pieces never join exactly.
+- **The patterns are searched instead.** For each, the 78 bits that minimise the error energy behind the LC filter, weighted 100 times more inside ±1.5 MHz. No modulator and no stability limit, so the amplitude can be 1.0 instead of 0.6: 4.4 dB more drive and less noise. Error vector before the final 3.6 / 2.7 / 2.1 % at amplitude 0.6 / 0.8 / 1.0. The bits are in `results/digital_if_table.txt`.
+- **Live work.** Per chip: the next chip and the 2-bit phase select one of eight patterns; six 13-bit SPI frames go out by DMA. The table is 96 bytes; a packet can also be expanded into memory beforehand at 12 bytes per chip.
 
 ### 3.3 Result, 1 Mchip/s, SAW at its guaranteed attenuation, final as a hard limiter, LO leakage included
 
@@ -62,13 +62,12 @@ Worst of 903, 915, 920, 921 and 927 MHz, after the final:
 | Case | Error vector | Highest 1 MHz from 960 MHz up | Highest 100 kHz outside 902–928 MHz, against the highest inside |
 |---|---|---|---|
 | Limit | 10 % (SYS-7, whole system) | −69.2 dBc/MHz (−41.2 dBm/MHz EIRP at +28 dBm) | −20 dB, or −30 dB if the power is measured as an average (47 CFR 15.247(d)) |
-| 75 Mbit/s, one SAW | 2.3 % | −56.2, fails for 920 to 927 MHz; 903 and 915 MHz pass | −23.8 |
-| **75 Mbit/s, two SAWs** | **2.3 %** | **−79.7, passes by 10 dB** | **−24.1** |
-| 50 Mbit/s, two SAWs, same LC | 3.8 % | −76.9, passes by 7 dB | −19.9, misses −20 by 0.1 dB |
+| One SAW | 1.7 % | −55.9, fails for 920 to 927 MHz; 903 and 915 MHz pass | −25.2 |
+| **Two SAWs** | **1.7 %** | **−79.2, passes by 10 dB** | **−25.3** |
 
-- The figure next to the band edges comes from channels 903 and 927. The ideal MSK waveform itself gives −25 dB there, so no modulator meets −30 dB on these two channels. With a linear final the 75 Mbit/s figure is −19.7 dB.
+- The figure next to the band edges comes from channels 903 and 927. The ideal MSK waveform itself gives −25 dB there, so no modulator meets −30 dB on these two channels.
 - The SAW attenuation between 882.5 and 902 MHz and between 928 and 970 MHz is interpolated, not guaranteed; the images of most channels fall there.
-- 2 Mchip/s has no table yet: 75 Mbit/s is not a whole number of bits per chip.
+- 2 Mchip/s would have 39 bits per chip and an IF of 7.5 cycles per chip; no table has been made for it.
 
 ### 3.4 Why the LC filter and the SAWs are both needed
 
@@ -85,23 +84,51 @@ Shown with a 4th-order modulator running live at 100 Mbit/s on a 25 MHz IF (`dig
 
 ### 3.5 What is open
 
-1. **Bit rate of the STM32G431.** ST DS12589 Rev 6, Table 83, at 2.7 to 3.6 V (the rail is 2.8 V):
-
-   | SPI mode | Maximum clock |
-   |---|---|
-   | Slave, sending (transmitter or full duplex) | 41 MHz, and only to a receiver with zero set-up time |
-   | Slave, receiving only | 50 MHz |
-   | Master, sending ("master transmitter" row, 1.71 to 3.6 V) | **50 MHz** |
-   | Master ("master mode" row) | **75 MHz**; the table does not say that it holds for sending |
-
-   The MCU is the master: it only sends, and the mixer needs no clock. 75 Mbit/s needs a bench test, also that frames follow each other without a gap. 75 MHz is the 150 MHz system clock divided by 2, made from the 26 MHz TCXO (26 / 13 × 75), so the IF has the accuracy of the carrier. Period jitter 21 ps rms at 150 MHz, 0.12° at 15 MHz; the jitter accumulated over longer times is not stated. If 75 Mbit/s fails, 50 Mbit/s is guaranteed and misses one limit by 0.1 dB; a shift register clocked at 100 MHz and loaded with bytes at 12.5 MHz is the other way (no part looked up, DMA rate not checked).
-2. **Drive level.** 2.8 V from a 50 Ω source puts 10.3 mA peak into the mixer, 0.8 dB below its 1 dB compression at 11.2 mA: −3.1 dBm at RF. The driver then needs 21.2 dB with two SAWs against about 20 dB expected: **1.2 dB missing** (1.9 dB at 50 Mbit/s). With one SAW there would be 0.8 dB to spare. The source resistance of the pin at this current is not checked.
-3. **LO leakage.** +10 dBm at the mixer and 42 dB of isolation give −32 dBm, −28.9 dBc before the SAWs; no offset trim can remove it. It is in the results of §3.3.
+1. **MCU.** The STM32G431 of PRD 07 cannot send this stream; §3.6 proposes another.
+2. **Drive level.** 2.8 V from a 50 Ω source puts 10.3 mA peak into the mixer, 0.7 dB below its 1 dB compression at 11.2 mA: −3.0 dBm at RF. The driver then needs 21.1 dB with two SAWs against about 20 dB expected: **1.1 dB missing**. With one SAW there would be 0.9 dB to spare. A larger swing cannot close it, because the mixer compresses. The source resistance of the MCU pin at this current is not known: the datasheet gives 0.4 V of drop at 8 mA as a limit (50 Ω).
+3. **LO leakage.** +10 dBm at the mixer and 42 dB of isolation give −32 dBm, −29.0 dBc before the SAWs; no offset trim can remove it. It is in the results of §3.3.
 4. **VCO range.** 888 to 942 MHz, inside the 881 to 962 MHz of a typical varactor (`vco_tank.py`); at the varactor limits (876–949 and 888–976 MHz) the lower end has no margin.
 5. **Not in the model:** clock jitter, unequal edges of the stream, mixer compression, SAW ripple and group delay, the real driver and final. A hard limiter probably overstates the mirrored image.
 
 Pulling of the VCO by the final should fall, because the two are 15 MHz apart; not calculated.
 
+### 3.6 MCU: STM32U545 instead of the STM32G431
+
+**Proposal, if the digital IF is adopted: STM32U545 (48 pins), on the +2.8 V DIG rail, not on 1.8 V.** The STM32G431 was chosen for its two 15 Msps DACs with op-amps, which this option does not use.
+
+Sources: ST DS12589 Rev 6 (Tables 45, 70, 83) and ST DS14216 Rev 5 (Tables 87, 96, 115, 136).
+
+| | STM32G431 | STM32U545 |
+|---|---|---|
+| SPI clock, master sending, 2.7 to 3.6 V | 50 MHz ("master transmitter" row; the "master mode" row says 75 MHz) | **80 MHz** |
+| The same at 1.71 to 2.7 V | 50 MHz | 75 MHz; 50 MHz when the clock pin is PA5, PA9, PC10, PB3 or PB13 |
+| SPI clock, slave sending | 41 MHz | 35.5 MHz at 2.7 V or more, 37 MHz below |
+| 78 MHz from the 26 MHz TCXO | No: above its SPI limit. 75 MHz neither: the PLL input must be 2.66 MHz or more, and 26 / 13 is 2 MHz | Yes: 26 / 2 × 24 = 312 MHz in the PLL, / 2 = 156 MHz system clock, / 2 = 78 MHz, all in whole numbers |
+| Clock jitter | 21 ps rms period at 150 MHz | 35 ps rms period, 160 ps long-term (typical, PLL at 544 MHz): 0.9° at 15 MHz, about 1.5 % of error vector |
+| Processor, memory | Cortex-M4 170 MHz, 32 KB flash, 22 KB + 10 KB RAM | Cortex-M33 160 MHz, 512 KB flash, 274 KB RAM: whole packets can be expanded beforehand |
+| Run current | Not compared | 13 mA typical at 160 MHz from flash, peripherals off |
+| DAC | Four, two of them 15 Msps | Two, 12 bit, slow: enough for `VG_TRIM` and `DRV_TRIM` |
+| SPI ports | 3 | 3: video MCU, ADF4106, stream |
+
+**1.8 V for the MCU: possible, but worse here.**
+
+| Signal | At 1.8 V |
+|---|---|
+| Stream | **The swing is the transmitter's drive: −3.8 dB.** 6.6 mA into the mixer, 5.0 dB of driver gain missing instead of 1.1 dB. A buffer on 2.8 or 3.0 V restores it, with one more part and a second logic rail |
+| SPI rate | 75 MHz maximum: 78 Mbit/s is out. 75 MHz needs the PLL's fractional mode |
+| ADF4106 inputs | Fit: high from 1.4 V, low below 0.6 V (search excerpt of its datasheet, not read in full) |
+| ADF4106 MUXOUT | Open drain with a pull-up to 1.8 V (option in the ADF4106-EP datasheet; confirm for the standard part) |
+| ADF4106 supply | 2.7 to 3.3 V: it stays on 2.8 V, as do the VCO, LO stage and driver on 2.8 and 3.0 V. The radio is not a 1.8 V design in any case |
+| TCXO | Fits: 1.68 to 3.63 V |
+| TPS63070 EN, PS/SYNC | Fit: 0.83 V, and 1.1 V for a synchronising clock; PG pulled up to 1.8 V |
+| `VG_TRIM` | 3.2 V at the gate needs a buffer gain of 2.0 or more instead of 1.25: the DAC reaches 1.6 V with its output buffer |
+| `DRV_TRIM` | 1.6 V may not reach 40 mA in the GRF2013: its VENABLE curve is unread (04-DAT-1) |
+| ADC dividers, `VRM_TRIM` | New values |
+| Video MCU | Must accept 1.8 V logic; its level is not specified |
+| Power | None saved by a linear regulator: the current is the same at 1.8 and 2.8 V. A buck, or the U545 version with its own converter (suffix Q), would save some; the MCU is outside the efficiency target |
+
+Open before adoption: live-browser check of the exact part number (00 §4.3; not done); pin assignment with a stream clock pin outside the slow group; gap-free 13-bit SPI frames on a bench board; measured jitter.
+
 ## 4. Next
 
-Decide between the digital IF and direct modulation: simulate direct modulation (error vector against the gain mismatch of the two modulation points), and test 75 Mbit/s from the SPI on a bench board and close the 1.2 dB of §3.5.
+Decide between the digital IF and direct modulation: simulate direct modulation (error vector against the gain mismatch of the two modulation points), and test 78 Mbit/s from the SPI of an STM32U545 board and close the 1.1 dB of §3.5.

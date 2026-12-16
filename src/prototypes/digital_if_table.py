@@ -13,7 +13,7 @@ import numpy as np
 import digital_if as D
 
 rng = np.random.default_rng(2)
-K, t = 75, np.arange(75)                   # bits per chip = Mbit/s at 1 Mchip/s; 75 = 5 SPI frames of 15 bits; set by rate()
+K, t = 78, np.arange(78)                   # bits per chip = Mbit/s at 1 Mchip/s; 78 = 3 x the 26 MHz reference = 6 SPI frames of 13 bits; set by rate()
 
 
 def wave(q, d, fi, amp):
@@ -117,20 +117,19 @@ if __name__ == "__main__":
     IF, PARTS = 15, (2.4e-6, 47e-12, 100e-9, 1100e-12)       # E24; exact design values printed first
     D.LO_SPLIT = 920                                         # the image then falls where the SAW attenuates it most
     print("Columns: channel MHz | before the limiter: in band %, EVM %, outside 902-928 dB, from 960 MHz dBc/MHz | after it: the same")
-    rate(75, IF)
-    rate(75, IF, PARTS)
+    rate(K, IF)
+    rate(K, IF, PARTS)
     for h in (0, 1, 2, 3):
         T = history_table(IF, .6, h)
         case(f"modulator, {h} chips before, {len(T)} patterns", IF, .6, T, h, 1, (915.,))
     for a in (.6, .8):
         show(IF, a, 1)
         case(f"searched, 8 patterns, A {a}", IF, a, searched_table(IF, a), 0, 1, (915.,))
-    for k in (75, 50):
-        if k != K:
-            rate(k, IF, PARTS)
-        show(IF, 1.0, 1)
+    show(IF, 1.0, 1)
+    for D.VLOGIC in (1.8, 3.0, 2.8):
+        print(f"stream swing {D.VLOGIC} V: ", end="")
         show(IF, 1.0, 2)
-        T = searched_table(IF, 1.0)
-        for n in (1, 2):
-            case("searched, 8 patterns, A 1.0", IF, 1.0, T, 0, n, (903., 915., 920., 921., 927.))
-        print("patterns, hexadecimal, first bit first (start phase, direction):", *(f"{q}{'+' if d[0] > 0 else '-'}:{int(''.join('1' if b > 0 else '0' for b in T[(q, d)]), 2):0{(k+3)//4}x}" for q, d in T))
+    T = searched_table(IF, 1.0)
+    for n in (1, 2):
+        case("searched, 8 patterns, A 1.0", IF, 1.0, T, 0, n, (903., 915., 920., 921., 927.))
+    print("patterns, hexadecimal, first bit first (start phase, direction):", *(f"{q}{'+' if d[0] > 0 else '-'}:{int(''.join('1' if b > 0 else '0' for b in T[(q, d)]), 2):0{(K+3)//4}x}" for q, d in T))
