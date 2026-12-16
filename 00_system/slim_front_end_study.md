@@ -1,7 +1,7 @@
 # Study: a smaller synthesizer and modulator
 
 **Status: candidate, not adopted.** The design is the one of PRDs 01 to 04 and 07: zero-IF, two DACs, 90° hybrid, two mixers, Wilkinson. This study measures it for area and works out one alternative, a one-bit digital IF (§3). The owner decides; on adoption PRDs 00 to 04 and 07, the bill of materials and the READMEs are rewritten to the chosen one and this file is deleted.
-**Programs:** `src/prototypes/digital_if_table.py` (the candidate: stored patterns, its LC filter, levels) and `src/prototypes/digital_if.py` (the chain model, and a modulator running live, for §3.4); outputs in `src/prototypes/results/`. Every calculated value of §3 comes from them unless another source is named.
+**Programs:** `src/prototypes/digital_if_table.py` (the candidate: stored patterns, its LC filter, levels), `src/prototypes/digital_if_switch.py` (an RF switch as the modulator, §3.8) and `src/prototypes/digital_if.py` (the chain model, and a modulator running live, for §3.4); outputs in `src/prototypes/results/`. Every calculated value of §3 comes from them unless another source is named.
 
 ## 1. Area of the present design, top layer
 
@@ -85,7 +85,9 @@ Shown with a 4th-order modulator running live at 100 Mbit/s on a 25 MHz IF (`dig
 ### 3.5 What is open
 
 1. **MCU.** The STM32G431 of PRD 07 cannot send this stream; §3.6 proposes another.
-2. **Drive level.** 2.8 V from a 50 Ω source puts 10.3 mA peak into the mixer, 0.7 dB below its 1 dB compression at 11.2 mA: −3.0 dBm at RF. The driver then needs 21.1 dB with two SAWs against about 20 dB expected: **1.1 dB missing**. With one SAW there would be 0.9 dB to spare. A larger swing cannot close it, because the mixer compresses. The source resistance of the MCU pin at this current is not known: the datasheet gives 0.4 V of drop at 8 mA as a limit (50 Ω).
+2. **Drive level.** 2.8 V from a 50 Ω source puts 10.3 mA peak into the mixer, 0.7 dB below its 1 dB compression at 11.2 mA: −3.0 dBm at RF. The driver then needs 21.1 dB with two SAWs against about 20 dB expected: **1.1 dB missing**. With one SAW there would be 0.9 dB to spare. A larger swing cannot close it, because the mixer compresses.
+   - **Why the level is so high.** The diode mixer is passive and amplifies nothing. The driver needs −5.9 dBm for +14.1 dBm out; two SAWs add 4 dB and the mixer loses 7.3 dB, so its IF port needs +5.4 dBm, 11.7 mA peak. That is above its 1 dB compression, +5 dBm. The LO is +10 dBm at the mixer because the LO, not the signal, must switch the diodes.
+   - **The MCU pin supplies that power.** It gives about 13 mA peak into the filter, 10.3 mA of which reach the mixer. Table 96 guarantees a drop of 0.4 V at 8 mA and 1.3 V at 20 mA, and 20 mA is the absolute maximum of a pin (Table 31). It is inside the rating, but the level then depends on the output resistance of a logic pin (50 Ω assumed, which is the 8 mA limit), and unequal high and low sides distort the stream. **A logic buffer between the pin and the filter is needed**; none is selected.
 3. **LO leakage.** +10 dBm at the mixer and 42 dB of isolation give −32 dBm, −29.0 dBc before the SAWs; no offset trim can remove it. It is in the results of §3.3.
 4. **VCO range.** 888 to 942 MHz, inside the 881 to 962 MHz of a typical varactor (`vco_tank.py`); at the varactor limits (876–949 and 888–976 MHz) the lower end has no margin.
 5. **Not in the model:** clock jitter, unequal edges of the stream, mixer compression, SAW ripple and group delay, the real driver and final. A hard limiter probably overstates the mirrored image.
@@ -150,6 +152,30 @@ Slave mode therefore does not remove the risk; it changes a pause into wrong dat
 
 Open before adoption: pin assignment on the 48-pin Q package, which gives up pins to the converter; bench test of §3.7 (78 Mbit/s for 10 minutes with the video SPI busy, no early transmission-complete flag, IF phase checked against the reference); measured jitter with the converter on and off. Stock: checked in the browser by the owner, 16 December 2026.
 
+### 3.8 An RF switch as the modulator
+
+The stream has two levels, so multiplying by it needs no linear mixer: a switch that takes the LO from the 0° or the 180° output of a balun multiplies the LO by +1 or −1. The stream drives only the control pin. The balun is needed: one SPDT that turns the LO on and off leaves a carrier stronger than the signal, 15 MHz away.
+
+| | Diode mixer (§3.1) | Balun and SPDT |
+|---|---|---|
+| Current from the MCU | 13 mA peak | Control input only |
+| Level at RF, LO stage at +13 dBm | −3.0 dBm | **+6.2 dBm** (balun 1.0 dB, assumed; switch 0.8 dB; sideband of a ±1 stream at amplitude 1.2) |
+| Driver gain, two SAWs | 1.1 dB missing | **8.1 dB to spare**: the LO stage could fall to about +5 dBm |
+| LC filter at the IF | Yes | **Impossible**: there is no analogue IF, all the noise of the stream goes to RF |
+
+Result, two SAWs, patterns searched for each channel, worst of 903, 915, 920, 921 and 927 MHz; carrier left by the balance assumed at −25 dBc:
+
+| Bit rate | Error vector after the final | From 960 MHz up, before / after a hard-limiting final (limit −69.2) | Outside 902–928 MHz, after the final (limit −20) |
+|---|---|---|---|
+| 78 Mbit/s | 2.7 % | −73.9 / **−40.3 dBc/MHz, fails** on all five channels | −17.4 dB, fails |
+| 156 Mbit/s | 1.5 % | −76.0 / **−42.1, fails** on all five, 915 MHz by 0.8 dB | −23.3 dB, passes |
+
+- **The level problem is solved, the spectrum is not.** The waveform is good and the signal before the final passes above 960 MHz. But the SAW passes the noise within 902–928 MHz (about 15 % of the power at 78 Mbit/s, 5 % at 156), and a saturated final mixes it to beyond 960 MHz. More SAWs do not help, because the noise is in their passband.
+- The hard limiter is the worst case; the real final lies between the two figures. This needs the final's AM-AM and AM-PM (05-HB-1).
+- **Speed of the switch.** ADG919 (datasheet): on 6.6 ns, off 6.5 ns, rise and fall 6.1 ns typical, 10 / 9.5 / 9 ns maximum, against a bit of 12.8 ns at 78 Mbit/s and 6.4 ns at 156. It is marginal at 78 and too slow at 156. Its supply is 1.65 to 2.75 V, below our 2.8 V; P1dB 17 dBm at 1 GHz. Not a selected part. The edges are ideal in the model.
+
+**Remaining way to have both:** keep the LC filter and use an active mixer, which has gain, needs millivolts at the IF and a far smaller LO than +10 dBm. The MCU pin then drives the filter through a resistor. Its cost is supply current and linearity; no part looked up.
+
 ## 4. Next
 
-Decide between the digital IF and direct modulation: simulate direct modulation (error vector against the gain mismatch of the two modulation points), and test 78 Mbit/s from the SPI of an STM32U545 board and close the 1.1 dB of §3.5.
+Decide between the digital IF and direct modulation: simulate direct modulation (error vector against the gain mismatch of the two modulation points), and test 78 Mbit/s from the SPI of an STM32U545 board and choose the mixer: active mixer with the LC filter, or the switch of §3.8 if the real final tolerates the noise.
