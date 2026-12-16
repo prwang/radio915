@@ -49,6 +49,7 @@ Run: timeout 45 python3 output_network_printed.py        (src/CLAUDE.md: 45 s ha
 """
 import json
 import math
+import os
 import sys
 import time
 import numpy as np
@@ -61,6 +62,7 @@ import meander_inductor as mi
 import microstrip as ms
 from epc2038_sizing import R_L, C_OUT, L_PKG, LOSS_DB
 
+DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "")
 jax.config.update("jax_enable_x64", True)
 jax.config.update("jax_compilation_cache_dir", "results/.jax_cache")      # compiled model kept on disk: later runs start in seconds (src/CLAUDE.md rule 1)
 F0 = 915e6
@@ -103,7 +105,7 @@ F_ALL = jnp.array([F0 * k for k in range(1, 8)] + [902e6, 928e6])
 TOL0 = jnp.array([1.0] * 10 + [0.0] * 5 + [1.0, 0.0])            # CH C2 C3 CB C4 | LF L2 L3 | ESL | stray | dlH dl1 dl2 dl3 dl4 [m] | C_OUT factor | die inductance offset [H]
 # Field calibration (src/em/stage05/ngsolve/calibrate.py): what the 3D field solution of the drawn stage has and the line model does not. Added inductance of
 # each capacitor branch and of T1 [nH], factors on the loop inductances, on the stray capacitance and on all losses; the drain inductance is L_BOARD.
-FIELD = {"v": jnp.array([json.load(open("data/stage05_field_calibration.json"))[k] for k in ("CH_nh", "C2_nh", "C3_nh", "C4_nh", "T1_nh", "kLF", "kL2", "kL3", "k_stray", "k_loss")])}
+FIELD = {"v": jnp.array([json.load(open(DATA + "stage05_field_calibration.json"))[k] for k in ("CH_nh", "C2_nh", "C3_nh", "C4_nh", "T1_nh", "kLF", "kL2", "kL3", "k_stray", "k_loss")])}
 KL0 = jnp.ones(9)                                               # loss switches: CH LF T1 C2 L2 CB C3 L3 C4
 
 
@@ -490,7 +492,7 @@ def build(x, geo):
 def drawn(values, side, folded, change=None):
     """The stage as drawn: values and loop sides of the network design plus the field trim (data/stage05_field_trim.json: changes of the trace lengths and of
     the loop heights [mm] found on the 3D field solution, src/em/stage05/ngsolve/lengths.py), or plus 'change' in its place. Returns values and build()."""
-    t = json.load(open("data/stage05_field_trim.json")) if change is None else change
+    t = json.load(open(DATA + "stage05_field_trim.json")) if change is None else change
     v = {n: q + t.get(n, 0.0) for n, q in values.items()}
     return v, build([v[n] for n in NAMES], {k: (side[k], folded[k], side[k] + t.get(h, 0.0)) for k, h in HEIGHT.items()})
 
@@ -672,7 +674,7 @@ if __name__ == "__main__":
     ok = bool(min(margins(x)) > -0.004)
     print(f"    all conditions met: {ok}")
     vd, (st, touch, paths) = drawn(dict(zip(NAMES, x)), {k: q[0] for k, q in geo.items()}, {k: q[1] for k, q in geo.items()})
-    print("As drawn, with the field trim: " + ", ".join(f"{n} {vd[n]:.3f}" for n in NAMES if n[0] == "l") + "; loop heights " + ", ".join(f"{k} {geo[k][0] + json.load(open('data/stage05_field_trim.json'))[h]:.3f}" for k, h in HEIGHT.items()) + " mm")
+    print("As drawn, with the field trim: " + ", ".join(f"{n} {vd[n]:.3f}" for n in NAMES if n[0] == "l") + "; loop heights " + ", ".join(f"{k} {geo[k][0] + json.load(open(DATA + 'stage05_field_trim.json'))[h]:.3f}" for k, h in HEIGHT.items()) + " mm")
     bad = clearances(st, touch, paths)
     bx = stage_box(st)
     fits = (bx[2] - bx[0]) <= OUTLINE + 1e-6 and (bx[3] - bx[1]) <= OUTLINE + 1e-6
@@ -693,6 +695,6 @@ if __name__ == "__main__":
                    stage_outline_mm=[bx[2] - bx[0], bx[3] - bx[1]], clearance_violations=[[a, b, d] for a, b, d in bad], tolerance=tol, iterations=hist,
                    optimiser_seconds=LIMIT_S - BUDGET["left"], optimiser_calls=BUDGET["calls"], reflection=refl, z2_ohm=z2, z3_ohm=z3, r_load_ohm=R_L,
                    limits_dbc={f"{k}f": lim for k, r, lim in LIMITS}, harmonics_dbc={str(sc): [float(h) for h in harmonics(x, sc)] for sc in C_SCALES},
-                   field_calibration=json.load(open("data/stage05_field_calibration.json")), paths_mm={k: [[round(px, 4), round(py, 4)] for px, py in p] for k, (p, w) in paths.items()}),
+                   field_calibration=json.load(open(DATA + "stage05_field_calibration.json")), paths_mm={k: [[round(px, 4), round(py, 4)] for px, py in p] for k, (p, w) in paths.items()}),
               open("results/output_network_printed.json", "w"), indent=1)
     sys.exit(0 if design_ok else 2)
