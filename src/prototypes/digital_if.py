@@ -83,10 +83,13 @@ def stream(rc=1.0, order=4, table=False):
     return x, np.concatenate([seg[q, d] for q, d in zip(q0, c)])
 
 
-def chain(label, x, v, ch, rc=1.0, filt=True, saws=1, leak=True):
+def chain(label, x, v, ch, rc=1.0, filt=True, saws=1, leak=True, skew=0.0):
     n = len(v) * OS
     f = np.fft.fftfreq(n, 1 / (FS * OS))
-    V = np.fft.fft(np.repeat(v, OS))
+    w = np.repeat(v, OS)
+    if skew:                                                  # every second bit starts late by this part of a bit (double data rate)
+        w[OS::2 * OS] += skew * OS * (np.roll(v, 1) - v)[1::2]
+    V = np.fft.fft(w)
     if filt:
         V = V * lc(f)
     B = np.roll(V, -int(round(IF / (FS * OS) * n)))           # f = 0 is now the carrier

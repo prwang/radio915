@@ -17,8 +17,9 @@ One task at a time: the task under "Now" is worked on, the others wait in this o
 
 - **F1. Smaller synthesizer and modulator** (branch `slim-synth-mod`, `00_system/slim_front_end_study.md`). The one-bit digital IF at 15 MHz, with
   8 stored patterns at 78 Mbit/s, an LC filter and two SAWs, meets the waveform and spectrum limits in simulation. It needs an STM32U545 (Q version, 2.8 V I/O) instead of the
-  STM32G431. Open: the mixer. The diode mixer lacks 1.1 dB of drive and
-  loads the MCU pin with 13 mA; an RF switch has 8 dB to spare but no LC filter, and fails the spectrum limits with a limiting final; an active mixer is not looked at yet. Next: simulate direct modulation of the VCO for comparison, test the SPI on a U545 board, then the owner chooses.
+  STM32G431. Open: the modulator. The diode mixer lacks
+  1.1 dB of drive and loads the MCU pin with 13 mA. A sign switch on the LO needs neither mixer nor LC filter and has 8 dB to spare: with noise shaped to the masks
+  at 182 Mbit/s (OCTOSPI) 903 to 921 MHz pass (918 short by 1.2 dB), 924 and 927 MHz fail; no switch fast enough is selected. Next: simulate direct modulation of the VCO for comparison, test the SPI on a U545 board, then the owner chooses.
 - **B1. Stage 05 result on the new mesh.** The refinement is done (4.9 times fewer unknowns at the same error, PRD 05 task 05-EM-2). The production solve with the
   26-frequency sweep, its report and mesh pictures wait for the decision that the solver is settled (B4).
 - **B4. Solver speed.** Target set by the owner: 65 % of the peak. Peak measured: 16 flops per cycle at 3.26 GHz on 16 cores, 834 Gflop/s. Reached and merged: the

@@ -25,7 +25,7 @@ Not counted: MCU, SAW, driver, final, switching converters, and the 20 mm betwee
 
 | Option | Area saved, estimate | For | Against |
 |---|---|---|---|
-| **One-bit digital IF**, one mixer (§3) | About 285 mm²: hybrid 150, mixer 65, Wilkinson 25 and baseband 80 out; LC filter and second SAW, about 35, in | No DAC, no I/Q balance; VCO 15 MHz away from the final's output | Two SAWs, drive level, another MCU (§3.5, §3.6) |
+| **One-bit digital IF**, one mixer (§3) | About 285 mm²: hybrid 150, mixer 65, Wilkinson 25 and baseband 80 out; LC filter and second SAW, about 35, in | No DAC, no I/Q balance; VCO 15 MHz away from the final's output | Two SAWs, another MCU; with the diode mixer the drive level (§3.5), without it the top channels and a fast switch (§3.8) |
 | Direct modulation of the VCO and PLL (half-sine O-QPSK is MSK: ±250 kHz at 1 Mchip/s) | 400 mm² or more | No mixer, no image; LO level can fall well below +13 dBm | The 100 kHz loop tracks out the data, so two-point modulation is needed, calibrated over Kvco 19 to 35 MHz/V; VCO stays on the final's frequency. Not simulated |
 | Integrated I/Q modulator | Not estimated | One chip for hybrid, mixers and Wilkinson | Its supply current: the efficiency margin is 0.1 points at a 3.0 V cell (`efficiency_budget.py`). No part looked up |
 | Same architecture, smaller PLL package and hybrid, tighter tank clearance | 150 to 250 mm² | Least change | Least gain |
@@ -152,30 +152,51 @@ Slave mode therefore does not remove the risk; it changes a pause into wrong dat
 
 Open before adoption: pin assignment on the 48-pin Q package, which gives up pins to the converter; bench test of §3.7 (78 Mbit/s for 10 minutes with the video SPI busy, no early transmission-complete flag, IF phase checked against the reference); measured jitter with the converter on and off. Stock: checked in the browser by the owner, 16 December 2026.
 
-### 3.8 An RF switch as the modulator
+### 3.8 No diode mixer and no LC filter: the stream switches the sign of the LO
 
-The stream has two levels, so multiplying by it needs no linear mixer: a switch that takes the LO from the 0° or the 180° output of a balun multiplies the LO by +1 or −1. The stream drives only the control pin. The balun is needed: one SPDT that turns the LO on and off leaves a carrier stronger than the signal, 15 MHz away.
+The stream has two levels, so multiplying by it needs no linear mixer: a switch that takes the LO from the 0° or the 180° output of a balun multiplies the LO by +1 or −1. The stream drives only a control input. The balun is needed: one SPDT that turns the LO on and off leaves a carrier stronger than the signal, one IF away.
 
-| | Diode mixer (§3.1) | Balun and SPDT |
+| | Diode mixer and LC (§3.1) | Balun and switch, 182 Mbit/s |
 |---|---|---|
 | Current from the MCU | 13 mA peak | Control input only |
-| Level at RF, LO stage at +13 dBm | −3.0 dBm | **+6.2 dBm** (balun 1.0 dB, assumed; switch 0.8 dB; sideband of a ±1 stream at amplitude 1.2) |
-| Driver gain, two SAWs | 1.1 dB missing | **8.1 dB to spare**: the LO stage could fall to about +5 dBm |
-| LC filter at the IF | Yes | **Impossible**: there is no analogue IF, all the noise of the stream goes to RF |
+| Level at RF, LO stage at +13 dBm | −3.0 dBm | **+6.5 dBm** (balun 1.0 dB, assumed; switch 0.8 dB; IF amplitude 1.2 of the stream) |
+| Driver gain, two SAWs | 1.1 dB missing | **8.4 dB to spare**: the LO stage could fall to about +5 dBm |
+| Noise removed by | LC filter, SAWs | Shape of the noise, SAWs |
 
-Result, two SAWs, patterns searched for each channel, worst of 903, 915, 920, 921 and 927 MHz; carrier left by the balance assumed at −25 dBc:
+**The noise shaping knows the masks.** (`digital_if_switch.py`, outputs `results/digital_if_switch_78.txt`, `_156.txt`, `_182.txt`.)
 
-| Bit rate | Error vector after the final | From 960 MHz up, before / after a hard-limiting final (limit −69.2) | Outside 902–928 MHz, after the final (limit −20) |
-|---|---|---|---|
-| 78 Mbit/s | 2.7 % | −73.9 / **−40.3 dBc/MHz, fails** on all five channels | −17.4 dB, fails |
-| 156 Mbit/s | 1.5 % | −76.0 / **−42.1, fails** on all five, 915 MHz by 0.8 dB | −23.3 dB, passes |
+1. A look-ahead noise shaper (beam search on the optimal filter) weights the error by what the two SAWs pass, with extra weight where pairs of noise lines would mix to 960 MHz.
+2. Bit flips with the SAWs and a hard-limiting final inside the loop, scored against the limits themselves: every 1 MHz from 958.5 MHz, every 100 kHz outside 902–928 MHz, and the error vector.
+3. Patterns, IF and LO side are chosen for each channel: they are only stored numbers.
 
-- **The level problem is solved, the spectrum is not.** The waveform is good and the signal before the final passes above 960 MHz. But the SAW passes the noise within 902–928 MHz (about 15 % of the power at 78 Mbit/s, 5 % at 156), and a saturated final mixes it to beyond 960 MHz. More SAWs do not help, because the noise is in their passband.
-- The hard limiter is the worst case; the real final lies between the two figures. This needs the final's AM-AM and AM-PM (05-HB-1).
-- **Speed of the switch.** ADG919 (datasheet): on 6.6 ns, off 6.5 ns, rise and fall 6.1 ns typical, 10 / 9.5 / 9 ns maximum, against a bit of 12.8 ns at 78 Mbit/s and 6.4 ns at 156. It is marginal at 78 and too slow at 156. Its supply is 1.65 to 2.75 V, below our 2.8 V; P1dB 17 dBm at 1 GHz. Not a selected part. The edges are ideal in the model.
+**Bit rate is the main lever.** The SAW passes 26 MHz, which is 52 million real samples per second. By rate-distortion theory 78, 156 and 182 Mbit/s can hold the passed noise at best about 9, 18 and 21 dB below the signal, whatever the search. The IF decides where image and noise fall: the best is 25 or 32 MHz for most channels.
 
-**Remaining way to have both:** keep the LC filter and use an active mixer, which has gain, needs millivolts at the IF and a far smaller LO than +10 dBm. The MCU pin then drives the filter through a resistor. Its cost is supply current and linearity; no part looked up.
+**What the STM32U545 can send.** The plain SPI ends at 80 MHz. The OCTOSPI can send on one line at both clock edges (RM0456 chapter 28): up to 100 MHz of clock at 2.7 V or more with a quarter-cycle output delay (DHQC, prescaler not 0; DS14216 Table 129). 26 MHz / 2 × 28 = 364 MHz, / 2 = 182 MHz of kernel clock (up to 200 MHz is allowed for the OCTOSPI only), / 2 = 91 MHz: **182 Mbit/s**. Table 129 was measured in quad and octal mode. The FIFO has 32 bytes, 1.4 µs; a chip takes 23 bytes of RAM. That the stream runs without a gap is not checked in the manual: bench test.
+
+Result, two SAWs, highest 1 MHz from 960 MHz up, before / after the hard-limiting final, dBc/MHz; limit −69.2; bold = passes in both:
+
+| Channel, MHz | 78 Mbit/s | 156 Mbit/s | 182 Mbit/s | IF and LO at 182, MHz | Error vector at 182 | Outside 902–928 at 182, after (limit −20 dB) |
+|---|---|---|---|---|---|---|
+| 903 | −85.8 / −63.3 | −68.2 / −67.0 | **−83.3 / −80.6** | 25, 878 | 1.6 % | −25.0 |
+| 909 | **−81.3 / −70.9** | **−71.1 / −79.2** | **−78.9 / −71.9** | 25, 884 | 1.4 % | −29.1 |
+| 915 | −64.8 / −74.6 | **−73.1 / −78.8** | **−73.1 / −78.8** | 32, 947 | 1.1 % | −31.7 |
+| 918 | −70.1 / −65.1 | −69.5 / −67.6 | −69.5 / −68.0 | 25, 943 | 1.0 % | −30.2 |
+| 921 | −82.9 / −55.4 | **−73.3 / −72.6** | **−73.1 / −70.7** | 25, 946 | 1.1 % | −27.3 |
+| 924 | −73.5 / −47.6 | −73.3 / −62.9 | −73.2 / −61.0 | 25, 949 | 1.4 % | −23.0 |
+| 927 | −69.6 / −41.0 | −73.1 / −51.7 | −73.3 / −55.8 | 32, 959 | 1.7 % | −22.1 |
+
+- **At 182 Mbit/s the masks are met from 903 to 921 MHz**, except 918 MHz by 1.2 dB (an IF or search choice, not a limit: its neighbours pass). **924 and 927 MHz fail** by 8 and 13 dB.
+- **Why the top channels fail.** Noise of the passband 17 to 25 MHz below the carrier mixes in pairs to beyond 960 MHz, only 33 MHz above 927. For 903 MHz that distance is 57 MHz.
+- Before the final every channel passes at 182 Mbit/s. The hard limiter is the worst case; the real final lies between the two figures (05-HB-1 gives its AM-AM and AM-PM).
+- Power in the channel after the final: 95 to 98 % at 182 Mbit/s, 80 to 93 % at 78.
+- Bits of unequal length (every second bit 0.5 ns late, the tolerance of the OCTOSPI clock) change the results by at most 1.1 dB after the final.
+- One chip of history did not improve the score in a trial at 927 MHz and 156 Mbit/s; eight patterns per channel stay.
+- The balance of balun and switch is assumed to leave the LO at −25 dBc. Slow or unequal switch edges and clock jitter are not in the model.
+
+**Open: the switch itself.** A bit lasts 5.5 ns at 182 Mbit/s. The ADG919 (datasheet) needs 6.6 ns on and 6.5 ns off, rise and fall 6.1 ns typical, and 2.75 V at most: **too slow, and its supply is below our 2.8 V**. The function is an exclusive-OR of LO and stream, so a fast differential logic gate or an active (Gilbert) mixer with a logic-level data input does the same with edges well below 1 ns. No part looked up.
+
+**Ways to the top channels:** limit the channel plan to 921 MHz (the DTS rules do not ask for the whole band), a higher bit rate (312 Mbit/s still gives −65 at 927 MHz in a trial), less saturation in the final, or the LC filter of §3.1.
 
 ## 4. Next
 
-Decide between the digital IF and direct modulation: simulate direct modulation (error vector against the gain mismatch of the two modulation points), and test 78 Mbit/s from the SPI of an STM32U545 board and choose the mixer: active mixer with the LC filter, or the switch of §3.8 if the real final tolerates the noise.
+Decide between the digital IF and direct modulation: simulate direct modulation (error vector against the gain mismatch of the two modulation points), and test 78 Mbit/s from the SPI of an STM32U545 board find a fast sign switch for §3.8 and test the OCTOSPI at 182 Mbit/s; the owner decides whether 924 to 927 MHz are needed.
