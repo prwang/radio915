@@ -76,7 +76,8 @@ LIMITS = [(2, 0.424, -70.0), (3, 0.1, -70.0), (4, 0.085, -70.0), (5, 0.1, -70.0)
 G_DESIGN, Z2_MAX, Z3_DESIGN = 0.03, 0.1, 5.0                      # reflection at the die against R_L; |Z(2f)| / R_L at most; |Z(3f)| / R_L at least
 # Layout constants [mm]
 MIN = 0.1524                                                      # process minimum width and gap (6 mil)
-CH_X, VIA_Y, VIA_Y2 = 0.80, 0.90, 1.40                               # CH branch on the drain pad; rows of source vias (the second on the -y side, where CH returns)
+CH_X, VIA_Y, VIA_Y2 = 0.97, 0.90, 1.40                               # CH branch on the drain pad; rows of source vias (the second on the -y side, where CH returns)
+DIE = Polygon([(0.636, 0), (0, 0.636), (-0.636, 0), (0, -0.636)]); BODY_GAP = 0.20      # body of the 0.9 mm die rotated by 45 degrees; least gap from it to a capacitor
 T_GAP = 0.30                                                      # clear gap between the two terminals of a loop
 HF = 0.94                                                         # 915 MHz inductance over the uniform-current estimate (meander_inductor.py)
 B = 0.45 / math.sqrt(2)                                           # bump offset of the die rotated by 45 degrees
@@ -504,7 +505,7 @@ def stage_box(s):
 
 def clearances(s, touch, paths):
     """Clearance violations as (a, b, distance): every pair of shapes that is not joined, and every pair of
-    non-adjacent segments inside one loop, must keep the process minimum MIN."""
+    non-adjacent segments inside one loop, must keep the process minimum MIN; every capacitor keeps BODY_GAP to the die."""
     bad, names = [], list(s)
     ok = lambda a, b: any(a in g and b in g for g in touch)
     # an inductor's end lies on the copper it joins: that part of it belongs to the joined shape for this check
@@ -516,6 +517,7 @@ def clearances(s, touch, paths):
             d = clear[a].distance(clear[b])
             if d < MIN - 1e-6:
                 bad.append((a, b, d))
+    bad += [("die body", n, DIE.distance(s[n])) for n in names if "capacitor" in n and DIE.distance(s[n]) < BODY_GAP - 1e-6]
     for name, (pts, w) in paths.items():
         bx = seg_boxes(pts, w)
         for i in range(len(bx)):
@@ -537,7 +539,7 @@ def draw(s, paths, bad, x, sol, fname):
     for n, g in s.items():
         for poly in (g.geoms if hasattr(g, "geoms") else [g]):
             ax.add_patch(Polygon(np.array(poly.exterior.coords), fc=col(n), ec="k", lw=0.5, zorder=3 if "capacitor" in n else 2))
-    ax.add_patch(Polygon([(0.636, 0), (0, 0.636), (-0.636, 0), (0, -0.636)], fc="#f2f2f2", ec="k", lw=0.6, alpha=0.85, zorder=4))
+    ax.add_patch(Polygon(np.array(DIE.exterior.coords), fc="#f2f2f2", ec="k", lw=0.6, alpha=0.85, zorder=4))
     for n in s:
         if "ground land" in n:
             for dx in (-0.35, 0.35):
