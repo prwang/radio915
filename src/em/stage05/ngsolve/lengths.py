@@ -3,19 +3,19 @@
 Unknowns: the five tuning lengths of PRD 05 section 4.6 (CH, T1, C2, C3, C4) and the heights of the three loops LF, L2, L3 away from the axis (a loop
 keeps its side along the axis and becomes a rectangle). For each, a velocity field moves the mesh: the end of a tuning trace with its ground land and
 vias; for T1 everything from node A to the board edge; for a loop height the far side of the loop and everything beyond it.
-Start point: the point the last step reached, "point_mm" of results/lengths.json (changes against the stored design of section 4.3); each run makes
-one step from there. The step:
+Start point: the stored design, that is the network program plus the field trim (src/prototypes/data/stage05_field_trim.json); each run makes one step
+from there. The step:
 1. Build and adapt the mesh at the start point as em.py does; solve the 8-port field problem at f0 to 7f0 on it, keeping the fields.
 2. dZ/dp of all 8 ports at all 7 frequencies for all unknowns by the adjoint method (fem.shape_gradient): the port solutions are their own adjoints,
    so the gradient needs no solution beyond step 1, whatever the number of unknowns. Checked against a moved mesh at 1.83 GHz, +-0.005 mm.
 3. Range of each unknown: the tuning bounds of PRD 05 section 4.6 for the lengths, an opening of at least 0.7 mm for a loop (section 4.3),
    narrowed to what the layout allows (clearance check and 12 x 12 mm outline).
 4. Step: Z linear in the lengths, the circuit on top of it exact; the smallest change of length that removes the violations of the conditions
-   (reflection, |Z(2f)|, |Z(3f)|, 2f to 7f against the mask). Computed without bounds (where the optimum lies) and inside the ranges (the step taken:
+   (reflection, |Z(2f)|, |Z(3f)|, 2f to 7f against the mask with 0.3 dB of margin, loss). Computed without bounds (where the optimum lies) and inside the ranges (the step taken:
    a length that wants to go further stops at the end of its range). Geometry checked again at the step, picture results/lengths_step.png.
 5. Solve again, twice. (a) The same mesh moved along the step as far as every element keeps half of its volume: prediction against result on one
    mesh, a test of the gradient. (b) A mesh built and adapted at the full step as em.py does: the conditions there are the result of the step.
-The stored design is not changed by this program. Run: python3 lengths.py   (FEM: outside the 45 s limit of src/CLAUDE.md rule 1)
+If the solved step has less violation than the start point it becomes the stored design: the field trim is rewritten. Run: python3 lengths.py   (FEM: outside the 45 s limit of src/CLAUDE.md rule 1)
 Every computation longer than a pass of the solver is a checkpoint (runs.py, src/CLAUDE.md rule 10): a run that stopped resumes after its last
 good step. Writes results/lengths.json and results/lengths.txt."""
 import json, math, os, sys, time
@@ -27,16 +27,17 @@ import network as nw
 from network import HERE
 g, net = nw.g, nw.net
 NAMES = {"lH_mm": "CH", "l1_mm": "T1", "l2_mm": "C2", "l3_mm": "C3", "l4_mm": "C4", "hF_mm": "LF height", "h2_mm": "L2 height", "h3_mm": "L3 height"}
-LOOP = {v: k for k, v in g.HEIGHT.items()}                                       # height name -> loop
+LOOP = {v: k for k, v in net.HEIGHT.items()}                                       # height name -> loop
 KS = [1, 2, 3, 4, 5, 6, 7]
 FREQ = [k * nw.F0 / 1e9 for k in KS]
 OPENING = 0.7                                                                     # least opening of a loop [mm], PRD 05 section 4.3
 WIDTH = {"LF": nw.VAL["wF_mm"], "L2": nw.VAL["w2_mm"], "L3": nw.VAL["w3_mm"]}
 BASE = {**{n: nw.VAL[n] for n in list(NAMES)[:5]}, **{h: nw.RES["inductors"][k]["side_mm"] for h, k in LOOP.items()}}       # stored design [mm]
 LO = {"lH_mm": 0.3, "l1_mm": 2.0, "l2_mm": 0.3, "l3_mm": 0.3, "l4_mm": 0.3, **{h: OPENING + 2 * WIDTH[k] for h, k in LOOP.items()}}      # least length or height
-HI = {"lH_mm": 2.0, "l1_mm": 0.1, "l2_mm": 2.0, "l3_mm": 2.0, "l4_mm": 2.0, **{h: 4.0 for h in LOOP}}   # greatest increase: section 4.6; loops: the layout decides
-PREV = json.load(open(os.path.join(HERE, "results/lengths.json")))
-START = np.array([PREV["point_mm"].get(n, 0.0) for n in NAMES.values()])        # where the last step ended
+HI = {"lH_mm": 2.0, "l1_mm": 2.0, "l2_mm": 2.0, "l3_mm": 2.0, "l4_mm": 2.0, **{h: 4.0 for h in LOOP}}   # greatest increase: section 4.6; loops: the layout decides
+TRIM = os.path.join(g.ROOT, "prototypes/data/stage05_field_trim.json")
+START = np.array([g.trim()[n] for n in NAMES])                                    # the stored design: where the last adopted step ended
+MARGIN = 0.3                                                                      # dB on every harmonic that a step aims at: the error of the linear model and of the mesh
 N = len(NAMES)
 H = 0.005                                                                         # mm, the moves of the gradient check: thin elements at copper edges allow little more
 LINES = []
@@ -72,7 +73,7 @@ def velocities(m, lay, info):
             continue
         a, b, c, d = s[f"{n} ground land"].bounds
         win = ramp(x, side[n][0], a - 0.03) * (1 - ramp(x, c + 0.03, side[n][1]))
-        v = (ramp(y, 1.05, b - 0.03) * (1 - ramp(y, d + 0.03, info["y1"]))) if n != "CH" else -(ramp(-y, 1.55, -d - 0.03) * (1 - ramp(-y, -b + 0.03, -info["y0"])))
+        v = (ramp(y, 1.05, b - 0.03) * (1 - ramp(y, d + 0.03, info["y1"]))) if n != "CH" else -(ramp(-y, net.VIA_Y2 + 0.3, -d - 0.03) * (1 - ramp(-y, -b + 0.03, -info["y0"])))
         field[nm] = (1, v * win * up)
     out = []
     for nm in NAMES:
@@ -88,15 +89,15 @@ def met(z):
     return nw.metrics({k: nw.quantities(nw.two_port(q, f * 1e9), f * 1e9) for k, q, f in zip(KS, z, FREQ)})
 
 
-def residual(z):
-    """Violations only, scaled so that 1 is clearly wrong: reflection 0.1, |Z| at 2f 0.1 R_L, |Z| at 3f a factor 2, harmonics 3 dB."""
+def residual(z, margin=0.0):
+    """Violations only, scaled so that 1 is clearly wrong: reflection 0.1, |Z| at 2f 0.1 R_L, |Z| at 3f a factor 2, harmonics 3 dB, loss 0.05 dB."""
     r = met(z)
     h = lambda v: max(0.0, v)
     out = [h(r["reflection"][0] - r["reflection"][1]) / 0.1, h(r["Z2f"][0] - r["Z2f"][1]) / r["Z2f"][1], h(math.log2(r["Z3f"][1] / r["Z3f"][0]))]
-    return np.array(out + [h(r[f"{k}f"][0] - r[f"{k}f"][1]) / 3 for k in KS[1:]])
+    return np.array(out + [h(r[f"{k}f"][0] - r[f"{k}f"][1] + margin) / 3 for k in KS[1:]] + [h(r["loss"][0] - r["loss"][1]) / 0.05])
 
 
-TERMS = ["reflection", "Z2f", "Z3f"] + [f"{k}f" for k in KS[1:]]
+TERMS = ["reflection", "Z2f", "Z3f"] + [f"{k}f" for k in KS[1:]] + ["loss"]
 
 
 def step(z, dz, lo=-np.inf, hi=np.inf, start=None):
@@ -107,7 +108,7 @@ def step(z, dz, lo=-np.inf, hi=np.inf, start=None):
         _, bad, size, _ = geometry(p)
         return 100 * (max(0.0, max(size) - net.OUTLINE) + sum(net.MIN - d for _, _, d in bad))
     bounded = np.all(np.isfinite(lo))
-    f = lambda p: np.r_[residual(z + np.einsum("p,kpij->kij", p, dz)), 0.03 * p, layout_misfit(p) if bounded else 0.0]
+    f = lambda p: np.r_[residual(z + np.einsum("p,kpij->kij", p, dz), MARGIN), 0.03 * p, layout_misfit(p) if bounded else 0.0]
     x0 = np.zeros(N) if start is None else np.clip(start, lo + 1e-9, hi - 1e-9)
     return least_squares(f, x0, bounds=(lo, hi), x_scale=0.1, diff_step=1e-4, xtol=1e-10, ftol=1e-10).x
 
@@ -182,7 +183,7 @@ def table(rows):
 
 def main():
     t0, run = time.time(), runs.Run("lengths")
-    say("Start point (mm, against the stored design; from results/lengths.json): " + ", ".join(f"{n} {v:+.3f}" for n, v in zip(NAMES.values(), START)))
+    say("Start point (mm, against the network program; the stored field trim): " + ", ".join(f"{n} {v:+.3f}" for n, v in zip(NAMES.values(), START)))
     point = dict(zip(NAMES, START.tolist()))
     m, lay0, info = em.start_model(point)
     em.adapt(m, lay0, run, point)
@@ -278,10 +279,14 @@ def main():
             ("step, predicted", met(zp), v(zp)), ("step, mesh built and adapted", met(s2["z"]), v(s2["z"])), ("step without bounds, predicted", met(lin(pu)), v(lin(pu)))]
     say("\nConditions (reflection at the die, |Z| at 2f and 3f in ohm, loss dB, harmonics at the load dBc) and the sum of squared violations")
     table(rows)
-    say("\nSquared violations by condition (1 = clearly wrong: reflection 0.1 over, |Z(2f)| 10 % over, |Z(3f)| a factor 2 short, a harmonic 3 dB over)")
+    say("\nSquared violations by condition (1 = clearly wrong: reflection 0.1 over, |Z(2f)| 10 % over, |Z(3f)| a factor 2 short, a harmonic 3 dB over, loss 0.05 dB over)")
     say(f"  {'':34s}" + "".join(f"{k:>11s}" for k in TERMS))
     for name, q in (("start point", z), ("step, predicted", zp), ("step, mesh built and adapted", s2["z"]), ("step without bounds, predicted", lin(pu))):
         say(f"  {name:34s}" + "".join(f"{v * v:11.3f}" for v in residual(q)))
+    better = rows[4][2] < c0
+    if better:
+        json.dump(lengths, open(TRIM, "w"), indent=1)
+    say("\n" + ("ADOPTED: the step is the stored design now (data/stage05_field_trim.json)" if better else "NOT ADOPTED: the solved step is not better than the start point"))
     say(f"\nWhole run {time.time() - t0:.0f} s")
     run.finish()
     open(os.path.join(HERE, "results/lengths.txt"), "w").write("\n".join(LINES) + "\n")

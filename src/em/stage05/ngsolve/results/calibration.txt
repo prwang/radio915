@@ -1,0 +1,30 @@
+Field solution: start mesh, 263550 unknowns
+rms misfit over 9 cases with resistances for the shunt capacitors, f0 to 7f0: 1.58 (1 = 1 % in Z at P1 and in the transfer, high harmonics weighted down)
+
+calibration        used by the design    fitted now
+  drain_nh               0.4306        0.2971
+  CH_nh                 -0.5154       -0.2816
+  C2_nh                 -0.0152       -0.0163
+  C3_nh                  0.0698        0.0357
+  C4_nh                 -0.4770       -0.1838
+  T1_nh                 -0.4416        0.2202
+  kLF                    1.3950        0.9267
+  kL2                    0.7647        0.8941
+  kL3                    1.3643        1.1147
+  k_stray                0.8217        1.1300
+  k_loss                 1.5269        1.3205
+
+at the design                field      circuit, calibrated
+  Re Z P1 f0               11.265       11.158
+  Re Z P1 2f                0.264        0.315
+  Re Z P1 3f                0.349        0.240
+  Im Z P1 f0               21.241       23.277
+  Im Z P1 2f                4.330        3.423
+  Im Z P1 3f               13.117       13.600
+  transfer 2f dB          -69.405      -60.303
+  transfer 3f dB          -42.614      -59.321
+  transfer 4f dB          -49.044      -54.078
+  transfer 5f dB          -33.432      -33.441
+  transfer 6f dB          -23.684      -23.319
+  transfer 7f dB          -13.076      -13.311
+  loss dB                   0.451        0.451

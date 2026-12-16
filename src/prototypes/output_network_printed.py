@@ -55,7 +55,7 @@ import numpy as np
 import jax
 import jax.numpy as jnp
 from scipy.optimize import minimize, brentq
-from shapely.geometry import box
+from shapely.geometry import Polygon, box
 from shapely.ops import unary_union
 import meander_inductor as mi
 import microstrip as ms
@@ -74,6 +74,7 @@ LIMITS = [(2, 0.424, -70.0), (3, 0.1, -70.0), (4, 0.085, -70.0), (5, 0.1, -70.0)
 G_DESIGN, Z2_MAX, Z3_DESIGN = 0.03, 0.1, 5.0                      # reflection at the die against R_L; |Z(2f)| / R_L at most; |Z(3f)| / R_L at least
 # Layout constants [mm]
 MIN = 0.1524                                                      # process minimum width and gap (6 mil)
+CH_X, VIA_Y, VIA_Y2 = 0.80, 0.90, 1.40                               # CH branch on the drain pad; rows of source vias (the second on the -y side, where CH returns)
 T_GAP = 0.30                                                      # clear gap between the two terminals of a loop
 HF = 0.94                                                         # 915 MHz inductance over the uniform-current estimate (meander_inductor.py)
 B = 0.45 / math.sqrt(2)                                           # bump offset of the die rotated by 45 degrees
@@ -90,15 +91,19 @@ DESIGN_MARGIN_DB = 1.0                                          # harmonic margi
 OUTLINE, OUTLINE_DESIGN = 12.0, 11.9                           # requirement, and the value the optimiser is held to (0.1 mm for the model's error)
 
 NAMES = ["CH_pF", "lH_mm", "l1_mm", "C2_pF", "l2_mm", "C3_pF", "l3_mm", "CB_pF", "LF_nH", "L2_nH", "L3_nH", "C4_pF", "l4_mm", "wF_mm", "w2_mm", "w3_mm", "w1_mm"]
-X0 = [3.9, 1.9, 3.9, 2.4, 1.2, 1.2, 1.2, 47.0, 3.6, 3.3, 5.4, 2.4, 4.3, 0.35, 0.28, 0.33, 0.30]
-LO = [2.7, 1.2, 2.0, 1.5, 1.2, 0.75, 1.2, 12.0, 3.0, 3.0, 3.0, 1.8, 1.2, 0.20, 0.20, 0.20, 0.30]      # loop traces from 0.20 mm: the 6 mil process limit is kept as a reserve
-HI = [5.6, 3.5, 6.5, 3.3, 2.5, 1.80, 2.5, 47.0, 6.0, 6.0, 6.0, 4.7, 5.0, 1.00, 0.60, 0.60, 1.50]
+X0 = [3.0, 3.22, 3.56, 1.8, 0.48, 2.2, 1.16, 47.0, 4.56, 4.12, 5.57, 2.2, 4.86, 0.58, 0.21, 0.24, 0.51]
+LO = [2.7, 0.3, 2.0, 1.5, 0.3, 1.20, 0.3, 12.0, 2.0, 2.0, 3.0, 1.8, 0.3, 0.20, 0.20, 0.20, 0.30]      # tuning traces from 0.3 mm (PRD 05 section 4.6); loop traces from 0.20 mm: the 6 mil process limit is kept as a reserve
+HI = [5.1, 3.5, 6.5, 3.3, 2.5, 2.70, 2.5, 47.0, 6.0, 6.0, 6.5, 4.7, 5.5, 1.00, 0.60, 0.60, 1.50]
+HEIGHT = {"LF": "hF_mm", "L2": "h2_mm", "L3": "h3_mm"}           # height of each loop away from the axis, as a change against its side
 CAPS, CB_I = [0, 3, 5, 11], 7
 PRINTED = [1, 2, 4, 6, 8, 9, 10, 12, 13, 14, 15, 16]            # every printed dimension: continuous
 WIDTH = {"LF": X0[13], "L2": X0[14], "L3": X0[15]}
-E24S = [1.2, 1.5, 2.2, 2.4, 3.6, 3.9, 13.0, 47.0]                # E24 values whose part is verified active and in stock by a live page (00_system/BOM_verified.md)
+E24S = [1.2, 1.5, 1.8, 2.2, 2.4, 2.7, 3.0, 3.3, 3.9, 4.3, 4.7, 5.1, 47.0]    # E24 values with Murata's measured data whose part is in stock on a live page (00_system/BOM_verified.md)
 F_ALL = jnp.array([F0 * k for k in range(1, 8)] + [902e6, 928e6])
 TOL0 = jnp.array([1.0] * 10 + [0.0] * 5 + [1.0, 0.0])            # CH C2 C3 CB C4 | LF L2 L3 | ESL | stray | dlH dl1 dl2 dl3 dl4 [m] | C_OUT factor | die inductance offset [H]
+# Field calibration (src/em/stage05/ngsolve/calibrate.py): what the 3D field solution of the drawn stage has and the line model does not. Added inductance of
+# each capacitor branch and of T1 [nH], factors on the loop inductances, on the stray capacitance and on all losses; the drain inductance is L_BOARD.
+FIELD = {"v": jnp.array([json.load(open("data/stage05_field_calibration.json"))[k] for k in ("CH_nh", "C2_nh", "C3_nh", "C4_nh", "T1_nh", "kLF", "kL2", "kL3", "k_stray", "k_loss")])}
 KL0 = jnp.ones(9)                                               # loss switches: CH LF T1 C2 L2 CB C3 L3 C4
 
 
@@ -134,10 +139,10 @@ def tline(w, length, f, k_loss):
     return jnp.cosh(g), z0 * jnp.sinh(g), jnp.sinh(g) / z0, jnp.cosh(g)
 
 
-def branch_y(c_pf, l_mm, dl, f, k_loss, esl):
+def branch_y(c_pf, l_mm, dl, f, k_loss, esl, damp):
     """Admittance of a capacitor to ground through its tuning trace and two vias."""
     w = 2 * jnp.pi * f
-    zc = k_loss * ESR_1G * jnp.sqrt(f / 1e9) + 1j * (w * esl - 1 / (w * c_pf * 1e-12))
+    zc = damp + k_loss * ESR_1G * jnp.sqrt(f / 1e9) + 1j * (w * esl - 1 / (w * c_pf * 1e-12))
     a, b, c, d = tline(STUB_W, l_mm * 1e-3 + dl, f, k_loss)
     zt = 1j * w * L_VIAS
     return 1 / (zc + (a * zt + b) / (c * zt + d))
@@ -159,22 +164,26 @@ def loop_side_mm(l_nh, w_mm, cal):
     return (l_nh * 1e-9 / (cal[0] * lp) * 1e3 - cal[3]) / 4
 
 
-def network(x, cal, kl, tol, f):
-    """ABCD from the drain pad to the 50 ohm line at the frequencies f (array)."""
+def network(x, cal, kl, tol, f, field=None, damp=(0.0, 0.0, 0.0, 0.0)):
+    """ABCD from the drain pad to the 50 ohm line at the frequencies f (array); field: the field calibration, FIELD unless calibrate.py fits it;
+    damp: resistance added to the branches of CH, C2, C3, C4 [ohm], only for the fit in calibrate.py."""
+    fc = FIELD["v"] if field is None else field
+    kl = kl * fc[9]
     ch, lh, l1, c2, l2, c3, l3, cb, lf, ls2, ls3, c4, l4, wf, w2, w3, w1 = x
-    esl, cs, one, zero = ESL * tol[8], tol[9], jnp.ones_like(f) + 0j, jnp.zeros_like(f) + 0j
-    m = (one, zero, branch_y(ch * tol[0], lh, tol[10], f, kl[0], esl), one)
-    a, b, c, d = loop_line(lf * tol[5], wf, cal[0], f, kl[1], cs)
+    esl, cs, one, zero = ESL * tol[8], tol[9] * fc[8], jnp.ones_like(f) + 0j, jnp.zeros_like(f) + 0j
+    m = (one, zero, branch_y(ch * tol[0], lh, tol[10], f, kl[0], esl + fc[0] * 1e-9, damp[0]), one)
+    a, b, c, d = loop_line(lf * tol[5] * fc[5], wf, cal[0], f, kl[1], cs)
     zt = 1j * 2 * jnp.pi * f * L_COLD
     m = cas(m, (one, zero, (c * zt + d) / (a * zt + b), one))
     m = cas(m, tline(w1 * 1e-3, l1 * 1e-3 + tol[11], f, kl[2]))
-    m = cas(m, (one, zero, branch_y(c2 * tol[1], l2, tol[12], f, kl[3], esl), one))
-    m = cas(m, loop_line(ls2 * tol[6], w2, cal[1], f, kl[4], cs))
+    m = cas(m, (one, 2j * jnp.pi * f * fc[4] * 1e-9, zero, one))
+    m = cas(m, (one, zero, branch_y(c2 * tol[1], l2, tol[12], f, kl[3], esl + fc[1] * 1e-9, damp[1]), one))
+    m = cas(m, loop_line(ls2 * tol[6] * fc[6], w2, cal[1], f, kl[4], cs))
     w = 2 * jnp.pi * f
     m = cas(m, (one, kl[5] * ESR_1G * jnp.sqrt(f / 1e9) + 1j * (w * esl - 1 / (w * cb * tol[3] * 1e-12)), zero, one))
-    m = cas(m, (one, zero, branch_y(c3 * tol[2], l3, tol[13], f, kl[6], esl), one))
-    m = cas(m, loop_line(ls3 * tol[7], w3, cal[2], f, kl[7], cs))
-    return cas(m, (one, zero, branch_y(c4 * tol[4], l4, tol[14], f, kl[8], esl), one))
+    m = cas(m, (one, zero, branch_y(c3 * tol[2], l3, tol[13], f, kl[6], esl + fc[2] * 1e-9, damp[2]), one))
+    m = cas(m, loop_line(ls3 * tol[7] * fc[7], w3, cal[2], f, kl[7], cs))
+    return cas(m, (one, zero, branch_y(c4 * tol[4], l4, tol[14], f, kl[8], esl + fc[3] * 1e-9, damp[3]), one))
 
 
 def evaluate(x, cal, kl, tol):
@@ -462,20 +471,28 @@ def build(x, geo):
                                       max(yn + sgn * (CAP - OVL) - sgn * OVL, yn + sgn * (CAP - OVL) + sgn * ln)),
                                   box(xn - 0.65, yn + sgn * (CAP - OVL + ln) - 0.3, xn + 0.65, yn + sgn * (CAP - OVL + ln) + 0.3),
                                   box(xn - 0.25, min(yn - sgn * OVL, yn + sgn * (CAP - OVL)), xn + 0.25, max(yn - sgn * OVL, yn + sgn * (CAP - OVL))))
-    s = {"gate trace": box(-3.2, -0.125, -B, 0.125), "drain neck": box(B, -0.125, 0.6, 0.125),
-         "source pad +y": box(-0.7, 0.6, 0.3, 1.5), "source pad -y": box(-0.7, -1.5, 0.3, -0.6),
+    s = {"gate trace": box(-3.2, -0.125, -B, 0.125), "drain neck": Polygon([(B, -0.14), (0.47, -0.42), (0.6, -0.5), (0.6, 0.5), (0.47, 0.42), (B, 0.14)]),
+         "source pad +y": box(-0.7, 0.6, 0.3, 1.5), "source pad -y": box(-0.7, -VIA_Y2 - 0.25, 0.3, -0.6),
          "drain pad": box(0.6, -0.5, 1.6, 0.5), "T1": box(1.6, -w1 / 2, xa - 0.4, w1 / 2), "node A": box(xa - 0.4, -0.6, xa + 0.5, 0.6),
          "CB capacitor": box(cb_x, -0.25, cb_x + CAP, 0.25), "node B": box(xb, -0.6, xb + 1.2, 0.6), "node C": box(xc, -0.6, x50, 0.6),
          "50 ohm line": box(x50, -1.04, x50 + 2.0, 1.04),
          "V_PA island": box(-0.7, 1.75, 0.43, 2.55), "V_PA bypass capacitor": box(-0.45, 1.2, 0.05, 2.2), "V_PA feed": box(-2.6, 2.0, -0.7, 2.3),
          "LF": unary_union(seg_boxes(p_lf, WIDTH["LF"])), "L2": unary_union(seg_boxes(p_l2, WIDTH["L2"])), "L3": unary_union(seg_boxes(p_l3, WIDTH["L3"]))}
-    for nm, xn, yn, ln, sgn in (("CH", 1.1, -0.5, v["lH_mm"], -1), ("C2", xa, 0.6, v["l2_mm"], 1), ("C3", xb + 0.6, 0.6, v["l3_mm"], 1), ("C4", xc + 0.5, 0.6, v["l4_mm"], 1)):
+    for nm, xn, yn, ln, sgn in (("CH", CH_X, -0.5, v["lH_mm"], -1), ("C2", xa, 0.6, v["l2_mm"], 1), ("C3", xb + 0.6, 0.6, v["l3_mm"], 1), ("C4", xc + 0.5, 0.6, v["l4_mm"], 1)):
         s[f"{nm} trace"], s[f"{nm} ground land"], s[f"{nm} capacitor"] = sh(xn, yn, ln, sgn)
     touch = [{"drain neck", "drain pad", "T1", "node A", "CH capacitor", "C2 capacitor"}, {"node B", "C3 capacitor", "CB capacitor"}, {"node C", "C4 capacitor", "50 ohm line"},
-             {"LF", "drain pad"}, {"LF", "V_PA island"}, {"L2", "node A"}, {"L2", "CB capacitor"}, {"L3", "node B"}, {"L3", "node C"},
+             {"LF", "drain pad", "drain neck"}, {"LF", "V_PA island"}, {"L2", "node A"}, {"L2", "CB capacitor"}, {"L3", "node B"}, {"L3", "node C"},
              {"V_PA island", "V_PA bypass capacitor", "V_PA feed"}, {"V_PA bypass capacitor", "source pad +y"}]
     touch += [{f"{nm} trace", f"{nm} ground land", f"{nm} capacitor"} for nm in ("CH", "C2", "C3", "C4")]
     return s, touch, {"LF": (p_lf, WIDTH["LF"]), "L2": (p_l2, WIDTH["L2"]), "L3": (p_l3, WIDTH["L3"])}
+
+
+def drawn(values, side, folded, change=None):
+    """The stage as drawn: values and loop sides of the network design plus the field trim (data/stage05_field_trim.json: changes of the trace lengths and of
+    the loop heights [mm] found on the 3D field solution, src/em/stage05/ngsolve/lengths.py), or plus 'change' in its place. Returns values and build()."""
+    t = json.load(open("data/stage05_field_trim.json")) if change is None else change
+    v = {n: q + t.get(n, 0.0) for n, q in values.items()}
+    return v, build([v[n] for n in NAMES], {k: (side[k], folded[k], side[k] + t.get(h, 0.0)) for k, h in HEIGHT.items()})
 
 
 def stage_box(s):
@@ -523,9 +540,9 @@ def draw(s, paths, bad, x, sol, fname):
         if "ground land" in n:
             for dx in (-0.35, 0.35):
                 ax.add_patch(Circle((s[n].centroid.x + dx, s[n].centroid.y), 0.2, fc="w", ec="k", lw=1.0, zorder=5))
-    for sy in (1, -1):
+    for vy in (VIA_Y, -VIA_Y, -VIA_Y2):
         for vx in (-0.45, 0.05):
-            ax.add_patch(Circle((vx, sy * 1.05), 0.2, fc="w", ec="k", lw=1.0, zorder=5))
+            ax.add_patch(Circle((vx, vy), 0.2, fc="w", ec="k", lw=1.0, zorder=5))
     T = lambda xx, yy, t, **k: ax.text(xx, yy, t, zorder=8, **dict(dict(fontsize=8.5), **k))
     for name, (pts, w) in paths.items():
         ax.plot(*zip(*pts), color="w", lw=0.6, zorder=6)
@@ -654,13 +671,14 @@ if __name__ == "__main__":
     report(x, "values")
     ok = bool(min(margins(x)) > -0.004)
     print(f"    all conditions met: {ok}")
-    st, touch, paths = build(x, geo)
+    vd, (st, touch, paths) = drawn(dict(zip(NAMES, x)), {k: q[0] for k, q in geo.items()}, {k: q[1] for k, q in geo.items()})
+    print("As drawn, with the field trim: " + ", ".join(f"{n} {vd[n]:.3f}" for n in NAMES if n[0] == "l") + "; loop heights " + ", ".join(f"{k} {geo[k][0] + json.load(open('data/stage05_field_trim.json'))[h]:.3f}" for k, h in HEIGHT.items()) + " mm")
     bad = clearances(st, touch, paths)
     bx = stage_box(st)
     fits = (bx[2] - bx[0]) <= OUTLINE + 1e-6 and (bx[3] - bx[1]) <= OUTLINE + 1e-6
     print(f"\nLayout: clearance check at {MIN:.4f} mm, {len(st)} shapes and three inductors segment by segment: " + ("no violation" if not bad else "CLEARANCE VIOLATION: " + "; ".join(f"{a} -- {b} {d:.3f} mm" for a, b, d in bad)))
     print(f"  stage outline as drawn {bx[2]-bx[0]:.2f} x {bx[3]-bx[1]:.2f} mm: " + ("inside 12 x 12 mm" if fits else "OUTSIDE 12 x 12 mm"))
-    draw(st, paths, bad, x, sol, "results/stage05_layout.png")
+    draw(st, paths, bad, [vd[n] for n in NAMES], sol, "results/stage05_layout.png")
     print("\nTolerance run, 2000 samples: reported for information, not a design constraint (src/CLAUDE.md rule 4):")
     tol = tolerance_run(x)
     loss = band_loss(x)
@@ -671,10 +689,10 @@ if __name__ == "__main__":
     print(f"\nWhole run: {time.time()-t_run:.0f} s.")
     design_ok = ok and fits and not bad
     print("\nRESULT: " + ("PASS: conditions met, no clearance violation, inside the outline" if design_ok else "FAIL: see the lines above"))
-    json.dump(dict(values=dict(zip(NAMES, [float(v) for v in x])), inductors=sol, calibration=np.asarray(CAL["v"]).tolist(), loss_db=loss, conditions_met=ok,
+    json.dump(dict(values=dict(zip(NAMES, [float(v) for v in x])), values_drawn=vd, inductors=sol, calibration=np.asarray(CAL["v"]).tolist(), loss_db=loss, conditions_met=ok,
                    stage_outline_mm=[bx[2] - bx[0], bx[3] - bx[1]], clearance_violations=[[a, b, d] for a, b, d in bad], tolerance=tol, iterations=hist,
                    optimiser_seconds=LIMIT_S - BUDGET["left"], optimiser_calls=BUDGET["calls"], reflection=refl, z2_ohm=z2, z3_ohm=z3, r_load_ohm=R_L,
                    limits_dbc={f"{k}f": lim for k, r, lim in LIMITS}, harmonics_dbc={str(sc): [float(h) for h in harmonics(x, sc)] for sc in C_SCALES},
-                   paths_mm={k: [[round(px, 4), round(py, 4)] for px, py in p] for k, (p, w) in paths.items()}),
+                   field_calibration=json.load(open("data/stage05_field_calibration.json")), paths_mm={k: [[round(px, 4), round(py, 4)] for px, py in p] for k, (p, w) in paths.items()}),
               open("results/output_network_printed.json", "w"), indent=1)
     sys.exit(0 if design_ok else 2)

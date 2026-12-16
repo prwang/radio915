@@ -13,6 +13,8 @@ Datasheet: RDS(on) 2.1 ohm typ / 3.3 max (VGS 5 V, 0.05 A, 25 degC); ID 0.5 A co
 VDS 100 V; VGS 6 V max; VGS(th) 1.7 V typ; COSS 1.6 pF at 50 V, COSS(TR) 2.7 pF (0-50 V);
 CISS 7-8.4 pF; RG 4.8 ohm; RthJA 100 K/W, RthJB 91 K/W.
 """
+import json
+import os
 import numpy as np
 
 P_ANT_MIN, LOSS_DB = 0.631, 0.25        # +28.0 dBm at the antenna; output network + pads
@@ -28,7 +30,7 @@ Q_OSS, C_OSS_50, C_TR_50, V_SWING = 134e-12, 1.6e-12, 2.7e-12, 16.0
 C_OUT_LO, C_OUT_HI = C_TR_50, (Q_OSS - C_OSS_50 * (50.0 - V_SWING)) / V_SWING
 C_OUT = 0.5 * (C_OUT_LO + C_OUT_HI)     # design value; the network program carries the whole range
 L_DIE = 0.15e-9                         # die metal + bumps (drain-source loop): mid value of the footprint bound 0 ... 0.3 nH
-L_BOARD = 0.20e-9                       # board: 0.28 mm neck from the drain bump plus the spread into the drain pad (layout of output_network_printed.py)
+L_BOARD = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data/stage05_field_calibration.json")))["drain_nh"] * 1e-9      # board: drain bump to the node of CH, LF and T1 with its ground return, from the 3D field solution (src/em/stage05/ngsolve/calibrate.py)
 L_PKG = L_DIE + L_BOARD                 # series inductance between the intrinsic drain and the junction of CH, LF and T1
 GAMMA_V = 2 / np.sqrt(3)
 
@@ -89,7 +91,7 @@ if __name__ == "__main__":
     print(f"  carried as {L_DIE*1e9:.2f} nH, range 0 ... 0.3 nH: +/-j{w0*0.15e-9:.1f} ohm at f0, +/-j{3*w0*0.15e-9:.1f} ohm at 3f against R_L = {R_L:.0f} ohm")
     c_pad = 8.854e-12 * 2.65 * np.pi * (0.115e-3) ** 2 / 0.762e-3
     print(f"  bump pad to ground through the board: {c_pad*1e15:.1f} fF (negligible)")
-    print(f"  board between the drain bump and the junction of CH, LF and T1: {L_BOARD*1e9:.2f} nH (layout, replaced by the 3D model)")
+    print(f"  board between the drain bump and the junction of CH, LF and T1: {L_BOARD*1e9:.2f} nH (3D field solution)")
     print(f"  series inductance in the network program: L_PKG = {L_PKG*1e9:.2f} nH, range {(L_PKG-L_DIE)*1e9:.2f} ... {(L_PKG+0.3e-9-L_DIE)*1e9:.2f} nH")
     print(f"Output capacitance for a 0 ... {V_SWING:.0f} V swing, bounded from QOSS = {Q_OSS*1e12:.0f} pC, COSS(50 V) = {C_OSS_50*1e12:.1f} pF, "
           f"COSS(TR) = {C_TR_50*1e12:.1f} pF:")

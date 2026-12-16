@@ -33,10 +33,10 @@ def z_cap(n, f):
     return np.interp(f, fr, m["r_ohm"]) + 1j * (w * (np.interp(f, fr, ind) - off) - 1 / (w * cap * 1e-12))
 
 
-def two_port(z, f):
-    """ABCD from P1 to P2 from the 8-port impedance matrix z at f [Hz], capacitors attached."""
+def two_port(z, f, zc=None):
+    """ABCD from P1 to P2 from the 8-port impedance matrix z at f [Hz], capacitors attached (or the impedances zc in their place)."""
     y = np.linalg.inv(z)
-    yt = y[:2, :2] - y[:2, 2:] @ np.linalg.solve(y[2:, 2:] + np.diag([1 / z_cap(n, f) for n in PORTS[2:]]), y[2:, :2])
+    yt = y[:2, :2] - y[:2, 2:] @ np.linalg.solve(y[2:, 2:] + np.diag([1 / q for q in (zc or [z_cap(n, f) for n in PORTS[2:]])]), y[2:, :2])
     return -yt[1, 1] / yt[1, 0], -1 / yt[1, 0], -(yt[0, 0] * yt[1, 1] - yt[0, 1] * yt[1, 0]) / yt[1, 0], -yt[0, 0] / yt[1, 0]
 
 

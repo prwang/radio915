@@ -75,7 +75,7 @@ def adapt(m, lay, run, lengths=None):
         u = np.ravel([nw.tolerances(f * 1e9, *q) for f, q in zip(F_ADAPT, v)])
         unit.append(u)
         return np.ravel(v) / unit[0]
-    sol, hist, ok = fem.adapt(m, F_ADAPT, quantity, 1.0, run, dict(lengths=lengths), model_code(), keep=dict(z_all=z_all, unit=unit), order=ORDER, goals=goals,
+    sol, hist, ok = fem.adapt(m, F_ADAPT, quantity, 1.0, run, dict(lengths=lengths or g.trim()), model_code(), keep=dict(z_all=z_all, unit=unit), order=ORDER, goals=goals, max_unknowns=2.5e6,
                               circles=[(x, y, g.PAR["via_drill_mm"] / 2) for x, y in lay["vias"]])
     for h, z in zip(hist, z_all):
         h["z"] = [[[c.real, c.imag] for c in q.ravel()] for q in z]
