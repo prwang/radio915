@@ -146,7 +146,7 @@ Slave mode therefore does not remove the risk; it changes a pause into wrong dat
 - **Nothing is computed while sending.** The packet is expanded into RAM first, 12 bytes per chip: 13 KB for 127 bytes of payload with 6 bytes of header at 1 chip per bit. One DMA block at the highest priority, no interrupt in the path.
 - **Settings.** MIDI = 0, MSSI = 0, transfer size 0 (unlimited), RDY not used, transmit only. The bit clock itself is not routed to a pin, so the slow clock pins do not matter. Data pin PA7 or PB5; PA12 and PB15 are slow.
 - **Detection.** The master has no underrun flag; the transmission-complete flag rises when the FIFO and the shifter run empty. If it rises before the end of the packet, firmware drops the packet and counts it.
-- The SPI errata listed in ES0587 concern the slave mode, mode faults and the end of a transfer; none reports gaps between frames of a master.
+- The nine SPI errata listed in ES0587 Rev 6 concern CRC, mode faults, the RDY pin, autonomous mode, the slave side and the end of a transfer; none is about gaps between the frames of a master.
 
 Open before adoption: pin assignment on the 48-pin Q package, which gives up pins to the converter; bench test of §3.7 (78 Mbit/s for 10 minutes with the video SPI busy, no early transmission-complete flag, IF phase checked against the reference); measured jitter with the converter on and off. Stock: checked in the browser by the owner, 16 December 2026.
 
