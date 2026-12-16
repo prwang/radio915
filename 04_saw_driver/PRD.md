@@ -38,7 +38,7 @@ The drive level comes from `final_stage_drive.py`, a harmonic balance on the EPC
 
 | Ref | Part | Start values | Level |
 |---|---|---|---|
-| FL1 | **RFMi SF2098H** SAW, 902–928 MHz, 2 dB, 50 Ω, 2.0 × 1.6 mm (Mouser listing; 52,747 in stock, Active). Input power rating, passband ripple and rejection at 1830 / 2745 MHz to be read from its datasheet (04-DAT-1) | — | −1.5 → −3.5 dBm |
+| FL1 | **RFMi SF2098H** SAW, 902–928 MHz, 2 dB, 50 Ω, 2.0 × 1.6 mm (Mouser listing; 52,747 in stock, Active). Datasheet (RFM edition of 9/20/11): loss 2.0 dB typical, 3.0 dB maximum; ripple 0.8 dB typical, 1.5 dB maximum; input +15 dBm maximum in the passband; attenuation minimum / typical 40 / 55 dB at 10–857.5 MHz, 35 / 48 dB at 857.5–882.5 and 970–1005 MHz, 45 / 52 dB at 1005–1110 MHz, 30 / 35 dB at 1110–3000 MHz (covers 1830 and 2745 MHz). Nothing is guaranteed at 882.5–902 and 928–970 MHz. Confirm against the current RFMi edition (04-DAT-1) | — | −1.5 → −3.5 dBm |
 | U8 | GRF2013 driver on +3.0 V RF, 15–40 mA set by `DRV_TRIM` | 100 pF DC blocks, bias choke and decoupling per the 700–900 MHz tune note, series resistor at VENABLE per the datasheet curves | −3.5 → +14.1 dBm (up to +15.4 dBm hot); about 20 dB small-signal expected, 17.6–18.9 dB needed compressed (19.2–20.5 dB with a maximum-loss mixer) |
 | M2 | π footprint at the output, fitted as a through (0 Ω, no shunts) | — | For an output match only if 04-MEAS-1 shows one is needed |
 
