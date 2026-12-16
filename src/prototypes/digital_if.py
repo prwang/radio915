@@ -78,7 +78,7 @@ def stream(rc=1.0, order=4, table=False):
         return x, modulate(AMP * np.real(x * 1j ** (np.arange(n) % 4)), *f)
     t = np.arange(k)
     seg = {(q, d): modulate(AMP * np.cos(np.pi / 2 * (q + d * (t + 1) / k + t)), *f) for q in range(4) for d in (-1, 1)}
-    q0 = np.concatenate([[0], np.cumsum(c)[:-1]]) % 4
+    q0 = (np.concatenate([[0], np.cumsum(c)[:-1]]) + k * np.arange(len(c))) % 4    # data phase and IF phase at the start of the chip
     return x, np.concatenate([seg[q, d] for q, d in zip(q0, c)])
 
 
@@ -113,6 +113,15 @@ def chain(label, x, v, ch, rc=1.0, filt=True, saws=1, leak=True):
             return 10 * math.log10((cs[np.searchsorted(g, a + w)] - cs[np.searchsorted(g, a)]).max() + 1e-30)
         out.append((100 * P[band].sum(), 100 * math.sqrt(e), max(peak(.1, 815, 902), peak(.1, 928, 1015)) - peak(.1, 902, 928), peak(1, 960, 1240)))
     print(f"{label:50s} {ch:.0f} " + " |".join(f"{a:6.1f}{b:6.1f}{c:7.1f}{d:8.1f}" for a, b, c, d in out))
+
+
+def set_rate(fs):
+    """Bit rate in Mbit/s, IF at a quarter of it, exact values of the same LC design (F0_BW, 50 ohm)."""
+    global FS, IF, LS, CS, LP, CP
+    FS, IF = fs, fs / 4
+    g, dw, w0 = math.sqrt(2), 2e6 * math.pi * F0_BW, 2e6 * math.pi * IF
+    LS, CP = g * R0 / dw, g / (R0 * dw)
+    CS, LP = 1 / (w0 ** 2 * LS), 1 / (w0 ** 2 * CP)
 
 
 if __name__ == "__main__":
@@ -155,3 +164,13 @@ if __name__ == "__main__":
         chain(f"order {o}, no LC, 1 SAW", *stream(order=o), 915., filt=False)
     chain("order 4 from 8 stored segments, LC, 2 SAW", *stream(table=True), 915., saws=2)
     chain("order 4, 2 Mchip/s, LC, 2 SAW", *stream(rc=2.0), 915., rc=2.0, saws=2)
+
+    print("\nSlower streams, IF at a quarter of the bit rate, exact LC values, LO leakage as above")
+    for fs in (75.0, 50.0):
+        set_rate(fs)
+        print(f"{fs:.0f} Mbit/s, IF {IF:.2f} MHz: series {LS*1e6:.2f} uH + {CS*1e12:.1f} pF, shunt {LP*1e9:.1f} nH || {CP*1e12:.0f} pF")
+        x, v = stream()
+        for c in chs:
+            for k in (1, 2):
+                chain(f"order 4, LC, {k} SAW, {fs:.0f} Mbit/s", x, v, c, saws=k)
+        chain(f"8 stored segments, LC, 2 SAW, {fs:.0f} Mbit/s", *stream(table=True), 915., saws=2)

@@ -73,10 +73,37 @@ Worst of 903, 915 and 927 MHz, with LO leakage included:
 1. **Drive level.** A 2.8 V stream through this filter puts 4.9 mA peak into the mixer: −9.4 dBm at RF against −1.5 dBm in PRD 03. The driver then needs 25.5 dB with one SAW and 27.5 dB with two; about 20 dB is expected, so **7.5 dB are missing**. At 9 mA peak, the drive of PRD 03, 2.3 dB are still missing with two SAWs. Levers: a stronger or differential logic buffer, a larger IF amplitude, higher inductor Q, more driver gain.
 2. **LO leakage.** +10 dBm at the mixer and 42 dB of isolation give −32 dBm, −22.6 dBc before the SAWs, and no offset trim can remove it. It is in the results of §3.2. The SAW attenuation at 890 and 941–952 MHz is interpolated, not guaranteed.
 3. **VCO range.** 878 to 952 MHz, against a computed window of 881 to 962 MHz for a typical varactor (`vco_tank.py`): the tank must be re-centred and widened.
-4. **Bit source.** The STM32G431 is not expected to stream 100 Mbit/s (its SPI limit is about 75 Mbit/s from memory; to be read in DS12589). Eight stored one-chip segments of 100 bits, without carrying the modulator's state across chips, give an error vector of 4.4 %, against 1.1 % for a modulator that runs continuously.
+4. **Bit source.** The STM32G431 cannot supply 100 Mbit/s from its SPI; §3.5 gives what it can do.
 5. **Not in the model:** clock jitter, mixer compression, SAW ripple and group delay, the real driver and final. A hard limiter probably overstates the mirrored image.
 
 Pulling of the VCO by the final should fall greatly, because the two are 25 MHz apart; not calculated.
+
+### 3.5 The stream from the STM32G431
+
+SPI clock limits, ST DS12589 Rev 6, Table 83, 2.7 to 3.6 V, voltage range 1 (the rail is 2.8 V):
+
+| SPI mode | Maximum clock |
+|---|---|
+| Slave, sending (transmitter or full duplex) | **41 MHz**, and only to a receiver with zero set-up time |
+| Slave, receiving only | 50 MHz |
+| Master, sending ("master transmitter" row, 1.71 to 3.6 V) | **50 MHz** |
+| Master ("master mode" row) | 75 MHz; the table does not say that it holds for sending |
+
+- **Master or slave.** The MCU would be the master: it only sends, and the mixer needs no clock. Slave mode would serve only to take the bit clock from a cleaner source, and it is the slower one.
+- **Clock.** 75 MHz is the 150 MHz system clock divided by 2, made from the 26 MHz TCXO (26 / 13 × 75), so that the IF has the accuracy of the carrier. The datasheet gives 21 ps rms period jitter at 150 MHz, 0.14° at an 18.75 MHz IF; the jitter accumulated over longer times is not stated.
+- **Computing.** At 75 Mbit/s there are 2 processor cycles per bit: the delta-sigma loop cannot run live. The MCU can only replay stored bits: eight one-chip segments, chosen by the phase and the next chip, sent by DMA. Their joints raise the error vector (last column).
+
+Simulated with the LC filter of §3.1 re-centred, two SAWs, LO leakage, hard limiter, worst of 903, 915 and 927 MHz; limit −69.2 dBc/MHz:
+
+| Bit rate | IF | LC, exact values | Error vector | From 960 MHz up | Error vector with stored segments, 915 MHz |
+|---|---|---|---|---|---|
+| 100 Mbit/s | 25 MHz | §3.1 | 1.1 % | −71.5, passes | 4.4 % |
+| 75 Mbit/s | 18.75 MHz | 2.81 µH + 25.6 pF; 64.0 nH ∥ 1125 pF | 1.6 % | −66.6 at 927 MHz, fails by 2.6 dB; 903 and 915 MHz pass | 3.8 % |
+| 50 Mbit/s | 12.5 MHz | 2.81 µH + 57.6 pF; 144 nH ∥ 1125 pF | 3.6 % | −67.1 at 927 MHz, fails by 2.1 dB; 903 and 915 MHz pass | 8.0 % |
+
+At 75 Mbit/s the image of the 927 MHz channel is at 964.5 MHz, where the SAW attenuation is interpolated and not guaranteed.
+
+To keep 100 Mbit/s: the MCU writes bytes at 12.5 MHz to a parallel-load shift register clocked at 100 MHz. One more logic part and a 100 MHz clock; no part looked up, and the DMA rate to the port is not checked.
 
 ## 4. Next
 

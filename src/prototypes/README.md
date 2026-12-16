@@ -28,7 +28,7 @@ a quoted value without running anything.
 | `iq_combiner.py` | Lumped quarter-wave equivalent; image rejection formula | Wilkinson 12.30 nH / 2.46 pF / 100 Ω, printed alternative, 0.66 mm per degree, EVM from I/Q errors | PRD 03 §2; doc "Modulator" |
 | `dac_sample_rate.py` | Half-sine O-QPSK through a 12-bit zero-order-hold DAC, the STM32G431 op-amp and a 3rd-order Bessel filter; FFT over 2048 random chips | 8 Msps per channel at both chip rates, filter 3.0 MHz: error vector 0.9 % and image −51.7 dBc at 1 Mchip/s, 3.5 % and −44.2 dBc at 2 Mchip/s; op-amp slew 3.1 V/µs | PRD 07 §1, §2; PRD 03 §2 |
 | `fcc_psd.py` | Closed-form MSK spectrum, numerically integrated | PSD +4.9 dBm/3 kHz at +28 dBm and 1 Mchip/s; 6 dB bandwidth 820 kHz | PRD 07 §4; doc "Regulatory compliance" |
-| `digital_if.py` | Candidate, not the adopted design: one-bit band-pass delta-sigma stream at 100 Mbit/s, LC band-pass with inductor losses, one mixer, SAW at its guaranteed attenuation, hard-limiting final | IF 25 MHz; LC 2.7 µH + 15 pF, 36 nH ∥ 1100 pF; needs the LC filter and two SAWs; 7.5 dB of gain missing | `00_system/slim_front_end_study.md` |
+| `digital_if.py` | Candidate, not the adopted design: one-bit band-pass delta-sigma stream at 100 Mbit/s, LC band-pass with inductor losses, one mixer, SAW at its guaranteed attenuation, hard-limiting final | IF 25 MHz; LC 2.7 µH + 15 pF, 36 nH ∥ 1100 pF; needs the LC filter and two SAWs; 7.5 dB of gain missing; at 75 and 50 Mbit/s the 927 MHz channel misses the limit by 2.6 and 2.1 dB | `00_system/slim_front_end_study.md` |
 
 ## Inputs that are placeholders
 

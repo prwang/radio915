@@ -33,7 +33,7 @@ The only contract with the video MCU. The payload is opaque bytes: this firmware
 
 - **Transfer:** SPI slave with DMA. One chip-select frame carries one packet: length (1 byte), payload (1–127 bytes, the IEEE 802.15.4 maximum), CRC-16. While it receives, the STM32G431 returns a status word on MISO: free buffers, last packet accepted or rejected, transmitter state, fault flags.
 - **Flow control:** the video MCU sends only while `VID_READY` is high. `VID_READY` falls when no full buffer is free. A packet with a bad length or CRC is dropped, counted and reported in the status word.
-- **Rate:** the radio takes at most 1 Mbit/s at 1 Mchip/s and 2 Mbit/s at 2 Mchip/s without spreading, before preamble, header and any error correction. SPI clock start value 8 MHz.
+- **Rate:** the radio takes at most 1 Mbit/s at 1 Mchip/s and 2 Mbit/s at 2 Mchip/s without spreading, before preamble, header and any error correction. SPI clock start value 8 MHz. The STM32G431 as a slave allows 50 MHz receiving and 41 MHz when it also sends (DS12589 Rev 6, Table 83, at 2.7 V or more).
 - **Underrun:** with no packet waiting, the firmware ends the transmission with the TX-end sequence of §3. It never repeats old payload.
 - **Isolation:** nothing the video MCU sends can change the power, bias, frequency or PA state. Faults of §3 act without it.
 
