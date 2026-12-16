@@ -22,7 +22,8 @@ W = 2 * math.pi * F * 1e9
 RUN = runs.Run("cap0402_sheet")
 CODE = [os.path.abspath(__file__), c.__file__, os.path.join(HERE, "cap0402_geometry.py")]
 FIT = json.load(open(os.path.join(HERE, "cap0402/fit.json")))["parts"]
-PART = {"CH": "3.9", "C2": "2.4", "C3": "1.2", "C4": "2.4", "CB": "47", "CBY": "47"}     # CBY: no part number yet, the 47 pF body
+VAL = json.load(open(os.path.join(g.ROOT, g.PAR["network"])))["values"]
+PART = {**{n: f"{VAL[n + '_pF']:g}" for n in ("CH", "C2", "C3", "C4", "CB")}, "CBY": "47"}     # the design's values; CBY: no part number yet, the 47 pF body
 BOARD = {"Murata": dict(c.FIX), "ours": dict(c.FIX, h_mm=g.H_SUB, er=g.ER, tand=g.TAND, z0_ohm=50.0)}
 
 
