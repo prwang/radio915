@@ -171,7 +171,7 @@ The stream has two levels, so multiplying by it needs no linear mixer: a switch 
 
 **Bit rate is the main lever.** The SAW passes 26 MHz, which is 52 million real samples per second. By rate-distortion theory 78, 156 and 182 Mbit/s can hold the passed noise at best about 9, 18 and 21 dB below the signal, whatever the search. The IF decides where image and noise fall: the best is 25 or 32 MHz for most channels.
 
-**What the STM32U545 can send.** The plain SPI ends at 80 MHz. The OCTOSPI can send on one line at both clock edges (RM0456 chapter 28): up to 100 MHz of clock at 2.7 V or more with a quarter-cycle output delay (DHQC, prescaler not 0; DS14216 Table 129). 26 MHz / 2 × 28 = 364 MHz, / 2 = 182 MHz of kernel clock (up to 200 MHz is allowed for the OCTOSPI only), / 2 = 91 MHz: **182 Mbit/s**. Table 129 was measured in quad and octal mode. The FIFO has 32 bytes, 1.4 µs; a chip takes 23 bytes of RAM. That the stream runs without a gap is not checked in the manual: bench test.
+**What the STM32U545 can send.** The plain SPI ends at 80 MHz. The OCTOSPI can send on one line at both clock edges (RM0456 chapter 28): up to 100 MHz of clock at 2.7 V or more with a quarter-cycle output delay (DHQC, prescaler not 0; DS14216 Table 129). 26 MHz / 2 × 28 = 364 MHz, / 2 = 182 MHz of kernel clock (up to 200 MHz is allowed for the OCTOSPI only), / 2 = 91 MHz: **182 Mbit/s**. Table 129 was measured in quad and octal mode. The FIFO has 32 bytes, 1.4 µs; a chip takes 23 bytes of RAM. **The manual promises an uninterrupted clock for the SPI, not for the OCTOSPI**: chapter 28 does not say what the clock does between bytes of a write or when the FIFO runs empty. Only a bench test can show it.
 
 Result, two SAWs, highest 1 MHz from 960 MHz up, before / after the hard-limiting final, dBc/MHz; limit −69.2; bold = passes in both:
 
@@ -193,10 +193,27 @@ Result, two SAWs, highest 1 MHz from 960 MHz up, before / after the hard-limitin
 - One chip of history did not improve the score in a trial at 927 MHz and 156 Mbit/s; eight patterns per channel stay.
 - The balance of balun and switch is assumed to leave the LO at −25 dBc. Slow or unequal switch edges and clock jitter are not in the model.
 
-**Open: the switch itself.** A bit lasts 5.5 ns at 182 Mbit/s. The ADG919 (datasheet) needs 6.6 ns on and 6.5 ns off, rise and fall 6.1 ns typical, and 2.75 V at most: **too slow, and its supply is below our 2.8 V**. The function is an exclusive-OR of LO and stream, so a fast differential logic gate or an active (Gilbert) mixer with a logic-level data input does the same with edges well below 1 ns. No part looked up.
+**Open: the switch itself.** A bit lasts 5.5 ns at 182 Mbit/s. The ADG919 (datasheet) needs 6.6 ns on and 6.5 ns off, rise and fall 6.1 ns typical, and 2.75 V at most: **too slow, and its supply is below our 2.8 V**. The function is an exclusive-OR of LO and stream, so a fast differential logic gate or an active (Gilbert) mixer can do the same. RF switches with 2 ns edges exist (ADRF5020, HMC986A; search excerpts), but they need a negative supply or negative control voltages.
 
 **Ways to the top channels:** limit the channel plan to 921 MHz (the DTS rules do not ask for the whole band), a higher bit rate (312 Mbit/s still gives −65 at 927 MHz in a trial), less saturation in the final, or the LC filter of §3.1.
 
+### 3.9 Preferred direction: active mixer, LC filter, SPI at 78 Mbit/s
+
+The chain of §3.1 with an active mixer in place of the diode mixer. It avoids the two risks of §3.8, the fast switch and the OCTOSPI.
+
+| | Diode mixer (§3.1) | Sign switch (§3.8) | **Active mixer and LC** |
+|---|---|---|---|
+| Stream | SPI, 78 Mbit/s | OCTOSPI, 182 Mbit/s, gaps not excluded | **SPI, 78 Mbit/s, no gaps by the manual (§3.7)** |
+| Masks behind a limiting final, two SAWs | Pass from 903 to 927 MHz, 10 dB above 960 MHz | Fail at 924 and 927 MHz | **As the diode mixer: same patterns, same filter** (§3.3), if the mixer is linear enough |
+| LO at the mixer | +10 dBm | 0 to +13 dBm | −2 dBm (LT5560) |
+| IF power needed for −1.9 dBm at RF | +5.4 dBm, above its compression | None | −4.3 dBm at 2.4 dB of gain: 8.5 dB less than the filter can deliver, so a resistor in series with the MCU pin limits the current and hides the pin's own resistance |
+
+**Candidate: LT5560** (Analog Devices). From search excerpts of its product page and datasheet, **not read in the datasheet itself**: 0.01 MHz to 4 GHz, 2.7 to 5.3 V, 10 mA typical and 12 mA maximum at 3 V, LO −2 dBm, gain 2.4 dB and IIP3 +9 dBm at 900 MHz, an upconverting board for 850 to 935 MHz.
+
+- **LO stage.** The cascode of PRD 02 gives 0 to +2 dBm, so the +13 dBm stage (45 mW) would go. The mixer takes 30 mW. The tap to the PLL must then be re-sized, because it hangs on the +13 dBm line.
+- **Still two SAWs.** With one, 920 to 927 MHz fail, because of the image and not of the noise.
+- **To check before choosing it:** compression at −1.9 dBm of output (two SAWs, 20 dB of driver gain), LO leakage at the output, impedance and bias of the IF pins (the LC filter is then recalculated), 2.8 V against the 2.7 V minimum, lifecycle and stock by the live check (00 §4.3). Second candidate for the same check: MAX2671 (LO −10 dBm, 11.8 mA; its IF range must reach down to 15 MHz).
+
 ## 4. Next
 
-Decide between the digital IF and direct modulation: simulate direct modulation (error vector against the gain mismatch of the two modulation points), and test 78 Mbit/s from the SPI of an STM32U545 board find a fast sign switch for §3.8 and test the OCTOSPI at 182 Mbit/s; the owner decides whether 924 to 927 MHz are needed.
+Decide between the digital IF and direct modulation: simulate direct modulation (error vector against the gain mismatch of the two modulation points), and test 78 Mbit/s from the SPI of an STM32U545 board read the datasheets of the active mixers of §3.9 and recalculate level, LC filter and efficiency with one of them.
