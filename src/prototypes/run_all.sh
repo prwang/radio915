@@ -5,7 +5,7 @@
 set -e
 cd "$(dirname "$0")"
 mkdir -p results
-for s in microstrip epc2038_sizing epc2038_iv meander_inductor output_network_printed final_stage_drive efficiency_budget output_network_tuning vrm_spec pll_loop_filter vco_tank iq_combiner modulator_level dac_sample_rate fcc_psd digital_if digital_if_table digital_if_active; do
+for s in microstrip epc2038_sizing epc2038_iv meander_inductor output_network_printed final_stage_drive efficiency_budget output_network_tuning vrm_spec pll_loop_filter vco_tank iq_combiner modulator_level dac_sample_rate fcc_psd digital_if digital_if_table digital_if_active diode_ring digital_if_final; do
   echo "running $s.py"; timeout 45 python3 "$s.py" > "results/$s.txt"
 done
 for k in 78 156 182; do

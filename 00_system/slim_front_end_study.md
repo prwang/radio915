@@ -232,25 +232,74 @@ The chain of §3.1 with an active mixer in place of the diode mixer, driven thro
 - **Mixer candidates** (none in stock by the live check yet). MACA-242H+ (Mini-Circuits datasheet): a diode ring with an LO amplifier, 9.0 dB conversion loss at 900 MHz, LO −3 dBm, 5 V and up to 110 mA: too much power. MAX2671 (search excerpts): 2.7 to 5.5 V, 11.8 mA, but IF input 40 to 500 MHz, which our 15 MHz IF misses. LTC5562 (search excerpts): 2.7 to 3.6 V, about 15 mA, LO −4 to +2 dBm, gain about 1 dB. LT5578: not read. Datasheets other than Mini-Circuits' could not be fetched from here.
 - **Open:** the mixer part; the LO match; the PLL tap, which hangs on the +13 dBm line today.
 
-### 3.10 Preferred direction: logic buffer and diode mixer, SPI at 78 Mbit/s
+### 3.10 Design: 24 mA logic buffer switching a diode mixer, LO at +6 dBm, SPI at 78 Mbit/s
 
-`8 stored patterns → SPI, 78 Mbit/s → logic buffer on +3.0 V → LC band-pass → MCA1-24LH+ → SAW → SAW → driver → final`
+Owner's decision, 18 December 2026, for this study (branch `slim-synth-mod`): this is the design of the digital IF. The PRDs are not changed by it.
 
-The chain of §3.1 to §3.3 with one change: a logic buffer that can source and sink 24 mA, on the +3.0 V RF rail, drives the LC filter instead of the MCU pin. The MCU pin then only drives the buffer's input, and the buffer's 3.0 V swing gives 0.6 dB more than the pin's 2.8 V. Everything else is as in §3.1 to §3.3: IF 15 MHz, 2.4 µH + 47 pF and 100 nH ∥ 1100 pF, 8 stored patterns at amplitude 1.0, LO side per channel, two SAWs; all channels from 903 to 927 MHz pass behind a hard-limiting final (§3.3). Program `digital_if_table.py`.
+`8 stored patterns → SPI, 78 Mbit/s → 24 mA logic buffer on +3.0 V → series resistor → LC band-pass → MCA1-24LH+ → SAW → SAW → driver → final`
+`LO stage at +6.3 dBm → 0.3 dB of line and PLL tap → mixer LO port at +6 dBm`
 
-| | Result |
+Programs: `diode_ring.py` (ngspice), `digital_if_final.py`; outputs `results/diode_ring.txt`, `results/digital_if_final.txt`.
+
+**The IF switches the diodes.** The buffer drives the LC filter hard enough that the filtered IF current, not the LO, switches the ring: the ring then passes the LO with its sign set by the IF, and the output follows the LO level. The buffer is held at its 24 mA rating by a source of 29.4 Ω (buffer and series resistor); at 15 MHz the mixer then sees 1.16 V open circuit from 33 Ω, and the ring takes 22 mA peak.
+
+| LO at the mixer, dBm | −6 | −3 | 0 | +3 | +6 | +10 | +13 |
+|---|---|---|---|---|---|---|---|
+| Output at 915 MHz, dBm (generic ring model) | −11.9 | −8.9 | −6.0 | −3.2 | −0.7 | +0.9 | +1.3 |
+
+Below about +3 dBm the output is the LO less 6 dB; above it the IF current can no longer switch the larger LO current and the output saturates. The ring is a generic Schottky model (Broadcom's published HSMS-282x parameters): as an ordinary mixer it gives 6.0 dB of conversion loss where the MCA1-24LH+ datasheet gives 7.26 dB, so 1.26 dB is taken off its outputs.
+
+**Design values**
+
+| Item | Value |
 |---|---|
-| Current out of the buffer | 14.1 mA peak at the IF |
-| Into the mixer | 11.0 mA peak, just below its 1 dB compression at 11.2 mA |
-| Level at RF | −2.4 dBm |
-| Driver gain, two SAWs | **0.5 dB short** of the 20 dB expected (04-DAT-1 reads the real gain) |
-| Buffer supply | about 13 mW from the rail, 15 mW from the cell |
-| Battery-to-RF, 3.7 V cell | **50.3 %** (50.9 % now; the +13 dBm LO stage stays) |
+| LO at the mixer | **+6 dBm** (+6.2 dBm gives exactly the level the driver needs); LO stage at +6.3 dBm |
+| Mixer output | −2.0 dBm, after the 1.26 dB correction |
+| Gain budget, two SAWs at 2.0 dB, driver 20 dB | **−0.1 dB**: zero within the accuracy of the ring model |
+| Buffer | ±24 mA class on +3.0 V, 29.4 Ω total source (series resistor = 29.4 Ω less the buffer's own output resistance) |
+| LC filter | 2.4 µH + 47 pF in series, 100 nH ∥ 1100 pF across the mixer's IF port (§3.1) |
+| Product 3 IF away | −21.5 dBc at the mixer (in the mask check below) |
+| LO through the mixer | −34.0 dBc (L-R isolation 42 dB, datasheet) |
 
-- **Buffer part:** not chosen. It needs ±24 mA of output at 3.0 V and clean edges at 78 Mbit/s; the live check (00 §4.3) applies.
-- **Mixer part:** MCA1-24LH+ as in PRD 03; its stock is thin (255) and its datasheet names the MAC-24LH+ as replacement.
-- **Not tried yet: the buffer as the switch.** With enough IF current the filtered IF itself switches the diodes, the mixer passes the LO with a few dB of loss, and the level follows the LO instead of the IF. That could close the gain budget, and might let the LO stage run lower, but no datasheet gives the mixer in that mode: it needs a diode model or a bench measurement.
+**Masks**, IF port as a soft limiter fitted to the ring's 3-IF product, LO leakage, two SAWs at their guaranteed attenuation, hard-limiting final:
+
+| Channel, MHz | 903 | 909 | 915 | 920 | 921 | 924 | 927 |
+|---|---|---|---|---|---|---|---|
+| From 960 MHz up, after the final, dBc/MHz (limit −69.2) | −85.4 | −110.7 | −106.3 | −84.3 | −90.7 | −85.1 | −73.9 |
+| Outside 902–928 MHz, dB (limit −20) | −25.6 | −36.1 | −40.9 | −35.6 | −35.7 | −26.6 | −24.8 |
+| Error vector | 1.9 % | 2.0 % | 1.9 % | 1.9 % | 1.9 % | 2.0 % | 1.9 % |
+
+**Power budget**, design point (+28.0 dBm at the antenna, typical final, board 25 °C); loads and final from `efficiency_budget.py`, buck 90 %:
+
+| Load | Rail | mW on the rail | mW from the cell |
+|---|---|---|---|
+| TCXO + ADF4106 (incl. charge pump) | 2.8 V | 39.2 | 46.7 |
+| VCO + cascode | 2.8 V | 28.0 | 33.3 |
+| Bias references, final gate bias | 2.8 V | 8.4 | 10.0 |
+| LO stage, +6.3 dBm (44 % as at +13 dBm, start value) | 3.0 V | 9.7 | 10.8 |
+| Logic buffer, 24 mA peak at 15 MHz | 3.0 V | 22.9 | 25.5 |
+| Driver GRF2013, 25 mA | 3.0 V | 76.0 | 84.4 |
+| Charge-pump supply | V_PA | | 9.3 |
+| VRM control, protection, pull-ups | cell | | 2.0 |
+| **Overhead (everything but the final)** | | | **222** (zero-IF design: 236) |
+| Final through the VRM, 3.7 V cell | | | 1004 |
+
+| Cell | From the cell | Current | Battery-to-RF | Zero-IF design |
+|---|---|---|---|---|
+| 3.0 V | 1246 mW | 415 mA | **50.7 %** | 50.1 % |
+| 3.7 V | 1226 mW | 331 mA | **51.5 %** | 50.9 % |
+| 4.2 V | 1216 mW | 290 mA | **51.9 %** | 51.3 % |
+
+Outside the efficiency target (SYS-3, as the MCU of the PRDs): STM32U545 with its converter, about 21 mW at 2.8 V (typical, 160 MHz, peripherals off).
+
+**Open**
+
+1. **Measure the switched ring** on the MCA1-24LH+: output and 3-IF product against LO level with the buffer's IF. The design rests on a generic diode model.
+2. **Gain budget:** zero margin at the design point. The driver's real gain at 915 MHz on 3.0 V (04-DAT-1) decides it; the LO can go up to +10 dBm for about +1.6 dB more output at 10 mW more of LO stage.
+3. **Buffer part:** ±24 mA at 3.0 V with clean 78 Mbit/s edges; live check (00 §4.3).
+4. **LO stage at +6.3 dBm:** bias of Q2c, and the PLL tap re-sized for the lower level (−7 dBm at RFIN).
+5. **VCO range** 888 to 942 MHz (§3.5).
 
 ## 4. Next
 
-Decide between the digital IF and direct modulation: simulate direct modulation (error vector against the gain mismatch of the two modulation points), and test 78 Mbit/s from the SPI of an STM32U545 board choose the logic buffer of §3.10 and read the driver's gain, and design the LO match and the PLL tap of §3.9.
+Decide between the digital IF and direct modulation: simulate direct modulation (error vector against the gain mismatch of the two modulation points), and test 78 Mbit/s from the SPI of an STM32U545 board measure the switched ring and read the driver's gain (§3.10), and design the LO match and the PLL tap of §3.9.

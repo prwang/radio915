@@ -1,0 +1,28 @@
+Mixer, LO +6.0 dBm: -0.7 dBm out in the generic ring model, -2.0 dBm with the datasheet's 1.26 dB; the driver needs -1.9 dBm: margin -0.1 dB; 3-IF product -21.5 dBc
+  LO needed for -1.9 dBm with the correction: +6.2 dBm
+Buffer: 24 mA peak into 29.4 ohm (buffer and series resistor); the ring takes 22.2 mA peak
+IF port as tanh(g x / x_peak), g = 1.16 (3-IF product -21.5 dBc); LO through the mixer -34.0 dBc
+Columns: channel MHz | before the limiter: in band %, EVM %, outside 902-928 dB, from 960 MHz dBc/MHz | after it: the same
+buffer, LC, switched ring, 2 SAW                   903   98.6   2.1  -25.5  -106.8 |  99.2   1.9  -25.6   -85.4
+buffer, LC, switched ring, 2 SAW                   909   98.3   2.1  -42.2  -116.8 |  98.8   2.0  -36.1  -110.7
+buffer, LC, switched ring, 2 SAW                   915   98.3   2.1  -33.5  -113.9 |  98.8   1.9  -40.9  -106.3
+buffer, LC, switched ring, 2 SAW                   920   98.2   2.1  -31.2  -106.7 |  98.8   1.9  -35.6   -84.3
+buffer, LC, switched ring, 2 SAW                   921   98.2   2.1  -38.4   -92.8 |  98.8   1.9  -35.7   -90.7
+buffer, LC, switched ring, 2 SAW                   924   98.3   2.1  -27.9   -88.9 |  98.8   2.0  -26.6   -85.1
+buffer, LC, switched ring, 2 SAW                   927   98.6   2.1  -24.8   -78.2 |  99.1   1.9  -24.8   -73.9
+
+Power, design point (+28.0 dBm at the antenna, typical final, 25 C)
+  load                                             rail  mW on rail  mW from cell
+  TCXO + ADF4106 (incl. charge pump)              2.8 V        39.2          46.7
+  VCO + cascode buffer                            2.8 V        28.0          33.3
+  Bias references, final gate bias                2.8 V         8.4          10.0
+  LO stage, +6.3 dBm (was +13 dBm, 45 mW)         3.0 V         9.7          10.8
+  logic buffer, 24 mA peak at 15 MHz              3.0 V        22.9          25.5
+  driver GRF2013, 25 mA                           3.0 V        76.0          84.4
+  charge-pump supply                               V_PA                       9.3
+  VRM control, protection, pull-ups                cell                       2.0
+  overhead (everything but the final)                                       222.2   (zero-IF design: 236)
+  cell 3.0 V: final 1023 mW + overhead 222 mW = 1246 mW, 415 mA; battery-to-RF 50.7 % (zero-IF: 50.1 %)
+  cell 3.7 V: final 1004 mW + overhead 222 mW = 1226 mW, 331 mA; battery-to-RF 51.5 % (zero-IF: 50.9 %)
+  cell 4.2 V: final 994 mW + overhead 222 mW = 1216 mW, 290 mA; battery-to-RF 51.9 % (zero-IF: 51.3 %)
+  outside SYS-3: STM32U545 with its converter, about 21 mW at 2.8 V (typical at 160 MHz, peripherals off)

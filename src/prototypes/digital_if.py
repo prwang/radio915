@@ -83,7 +83,7 @@ def stream(rc=1.0, order=4, table=False):
     return x, np.concatenate([seg[q, d] for q, d in zip(q0, c)])
 
 
-def chain(label, x, v, ch, rc=1.0, filt=True, saws=1, leak=True, skew=0.0):
+def chain(label, x, v, ch, rc=1.0, filt=True, saws=1, leak=True, skew=0.0, ifshape=None):
     n = len(v) * OS
     f = np.fft.fftfreq(n, 1 / (FS * OS))
     w = np.repeat(v, OS)
@@ -92,6 +92,8 @@ def chain(label, x, v, ch, rc=1.0, filt=True, saws=1, leak=True, skew=0.0):
     V = np.fft.fft(w)
     if filt:
         V = V * lc(f)
+    if ifshape is not None:                                   # a nonlinear IF port, applied to the filtered IF waveform
+        V = np.fft.fft(ifshape(np.real(np.fft.ifft(V))))
     B = np.roll(V, -int(round(IF / (FS * OS) * n)))           # f = 0 is now the carrier
     ref = np.fft.fft(np.repeat(x, OS))
     band = np.abs(f) < 1.5 * rc
