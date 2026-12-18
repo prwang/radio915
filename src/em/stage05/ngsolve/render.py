@@ -60,7 +60,7 @@ fig.tight_layout(); fig.savefig(os.path.join(out, "stage05_em_layout.png"), dpi=
 import pyvista as pv
 sys.path.insert(0, HERE)
 import em
-m = em.start_mesh()[0].ngmesh
+m = em.start_model()[0].mesh.ngmesh
 pts = np.array([p.p for p in m.Points()])
 tri = {}
 for e in m.Elements2D():
