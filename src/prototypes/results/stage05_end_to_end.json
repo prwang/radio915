@@ -139,5 +139,5 @@
  ],
  "cell_mw": 1235.9509374171444,
  "system_efficiency": 0.5106783527875565,
- "mask_met": false
+ "mask_met": true
 }

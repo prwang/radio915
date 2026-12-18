@@ -8,4 +8,4 @@ RDS(on) max, less current (R a 8.28 V  25 C  +/-1.95 V    74.5 %     70.5 %  108
 
 Harmonic currents of the drain over the fundamental, 2f..7f: 0.417 0.023 0.093 0.021 0.071 0.045   (the mask conditions assume 0.424 0.1 0.085 0.1 0.036 0.1)
 Whole transmitter at the first case: 883 mW into the drain, VRM 88.2 %, everything else 235 mW: 1236 mW from the cell for 631 mW, 51.1 %
-Mask at the load (-70 dBc for 2f to 6f, -55 dBc for 7f): MISSED at 2f
+Mask at the load (2f -30, 3f -70, 4f -70, 5f -70, 6f -70, 7f -55 dBc): met

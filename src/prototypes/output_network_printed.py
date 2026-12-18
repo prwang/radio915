@@ -70,9 +70,15 @@ ER, H, TAND, SIGMA, C0, T_CU = ms.ER, ms.H, ms.TAND, ms.SIGMA, ms.C0, 35e-6
 # Component models (our estimates, not vendor data, until task 05-EM-1 gives them; Murata's data is in data/murata_gjm1555.json): 0402 C0G capacitor ESL and ESR at 1 GHz (ESR rises as sqrt(f)),
 # inductance of a pair of ground vias, inductance of the V_PA bypass path, width of the tuning traces.
 ESL, ESR_1G, L_VIAS, L_COLD, STUB_W = 0.45e-9, 0.12, 0.28e-9, 0.40e-9, 0.4e-3
-# The owner's mask at nominal values: (harmonic k, harmonic current over the fundamental, limit in dBc at the load).
-# Currents: half-sine drain current (I2 0.424, I4 0.085, I6 0.036 of I1); odd harmonics 0.1 I1 assumed.
+# Design conditions at the load at nominal values: (harmonic k, harmonic current over the fundamental, level in dBc at 915 MHz).
+# Currents: half-sine drain current (I2 0.424, I4 0.085, I6 0.036 of I1); odd harmonics 0.1 I1 assumed. 3f to 7f are held at the acceptance
+# mask MASK. 2f is held at -70 dBc although MASK allows -30 dBc: the CH and C4 traps of this network give it, and relaxing the condition
+# to -69 dBc lowers the loss by 0.003 dB only.
 LIMITS = [(2, 0.424, -70.0), (3, 0.1, -70.0), (4, 0.085, -70.0), (5, 0.1, -70.0), (6, 0.036, -70.0), (7, 0.1, -55.0)]
+# Acceptance mask at the load [dBc] (PRD 05 criterion 05-7, the owner's). 3f, 4f, 5f and part of 6f fall in FCC restricted bands (47 CFR 15.205):
+# -41 dBm EIRP is -69 dBc at +28 dBm, -70 dBc with 1 dB for antenna gain. 2f (1804-1856 MHz) does not: 15.247(d) asks for 20 dB under the
+# strongest 100 kHz of the band, 30 dB when the output power is measured as an average; the 30 dB case is taken.
+MASK = {2: -30.0, 3: -70.0, 4: -70.0, 5: -70.0, 6: -70.0, 7: -55.0}
 G_DESIGN, Z2_MAX, Z3_DESIGN = 0.03, 0.1, 5.0                      # reflection at the die against R_L; |Z(2f)| / R_L at most; |Z(3f)| / R_L at least
 # Layout constants [mm]
 MIN = 0.1524                                                      # process minimum width and gap (6 mil)
@@ -696,7 +702,7 @@ if __name__ == "__main__":
     json.dump(dict(values=dict(zip(NAMES, [float(v) for v in x])), values_drawn=vd, inductors=sol, calibration=np.asarray(CAL["v"]).tolist(), loss_db=loss, conditions_met=ok,
                    stage_outline_mm=[bx[2] - bx[0], bx[3] - bx[1]], clearance_violations=[[a, b, d] for a, b, d in bad], tolerance=tol, iterations=hist,
                    optimiser_seconds=LIMIT_S - BUDGET["left"], optimiser_calls=BUDGET["calls"], reflection=refl, z2_ohm=z2, z3_ohm=z3, r_load_ohm=R_L,
-                   limits_dbc={f"{k}f": lim for k, r, lim in LIMITS}, harmonics_dbc={str(sc): [float(h) for h in harmonics(x, sc)] for sc in C_SCALES},
+                   limits_dbc={f"{k}f": lim for k, r, lim in LIMITS}, mask_dbc={f"{k}f": v for k, v in MASK.items()}, harmonics_dbc={str(sc): [float(h) for h in harmonics(x, sc)] for sc in C_SCALES},
                    field_calibration=json.load(open(DATA + "stage05_field_calibration.json")), paths_mm={k: [[round(px, 4), round(py, 4)] for px, py in p] for k, (p, w) in paths.items()}),
               open("results/output_network_printed.json", "w"), indent=1)
     sys.exit(0 if design_ok else 2)

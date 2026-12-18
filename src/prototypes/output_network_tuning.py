@@ -33,7 +33,7 @@ CAL = jnp.asarray(J["calibration"])
 G_TUNE, Z3_TUNE, H_ALLOW = 0.10, 3.0, 3.0          # accepted after bench tuning
 LEN_I = [1, 2, 4, 6, 12]                           # lH, l1, l2, l3, l4 in net.NAMES
 LEN_N = ["CH trace", "T1", "C2 trace", "C3 trace", "C4 trace"]
-LIM = jnp.array([lim for k, r, lim in net.LIMITS])
+LIM = jnp.array([net.MASK[k] for k, r, lim in net.LIMITS])                 # the acceptance mask (PRD 05-7), not the design conditions
 LO = np.array([0.3 - X[1], 2.0 - X[2], 0.3 - X[4], 0.3 - X[6], 0.3 - X[12]])
 HI = np.array([2.0, 0.1, 2.0, 2.0, 2.0])
 

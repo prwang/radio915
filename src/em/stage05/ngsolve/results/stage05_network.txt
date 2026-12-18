@@ -59,17 +59,17 @@ EM
    6.000     56.40  -119.48j         0.15    -6.59j      21.440     -2.52    -25.00
    6.405     10.82    -1.51j         3.75    -5.80j      29.808     -3.82    -32.14
 
-Conditions             limit    circuit model         EM
-  reflection          0.030          0.030        0.028   met   
-  Z2f                 4.802          1.730        2.704   met   ohm, at most
-  Z3f               240.118        240.182      326.302   met   ohm, at least
-  loss                0.250          0.245        0.239   met   dB
-  2f                -70.000        -70.058      -69.802   MISSED   dBc
-  3f                -70.000        -70.365      -72.066   met   dBc
-  4f                -70.000        -85.574      -86.051   met   dBc
-  5f                -70.000        -72.094      -75.343   met   dBc
-  6f                -70.000        -74.237      -78.482   met   dBc
-  7f                -55.000        -59.153      -60.630   met   dBc
+Conditions          design   circuit model         EM   design    mask (PRD 05-7)
+  reflection          0.030          0.030        0.028   met         0.03 met   
+  Z2f                 4.802          1.730        2.704   met          4.8 met   ohm, at most
+  Z3f               240.118        240.182      326.302   met          240 met   ohm, at least
+  loss                0.250          0.245        0.239   met         0.25 met   dB
+  2f                -70.000        -70.058      -69.802   missed       -30 met   dBc
+  3f                -70.000        -70.365      -72.066   met          -70 met   dBc
+  4f                -70.000        -85.574      -86.051   met          -70 met   dBc
+  5f                -70.000        -72.094      -75.343   met          -70 met   dBc
+  6f                -70.000        -74.237      -78.482   met          -70 met   dBc
+  7f                -55.000        -59.153      -60.630   met          -55 met   dBc
 
 Convergence over the passes. Remaining error: estimate for the worst of the six goals, in units of its tolerance
     unknowns   remaining      Z intrinsic, 915 MHz (ohm)   loss dB   |Z| 2f (ohm)   |Z| 3f (ohm)

@@ -18,8 +18,8 @@ Die and bump inductance bounded from the 0.9 x 0.9 mm footprint (bumps at 0.45 m
   bump pair (drain next to source): 0.11 nH; lateral path on the die: at most 0.14 nH; sum at most 0.25 nH
   carried as 0.15 nH, range 0 ... 0.3 nH: +/-j0.9 ohm at f0, +/-j2.6 ohm at 3f against R_L = 48 ohm
   bump pad to ground through the board: 1.3 fF (negligible)
-  board between the drain bump and the junction of CH, LF and T1: 0.20 nH (layout, replaced by the 3D model)
-  series inductance in the network program: L_PKG = 0.35 nH, range 0.20 ... 0.50 nH
+  board between the drain bump and the junction of CH, LF and T1: 0.33 nH (3D field solution)
+  series inductance in the network program: L_PKG = 0.48 nH, range 0.33 ... 0.63 nH
 Output capacitance for a 0 ... 16 V swing, bounded from QOSS = 134 pC, COSS(50 V) = 1.6 pF, COSS(TR) = 2.7 pF:
   2.70 ... 4.98 pF; design value 3.84 pF +/-30 %; reactance 45.3 ohm at f0, 15.1 ohm at 3f; R_L w0 C_OUT = 1.06
   The network program carries both ranges.

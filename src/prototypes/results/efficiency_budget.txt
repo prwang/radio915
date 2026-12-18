@@ -45,5 +45,5 @@ TPS63070 efficiency read from TI Figure 13 (V_OUT = 9 V, about 110 mA): 86.5 % a
   drive 50 mW (17.0 dBm, gain 11.3 dB): driver 148 mW (49 mA), overhead 316 mW, break-even eta_d x eta_vrm 70.6 %
   drive 60 mW (17.8 dBm, gain 10.5 dB): driver 177 mW (59 mA), overhead 348 mW, break-even eta_d x eta_vrm 73.2 %
 
-4. With the output network as computed (results/output_network_printed.json: loss 0.210 dB instead of the 0.25 dB allowance), same drain efficiency and drive as the design point:
-  battery-to-RF 50.5 % at a 3.0 V cell, 51.3 % at a 3.7 V cell, 51.7 % at a 4.2 V cell
+4. With the output network as computed (results/output_network_printed.json: loss 0.245 dB instead of the 0.25 dB allowance), same drain efficiency and drive as the design point:
+  battery-to-RF 50.1 % at a 3.0 V cell, 50.9 % at a 3.7 V cell, 51.4 % at a 4.2 V cell

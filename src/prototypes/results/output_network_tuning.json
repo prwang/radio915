@@ -7,12 +7,12 @@
  },
  "lengths_alone_cover": {
   "c_out_pf": [
-   3.024365234375,
-   4.552880859374999
+   2.713330078125,
+   4.819482421874998
   ],
   "c_out_pct": [
-   -21.189179560260595,
-   18.641846498371308
+   -29.294330211726393,
+   25.589118485341977
   ],
   "die_inductance_nh": [
    0.0,
@@ -48,7 +48,7 @@
    "mismatch_db": 0.003909040965308362,
    "z2_ohm": 1.730357260053202,
    "z3_ohm": 240.18172344476181,
-   "worst_harmonic": "2f -70.1 dBc (-0.1 dB)",
+   "worst_harmonic": "3f -70.4 dBc (-0.4 dB)",
    "tuning": "none needed",
    "lengths_mm": [
     0.0,
@@ -82,7 +82,7 @@
    "mismatch_db": 0.0005339080391647676,
    "z2_ohm": 3.84129440430519,
    "z3_ohm": 79.06282852806044,
-   "worst_harmonic": "2f -69.5 dBc (+0.5 dB)",
+   "worst_harmonic": "5f -73.2 dBc (-3.2 dB)",
    "tuning": "CH trace -0.08 mm, T1 -0.27 mm, C2 trace -0.18 mm, C3 trace -0.03 mm",
    "lengths_mm": [
     -0.0808351288869607,
@@ -99,7 +99,7 @@
    "mismatch_db": 0.013823813497388952,
    "z2_ohm": 1.742792357283637,
    "z3_ohm": 93.59295565684525,
-   "worst_harmonic": "2f -70.0 dBc (+0.0 dB)",
+   "worst_harmonic": "5f -73.1 dBc (-3.1 dB)",
    "tuning": "CH trace -0.04 mm, T1 -0.08 mm, C2 trace -0.14 mm, C3 trace -0.01 mm",
    "lengths_mm": [
     -0.03647560225999736,
@@ -116,7 +116,7 @@
    "mismatch_db": 0.01690826899143304,
    "z2_ohm": 1.7180858505385692,
    "z3_ohm": 350.85968826985214,
-   "worst_harmonic": "2f -70.1 dBc (-0.1 dB)",
+   "worst_harmonic": "3f -70.4 dBc (-0.4 dB)",
    "tuning": "none needed",
    "lengths_mm": [
     0.0,
@@ -133,23 +133,23 @@
    "mismatch_db": 0.09907515697178078,
    "z2_ohm": 1.767705073851716,
    "z3_ohm": 42.28076571354069,
-   "worst_harmonic": "2f -69.5 dBc (+0.5 dB)",
-   "tuning": "CH 3 -> 2.2 pF, then CH trace +1.53 mm, T1 -1.54 mm, C2 trace +0.31 mm",
+   "worst_harmonic": "5f -74.5 dBc (-4.5 dB)",
+   "tuning": "CH 3 -> 2.4 pF, then CH trace +0.41 mm, T1 -1.02 mm, C2 trace +0.02 mm, C4 trace -0.58 mm",
    "lengths_mm": [
-    1.525368353704287,
-    -1.5439442602407392,
-    0.3073518652324941,
-    0.0004296669107495744,
-    0.002581624158811632
+    0.40705242936430974,
+    -1.0178230317464092,
+    0.01675252304287867,
+    0.00018107400994213748,
+    -0.5831395704512771
    ],
    "capacitor": [
     "CH",
-    2.2
+    2.4
    ],
    "tuned": {
-    "reflection": 0.08834618074940671,
-    "z2_ohm": 1.2888895604952084,
-    "z3_ohm": 144.07069714379261,
+    "reflection": 0.0952347468160183,
+    "z2_ohm": 4.802356571451968,
+    "z3_ohm": 144.07069714355475,
     "worst_harmonic": "3f -67.0 dBc (+3.0 dB)"
    }
   },
@@ -160,9 +160,24 @@
    "z2_ohm": 1.6944480099611832,
    "z3_ohm": 63.87735659107491,
    "worst_harmonic": "5f -67.7 dBc (+2.3 dB)",
-   "tuning": "not restored by the lengths or by one capacitor change",
-   "lengths_mm": null,
-   "capacitor": null
+   "tuning": "C3 2.2 -> 1.2 pF, then CH trace +0.23 mm, T1 -0.81 mm, C2 trace +1.59 mm, C3 trace -0.27 mm, C4 trace -0.91 mm",
+   "lengths_mm": [
+    0.23205928121260264,
+    -0.8113513239910246,
+    1.5949259682590302,
+    -0.2700787914898143,
+    -0.9141755847897978
+   ],
+   "capacitor": [
+    "C3",
+    1.2
+   ],
+   "tuned": {
+    "reflection": 0.10000000000000078,
+    "z2_ohm": 4.802356571451928,
+    "z3_ohm": 187.56001458690622,
+    "worst_harmonic": "3f -67.0 dBc (+3.0 dB)"
+   }
   },
   {
    "case": "4.98 pF with 0.3 nH",
@@ -170,10 +185,25 @@
    "mismatch_db": 0.10006363243886927,
    "z2_ohm": 4.0404246347268,
    "z3_ohm": 31.007863424725382,
-   "worst_harmonic": "2f -68.7 dBc (+1.3 dB)",
-   "tuning": "not restored by the lengths or by one capacitor change",
-   "lengths_mm": null,
-   "capacitor": null
+   "worst_harmonic": "5f -75.5 dBc (-5.5 dB)",
+   "tuning": "CH 3 -> 2.2 pF, then CH trace +0.84 mm, T1 -1.49 mm, C2 trace +0.02 mm, C4 trace -1.23 mm",
+   "lengths_mm": [
+    0.8418803145653485,
+    -1.489109953501794,
+    0.020859856640898976,
+    0.00017037447411000098,
+    -1.226810477005694
+   ],
+   "capacitor": [
+    "CH",
+    2.2
+   ],
+   "tuned": {
+    "reflection": 0.0912266678083789,
+    "z2_ohm": 4.8023565984159555,
+    "z3_ohm": 144.07069224485193,
+    "worst_harmonic": "3f -67.0 dBc (+3.0 dB)"
+   }
   },
   {
    "case": "2.70 pF with 0 nH",
@@ -182,9 +212,24 @@
    "z2_ohm": 0.5672493703796028,
    "z3_ohm": 36.26324609164969,
    "worst_harmonic": "5f -66.4 dBc (+3.6 dB)",
-   "tuning": "not restored by the lengths or by one capacitor change",
-   "lengths_mm": null,
-   "capacitor": null
+   "tuning": "C3 2.2 -> 1.2 pF, then CH trace +0.66 mm, T1 -0.22 mm, C2 trace +1.59 mm, C3 trace -0.31 mm, C4 trace -0.52 mm",
+   "lengths_mm": [
+    0.6568795734916659,
+    -0.2158074310718351,
+    1.594737298475669,
+    -0.3070029155641436,
+    -0.5225865026744456
+   ],
+   "capacitor": [
+    "C3",
+    1.2
+   ],
+   "tuned": {
+    "reflection": 0.10000000000001236,
+    "z2_ohm": 4.5861021993597655,
+    "z3_ohm": 144.0706971433613,
+    "worst_harmonic": "3f -67.0 dBc (+3.0 dB)"
+   }
   }
  ]
 }

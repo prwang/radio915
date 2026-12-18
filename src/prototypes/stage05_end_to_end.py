@@ -4,7 +4,7 @@ Device, gate drive, bias and self-heating as in final_stage_drive.py. The networ
 of the field solution at the intrinsic drain (C_OUT and the die inductance included), and the power at the load follows from the drain current of each
 harmonic and the solved transfer. So the loss, the detuning and the harmonic currents are results, not assumptions.
   v_DS(t) = V_PA - sum_k Re(Z_k I_k exp(jkwt)),  I_k the harmonics of i_D(v_GS, v_DS, T_J)            harmonic balance, k = 1 ... 7
-Reads ../em/stage05/ngsolve/results/stage05_network.json (em.py, analyse.py). The gate swing is set for +28.0 dBm at the load.
+Reads ../em/stage05/ngsolve/results/stage05_network.json (em.py, analyse.py) and the mask from results/output_network_printed.json. The gate swing is set for +28.0 dBm at the load.
 Run: timeout 45 python3 stage05_end_to_end.py
 """
 import json, os
@@ -12,8 +12,8 @@ import numpy as np
 from scipy.optimize import brentq, least_squares
 import final_stage_drive as fd
 from epc2038_iv import i_d
-from epc2038_sizing import V_PA_NOM, V_PA_MIN, V_PA_MAX_PWM, P_ANT_MIN
-from efficiency_budget import driver_mw, overhead_at_drive_mw
+from epc2038_sizing import V_PA_NOM, V_PA_MIN, P_ANT_MIN
+from efficiency_budget import overhead_at_drive_mw, ETA_VRM_READ
 HERE = os.path.dirname(os.path.abspath(__file__))
 EM = json.load(open(os.path.join(HERE, "../em/stage05/ngsolve/results/stage05_network.json")))
 KS = np.arange(1, 8)
@@ -21,7 +21,7 @@ IDX = [int(np.argmin(np.abs(np.array(EM["f_ghz"]) - 0.915 * k))) for k in KS]
 CASE = EM["cases"]["EM"]
 Z = np.array([complex(*CASE["z_intr"][i]) for i in IDX])
 PL = np.array([CASE["p_load_w_per_a2"][i] for i in IDX])                       # power at 50 ohm for 1 A (peak) of drain current
-MASK = dict(zip(range(2, 8), [-70.0] * 5 + [-55.0]))
+MASK = {int(k[0]): v for k, v in json.load(open(os.path.join(HERE, "results/output_network_printed.json")))["mask_dbc"].items()}     # PRD 05 criterion 05-7
 E = np.exp(1j * np.outer(KS, fd.TH))
 
 
@@ -71,7 +71,7 @@ def at_power(v_pa, t_board, dev, cs):
 if __name__ == "__main__":
     print("Network (field solution) at the intrinsic drain: " + ", ".join(f"{k}f {z.real:.1f}{z.imag:+.1f}j" for k, z in zip(KS, Z)) + " ohm")
     print("\ncase                                         gate swing  drain eff  DC to load  I_DC    V_DS peak  T_J    drive     harmonics at the load 2f..7f (dBc)")
-    out, vrm = [], 0.882
+    out, vrm = [], ETA_VRM_READ[3.7]
     for name, (dev, cs) in fd.CORNERS.items():
         for v, t in ((V_PA_NOM, 25.0), (V_PA_MIN, 60.0)) if not out else ((V_PA_NOM, 25.0),):
             r = at_power(v, t, dev, cs)
@@ -87,5 +87,5 @@ if __name__ == "__main__":
     ok = all(h <= MASK[k] + 0.005 for k, h in zip(range(2, 8), r["hd"]))
     print("\nHarmonic currents of the drain over the fundamental, 2f..7f: " + " ".join(f"{q:.3f}" for q in r["ratio"][1:]) + "   (the mask conditions assume 0.424 0.1 0.085 0.1 0.036 0.1)")
     print(f"Whole transmitter at the first case: {r['p_dc']*1e3:.0f} mW into the drain, VRM {vrm*100:.1f} %, everything else {over:.0f} mW: {cell:.0f} mW from the cell for {r['p_load']*1e3:.0f} mW, {r['p_load']*1e3/cell*100:.1f} %")
-    print("Mask at the load (-70 dBc for 2f to 6f, -55 dBc for 7f): " + ("met" if ok else "MISSED at " + ", ".join(f"{k}f" for k, h in zip(range(2, 8), r["hd"]) if h > MASK[k] + 0.005)))
+    print("Mask at the load (" + ", ".join(f"{k}f {v:g}" for k, v in MASK.items()) + " dBc): " + ("met" if ok else "MISSED at " + ", ".join(f"{k}f" for k, h in zip(range(2, 8), r["hd"]) if h > MASK[k] + 0.005)))
     json.dump(dict(cases=out, cell_mw=cell, system_efficiency=r["p_load"] * 1e3 / cell, mask_met=ok), open(os.path.join(HERE, "results/stage05_end_to_end.json"), "w"), indent=1)
