@@ -1,12 +1,12 @@
 """One-bit digital IF with an active mixer (study 00_system/slim_front_end_study.md, section 3.9).
 
-Chain: 8 stored one-chip patterns, SPI at 78 Mbit/s, series resistor, LC band-pass, Mini-Circuits TC4-6TX+, LT5560 active mixer, SAW, SAW,
+Chain: 8 stored one-chip patterns, SPI at 78 Mbit/s, series resistor, LC band-pass, Mini-Circuits TC4-1WX+, LT5560 active mixer, SAW, SAW,
 driver, final.
 LT5560 datasheet (5560f, Linear Technology), upconverting at 900 MHz, VCC = 3 V, LO -2 dBm: conversion gain 2.4 dB, input 1 dB compression
 -2.8 dBm, IIP3 +9.0 dBm, LO-to-output leakage -41 dBm, 10 mA typical and 12 mA maximum; input port 28.5 ohm differential at 70 MHz
 (Table 2); each input pin sources up to 6 mA of DC current to ground.
-TC4-6TX+ datasheet (Mini-Circuits, Rev. C): impedance ratio secondary / primary 4, 1.5 to 600 MHz, insertion loss 0.69 dB at 3 MHz and
-0.65 dB at 50 MHz (typical table), 30 mA DC maximum, windings isolated, centre tap on the secondary. The mixer is on the primary, so the
+TC4-1WX+ datasheet (Mini-Circuits, Rev. D): impedance ratio secondary / primary 4, 3 to 800 MHz, insertion loss 0.83 dB at 10 MHz and
+0.88 dB at 100 MHz (typical table), 30 mA DC maximum, windings isolated, centre tap on the secondary. The mixer is on the primary, so the
 filter sees 4 x 28.5 = 114 ohm and the pin carries half the mixer's current. The stream drives one end of the secondary, the other end and
 the centre tap are grounded. Each mixer pin returns its DC current through a choke to the bias resistor R1.
 Filter: series arm L-C from the stream, shunt arm L || C across the secondary. Start point: the 50 ohm design of digital_if_table.py
@@ -24,7 +24,7 @@ import digital_if_table as T
 
 K, IF, AMP, SAWS = 78, 15, 1.0, 2          # Mbit/s, MHz, pattern amplitude, SAWs
 RL = 28.5                                  # ohm, LT5560 input, Table 2
-N2, T_LOSS = 4.0, 0.65                     # TC4-6TX+: impedance ratio, insertion loss in dB at the IF
+N2, T_LOSS = 4.0, 0.83                     # TC4-1WX+: impedance ratio, insertion loss in dB at the IF
 L_CHOKE = 3.3e-6                           # H, DC return of each mixer pin (E12; 311 ohm at 15 MHz against 28.5 ohm)
 GAIN, IP1DB, LO_OUT, ICC, VRF = 2.4, -2.8, -41.0, 10e-3, 3.0   # dB, dBm, dBm, A, V (LT5560 on the +3.0 V RF rail)
 R_PIN = 25.0                               # ohm, MCU pin (start value; DS14216 Table 96 bounds it at 50 ohm for 8 mA)
@@ -101,7 +101,7 @@ if __name__ == "__main__":
           f"({IP1DB} dBm); LO leakage {LO_OUT:.0f} dBm = {LO_OUT - p_out:.1f} dBc")
     v, rser, err, dl = design(p_in)
     ls, cs, lp, cp = v
-    print(f"Filter (stream side of the TC4-6TX+): series {ls*1e6:.2g} uH + {cs*1e12:.3g} pF, shunt {lp*1e9:.3g} nH || {cp*1e12:.4g} pF; series resistor {rser:.0f} ohm "
+    print(f"Filter (stream side of the TC4-1WX+): series {ls*1e6:.2g} uH + {cs*1e12:.3g} pF, shunt {lp*1e9:.3g} nH || {cp*1e12:.4g} pF; series resistor {rser:.0f} ohm "
           f"+ pin {R_PIN:.0f} ohm; shape error against the checked design {err:.2f} dB rms (weighted); level {dl:+.2f} dB")
     m = 20 * np.log10(np.abs(h(F, rser + R_PIN, *v)))
     p = F[m > m.max() - 3]

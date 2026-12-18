@@ -18,8 +18,8 @@ One task at a time: the task under "Now" is worked on, the others wait in this o
 - **F1. Smaller synthesizer and modulator** (branch `slim-synth-mod`, `00_system/slim_front_end_study.md`). The one-bit digital IF at 15 MHz, with
   8 stored patterns at 78 Mbit/s, an LC filter and two SAWs, meets the waveform and spectrum limits in simulation. It needs an STM32U545 (Q version, 2.8 V I/O) instead of the
   STM32G431. Preferred: LT5560 active mixer (LO −2 dBm) driven through a
-  TC4-6TX+ from an LC filter at 78 Mbit/s: all channels from 903 to 927 MHz pass behind a limiting final, 3.7 mA from the MCU pin, battery-to-RF 51.6 % at 3.7 V.
-  Open: the LO match, the PLL tap, status and stock of LT5560 and TC4-6TX+. Next: those; then
+  TC4-1WX+ from an LC filter at 78 Mbit/s: all channels from 903 to 927 MHz pass behind a limiting final, 3.7 mA from the MCU pin, battery-to-RF 51.6 % at 3.7 V.
+  Open: the LO match, the PLL tap, status and stock of the LT5560. Next: those; then
   simulate direct modulation of the VCO for comparison, test the SPI on a U545 board, then the owner chooses.
 - **B1. Stage 05 result on the new mesh.** The refinement is done (4.9 times fewer unknowns at the same error, PRD 05 task 05-EM-2). The production solve with the
   26-frequency sweep, its report and mesh pictures wait for the decision that the solver is settled (B4).

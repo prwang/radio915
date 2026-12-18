@@ -1,9 +1,9 @@
 LT5560: -1.9 dBm out needs -4.3 dBm in, 1.5 dB below its input 1 dB compression (-2.8 dBm); LO leakage -41 dBm = -39.1 dBc
-Filter (stream side of the TC4-6TX+): series 8.2 uH + 16 pF, shunt 220 nH || 470 pF; series resistor 200 ohm + pin 25 ohm; shape error against the checked design 0.75 dB rms (weighted); level -0.43 dB
+Filter (stream side of the TC4-1WX+): series 8.2 uH + 16 pF, shunt 220 nH || 470 pF; series resistor 200 ohm + pin 25 ohm; shape error against the checked design 0.75 dB rms (weighted); level -0.61 dB
   -3 dB 13.1 to 17.4 MHz; rejection at 7 / 10 / 20 / 25 / 35 MHz 26.5 / 14.9 / 10.3 / 19.6 / 29.3 dB
-  pin resistance 0 ohm instead of 25: level +0.13 dB
-  pin resistance 50 ohm instead of 25: level -0.96 dB
-  current at the IF: 3.7 mA peak from the pin, 4.9 mA peak into the mixer; DC: up to 6 mA in each choke (datasheet), the transformer carries none
+  pin resistance 0 ohm instead of 25: level -0.05 dB
+  pin resistance 50 ohm instead of 25: level -1.14 dB
+  current at the IF: 3.7 mA peak from the pin, 4.8 mA peak into the mixer; DC: up to 6 mA in each choke (datasheet), the transformer carries none
 Supply: LO stage 45 mW out, mixer 30 mW in, both on the +3.0 V buck (90 %): 17 mW less from the cell; battery-to-RF at a 3.7 V cell 50.9 % -> 51.6 %
 
 Columns: channel MHz | before the limiter: in band %, EVM %, outside 902-928 dB, from 960 MHz dBc/MHz | after it: the same
