@@ -2,28 +2,27 @@ Columns: channel MHz | before the limiter: in band %, EVM %, outside 902-928 dB,
 
 78 Mbit/s, IF 15 MHz: series 2.81 uH + 40.0 pF, shunt 100.0 nH || 1125 pF; loss 2.28 dB, -3 dB 13.2 to 17.2 MHz
 
-78 Mbit/s, IF 15 MHz: series 2.40 uH + 47.0 pF, shunt 100.0 nH || 1100 pF; loss 2.13 dB, -3 dB 13.1 to 17.5 MHz
-modulator, 0 chips before, 8 patterns, 1 SAW       915   97.2   7.4  -20.0   -87.4 |  98.2   6.9  -26.0   -66.7
-modulator, 1 chips before, 16 patterns, 1 SAW      915   96.8   8.7  -20.6   -87.4 |  98.5   6.9  -26.5   -67.1
-modulator, 2 chips before, 32 patterns, 1 SAW      915   97.0   7.2  -20.3   -87.4 |  98.6   3.6  -26.1   -66.8
-modulator, 3 chips before, 64 patterns, 1 SAW      915   96.6   8.8  -20.2   -87.5 |  98.1   7.1  -26.2   -66.9
-amplitude 0.6, 1 SAW: 6.2 mA peak, -7.5 dBm at RF, LO leakage -24.5 dBc, driver gain margin -3.6 dB
-searched, 8 patterns, A 0.6, 1 SAW                 915   92.0   3.6  -20.3   -87.6 |  95.2   3.6  -24.8   -67.9
-amplitude 0.8, 1 SAW: 8.2 mA peak, -5.0 dBm at RF, LO leakage -27.0 dBc, driver gain margin -1.1 dB
-searched, 8 patterns, A 0.8, 1 SAW                 915   95.0   2.7  -22.8   -87.5 |  97.3   2.7  -27.8   -69.6
-amplitude 1.0, 1 SAW: 10.3 mA peak, -3.0 dBm at RF, LO leakage -29.0 dBc, driver gain margin 0.9 dB
-stream swing 1.8 V: amplitude 1.0, 2 SAW: 6.6 mA peak, -6.9 dBm at RF, LO leakage -25.1 dBc, driver gain margin -5.0 dB
-stream swing 3.0 V: amplitude 1.0, 2 SAW: 11.0 mA peak, -2.4 dBm at RF, LO leakage -29.6 dBc, driver gain margin -0.5 dB
-stream swing 2.8 V: amplitude 1.0, 2 SAW: 10.3 mA peak, -3.0 dBm at RF, LO leakage -29.0 dBc, driver gain margin -1.1 dB
-logic buffer on 3.0 V: 14.1 mA peak out of it, 11.0 mA into the mixer (1 dB compression at 11.2 mA); about 13 mW from the rail, 15 mW from the cell: battery-to-RF at a 3.7 V cell 50.9 % -> 50.3 % (LO stage at +13 dBm kept)
-searched, 8 patterns, A 1.0, 1 SAW                 903   98.3   2.1  -25.8  -104.0 |  99.1   1.7  -25.3   -83.4
-searched, 8 patterns, A 1.0, 1 SAW                 915   97.8   2.1  -24.7   -87.4 |  98.9   1.7  -31.2   -71.1
-searched, 8 patterns, A 1.0, 1 SAW                 920   97.2   2.1  -21.6   -90.9 |  98.6   1.7  -27.6   -55.9
-searched, 8 patterns, A 1.0, 1 SAW                 921   96.8   2.1  -19.2   -61.7 |  98.3   1.7  -25.2   -59.6
-searched, 8 patterns, A 1.0, 1 SAW                 927   97.8   2.1  -24.2   -53.1 |  98.9   1.7  -25.3   -64.0
-searched, 8 patterns, A 1.0, 2 SAW                 903   98.4   2.1  -25.9  -144.1 |  99.2   1.6  -25.3  -129.8
-searched, 8 patterns, A 1.0, 2 SAW                 915   98.0   2.1  -28.3  -116.4 |  98.9   1.7  -34.9  -107.3
-searched, 8 patterns, A 1.0, 2 SAW                 920   97.9   2.1  -30.7  -117.8 |  98.9   1.7  -32.7   -79.2
-searched, 8 patterns, A 1.0, 2 SAW                 921   97.9   2.1  -34.4   -88.8 |  98.9   1.7  -33.1   -88.1
-searched, 8 patterns, A 1.0, 2 SAW                 927   98.3   2.1  -25.8   -80.3 |  99.1   1.7  -25.3   -82.5
-patterns, hexadecimal, first bit first (start phase, direction): 0-:33c8738ea39ef30c4388 0+:33896318d73bc4338e43 1-:2618a619c759ee38ceb9 1+:0331c571887308e538ee 2-:0c23de730ee10c611d63 2+:0c531ee711e679de610c 3-:19e539e7396e38cf32c6 3+:38a631ec618cc3bcc63d
+78 Mbit/s, IF 15 MHz: series 2.20 uH + 51.0 pF, shunt 82.0 nH || 1300 pF; loss 2.36 dB, -3 dB 13.4 to 17.6 MHz
+modulator, 0 chips before, 8 patterns, 1 SAW       915   97.3   7.5  -19.8   -87.8 |  98.3   6.8  -25.7   -66.5
+modulator, 1 chips before, 16 patterns, 1 SAW      915   97.0   8.7  -20.3   -87.8 |  98.5   6.8  -26.2   -67.1
+modulator, 2 chips before, 32 patterns, 1 SAW      915   97.1   7.2  -20.1   -87.8 |  98.7   3.6  -25.8   -66.7
+modulator, 3 chips before, 64 patterns, 1 SAW      915   96.8   8.8  -20.0   -88.0 |  98.2   7.0  -26.0   -66.9
+amplitude 0.6, 1 SAW: 6.0 mA peak, -7.7 dBm at RF, LO leakage -24.3 dBc, driver gain margin -3.8 dB
+searched, 8 patterns, A 0.6, 1 SAW                 915   92.6   3.2  -20.0   -88.0 |  95.7   3.4  -26.1   -66.3
+amplitude 0.8, 1 SAW: 8.0 mA peak, -5.2 dBm at RF, LO leakage -26.8 dBc, driver gain margin -1.3 dB
+searched, 8 patterns, A 0.8, 1 SAW                 915   95.0   3.0  -22.5   -87.9 |  97.7   2.4  -27.7   -68.3
+amplitude 1.0, 1 SAW: 10.0 mA peak, -3.3 dBm at RF, LO leakage -28.7 dBc, driver gain margin 0.6 dB
+stream swing 1.8 V: amplitude 1.0, 2 SAW: 6.4 mA peak, -7.1 dBm at RF, LO leakage -24.9 dBc, driver gain margin -5.2 dB
+stream swing 3.0 V: amplitude 1.0, 2 SAW: 10.7 mA peak, -2.7 dBm at RF, LO leakage -29.3 dBc, driver gain margin -0.8 dB
+stream swing 2.8 V: amplitude 1.0, 2 SAW: 10.0 mA peak, -3.3 dBm at RF, LO leakage -28.7 dBc, driver gain margin -1.4 dB
+searched, 8 patterns, A 1.0, 1 SAW                 903   98.2   2.4  -26.5  -104.5 |  99.0   1.8  -25.5   -83.1
+searched, 8 patterns, A 1.0, 1 SAW                 915   97.9   2.4  -24.5   -87.8 |  98.8   1.8  -30.6   -70.2
+searched, 8 patterns, A 1.0, 1 SAW                 920   97.2   2.4  -21.6   -91.4 |  98.5   1.8  -27.6   -55.7
+searched, 8 patterns, A 1.0, 1 SAW                 921   96.8   2.4  -19.2   -63.5 |  98.3   1.8  -25.2   -59.6
+searched, 8 patterns, A 1.0, 1 SAW                 927   97.8   2.4  -24.2   -53.3 |  98.8   1.8  -25.2   -67.0
+searched, 8 patterns, A 1.0, 2 SAW                 903   98.4   2.4  -26.6  -143.7 |  99.1   1.8  -25.6  -129.2
+searched, 8 patterns, A 1.0, 2 SAW                 915   98.0   2.4  -28.0  -116.8 |  98.9   1.8  -34.2  -106.3
+searched, 8 patterns, A 1.0, 2 SAW                 920   97.9   2.4  -32.3  -118.3 |  98.8   1.8  -32.4   -79.0
+searched, 8 patterns, A 1.0, 2 SAW                 921   98.0   2.4  -34.2   -90.5 |  98.9   1.8  -32.7   -90.1
+searched, 8 patterns, A 1.0, 2 SAW                 927   98.2   2.4  -26.5   -80.4 |  99.0   1.8  -25.5   -83.9
+patterns, hexadecimal, first bit first (start phase, direction): 0-:33c8738ea39ef30c4388 0+:33896318d73bc4338e43 1-:07b8e6b9ef3887308779 1+:0331d671def3186f1886 2-:0c23de730ee10c611d63 2+:0c531ee711e679de610c 3-:19e539e7396e38cf32c6 3+:38a631ec618cc3bcc63d

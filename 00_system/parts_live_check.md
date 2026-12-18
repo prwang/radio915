@@ -42,3 +42,5 @@ sent to the owner in the conversation (not in this package). Times are UTC, 11�
 | Mini-Circuits TC4-6TX+ (4:1 transformer) | Mixer drive for the digital IF | owner's browser | owner, 18 Dec 2026 | — | out of stock | **NO GO** |
 | Mini-Circuits TC4-1WX+ (4:1 transformer, 3-800 MHz) | Mixer drive for the active mixer of the digital IF | owner's browser | owner, 18 Dec 2026 | — | named by the owner; no screenshot in this log | not used: the active mixers are out of stock |
 | ST STM32U545 (Cortex-M33, 160 MHz) | MCU for the digital IF | owner's browser | owner, 16 Dec 2026 | — | in stock | GO (owner); exact part number and screenshot to be added |
+| Coilcraft 0805CS-222 (2.2 uH ceramic chip inductor, 0805) | Series inductor of the IF filter, digital IF (`slim_front_end_study.md` §3.10) | owner's browser | owner, 18 Dec 2026 | — | in stock | GO (owner); tolerance and packaging suffix and screenshot to be added |
+| Nexperia 74LVC1G34GW (single buffer, TSSOP5) | Drives the IF filter, digital IF | owner's browser | owner, 18 Dec 2026 | — | in stock | GO (owner); screenshot to be added |

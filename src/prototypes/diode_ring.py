@@ -2,9 +2,8 @@
 (study 00_system/slim_front_end_study.md, section 3.10).
 
 Transient simulation in ngspice of a double-balanced ring: LO and RF baluns 1:1 with centre-tapped secondaries (coupled inductors), four
-Schottky diodes, IF between the two centre taps. The IF source is the 24 mA logic buffer on +3.0 V behind the LC filter of digital_if_table.py
-(2.4 uH + 47 pF, 100 nH || 1100 pF, inductor Q 20): source resistance R_SRC (buffer and series resistor), chosen so that the buffer's
-peak current at the IF stays at 24 mA; the program reduces buffer and filter to their Thevenin equivalent at 15 MHz. LO at 900 MHz from 50 ohm; RF into 50 ohm. Output = the upper
+Schottky diodes, IF between the two centre taps. The IF source is the 74LVC1G34 on +3.0 V behind the IF filter of if_filter.py (Coilcraft 0805CS-222
++ CS in series, LP || CP across), read from results/if_filter.json and reduced to its Thevenin equivalent at 15 MHz. LO at 900 MHz from 50 ohm; RF into 50 ohm. Output = the upper
 sideband (915 MHz); also the LO leaking through and the products 3 IF away.
 Diodes: HSMS-282x SPICE parameters as Broadcom publishes them (IS 2.2e-8 A, N 1.08, RS 6 ohm, CJO 0.7 pF, VJ 0.65 V, M 0.5, BV 15 V),
 one per arm, as a generic Schottky ring. The MCA1-24LH+ has no open model; its own ring (level 10) has a higher drive level, so the
@@ -19,9 +18,9 @@ import math
 import numpy as np
 from scipy.optimize import brentq
 import digital_if as D
+import if_filter as F
 
 F_LO, F_IF, R0 = 900e6, 15e6, 50.0
-I_BUF, V_BUF, AMP, K = 24e-3, 3.0, 1.0, 78         # buffer rating, rail, pattern amplitude, bits per chip
 TARGET = D.P_DRV - D.G_DRV + 2 * D.SAW_IL             # dBm the mixer must give for the driver (two SAWs)
 T_STOP, T_STEP, T_SKIP = 2.0e-6, 5e-12, 0.4e-6     # 24 IF cycles analysed after the start-up
 NET = """* ring
@@ -78,22 +77,17 @@ def run(p_lo_dbm, v_if, r_if=R0):
     return dbm(amp(F_LO + F_IF)), dbm(amp(F_LO)), dbm(amp(F_LO + 3 * F_IF)), np.abs(i).max()
 
 
-def thevenin(r_src):
-    """Open-circuit amplitude and source impedance of buffer + LC filter at the IF; the buffer's fundamental at AMP, held one bit."""
-    D.LS, D.CS, D.LP, D.CP = 2.4e-6, 47e-12, 100e-9, 1100e-12
-    w, rl = 2 * np.pi * F_IF, 2 * np.pi * F_IF / D.QL
-    e = AMP * V_BUF / 2 * np.sinc(F_IF / 1e6 / K)
-    zs = r_src + 1j * w * D.LS + rl * D.LS + 1 / (1j * w * D.CS)
-    zp = 1 / (1 / (1j * w * D.LP + rl * D.LP) + 1j * w * D.CP)
-    return abs(e * zp / (zs + zp)), zs * zp / (zs + zp), e
+def thevenin(flt, r_buf):
+    """Open-circuit amplitude and source impedance of buffer + IF filter at the IF, for a buffer output resistance r_buf."""
+    zs, zp = F.arms(np.array([F_IF]), flt["CS"], flt["LP"], flt["CP"], r_buf=r_buf, xp=np)
+    return abs(flt["E_BUF"] * zp[0] / (zs[0] + zp[0])), zs[0] * zp[0] / (zs[0] + zp[0])
 
 
 if __name__ == "__main__":
-    e = AMP * V_BUF / 2 * np.sinc(F_IF / 1e6 / K)
-    r_src = e / (2 * I_BUF)                                  # matched load draws e / (2 R): 24 mA at most
-    v_if, z_if, _ = thevenin(r_src)
-    print(f"Buffer: {e:.2f} V fundamental from {V_BUF} V at amplitude {AMP}; source {r_src:.1f} ohm (buffer and series resistor) for "
-          f"{I_BUF*1e3:.0f} mA peak; at the mixer: {v_if:.2f} V open circuit from {z_if.real:.1f}{z_if.imag:+.1f}j ohm")
+    flt = json.load(open("results/if_filter.json"))
+    v_if, z_if = thevenin(flt, flt["R_BUF"])
+    print(f"Buffer: {flt['E_BUF']:.2f} V fundamental, {flt['R_BUF']:.1f} ohm; filter CS {flt['CS']*1e12:.0f} pF, LP {flt['LP']*1e9:.0f} nH, "
+          f"CP {flt['CP']*1e12:.0f} pF; at the mixer: {v_if:.2f} V open circuit from {z_if.real:.1f}{z_if.imag:+.1f}j ohm")
     print(f"Level the mixer must give: {TARGET:.1f} dBm ({D.P_DRV} dBm from the driver, {D.G_DRV:.0f} dB of gain, two SAWs at {D.SAW_IL} dB)")
     print(" LO dBm | 915 MHz out dBm | loss from LO dB | LO+3IF dBc | IF current peak mA")
     rows = []
@@ -108,5 +102,5 @@ if __name__ == "__main__":
     s0 = run(10, 0.1)[0]
     p_if = 10 * np.log10((0.1 / 2) ** 2 / (2 * R0) * 1e3)
     print(f"  915 MHz out {s0:.1f} dBm from {p_if:.1f} dBm of IF: conversion loss {p_if - s0:.1f} dB (MCA1-24LH+ datasheet: 7.26 dB at 901 MHz)")
-    json.dump(dict(r_src=r_src, v_if=v_if, lo_dbm=lo_need, out_dbm=s_, h3_dbc=h3 - s_, i_if_pk=ipk, e_buf=e, target=TARGET,
+    json.dump(dict(v_if=v_if, lo_dbm=lo_need, out_dbm=s_, h3_dbc=h3 - s_, i_if_pk=ipk, target=TARGET,
                    rows=rows), open("results/diode_ring.json", "w"), indent=1)

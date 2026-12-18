@@ -34,25 +34,25 @@ Not counted: MCU, SAW, driver, final, switching converters, and the 20 mm betwee
 
 ### 3.1 Chain and values
 
-`8 stored patterns → SPI of an STM32U545, 78 Mbit/s → LC band-pass → one mixer → SAW → SAW → driver → final`
+`8 stored patterns → SPI of an STM32U545, 78 Mbit/s → 74LVC1G34 → LC band-pass → MCA1-24LH+ → SAW → SAW → driver → final`
 
 | Item | Value |
 |---|---|
 | IF | **15 MHz**, a whole number of cycles per chip. The image is 30 MHz from the carrier, so the image and its mirror stay below 960 MHz for every channel |
 | Stream | 1 bit at 78 Mbit/s = 3 × the 26 MHz reference, 78 bits per chip at 1 Mchip/s; IF amplitude 1.0 of the bit level |
-| Series arm of the LC filter, from the stream | **2.4 µH in series with 47 pF**; the capacitor also blocks DC |
-| Shunt arm, across the mixer's IF port | **100 nH parallel to 1100 pF** |
-| Filter design | 2 resonators, Butterworth, 4 MHz, 50 Ω both sides (exact: 2.81 µH, 40.0 pF, 100.0 nH, 1125 pF). With inductor Q 20 (start value): loss 2.1 dB, −3 dB at 13.1 and 17.5 MHz |
+| Series arm of the LC filter, from the stream | **Coilcraft 0805CS-222 (2.2 µH) in series with 51 pF**; the capacitor also blocks DC |
+| Shunt arm, across the mixer's IF port | **82 nH parallel to 1300 pF** |
+| Filter design | 2 resonators, shaped as a 4 MHz Butterworth band-pass (`if_filter.py`): 2.2 µH fixed by the part, the other three fitted to the shape from the 74LVC1G34's 14.8 Ω into the mixer's 50 Ω port, then rounded (E24, E12). The 0805CS-222 is modelled from its data sheet: Q 16 at 25 MHz (21.6 Ω of loss), self-resonance 105 MHz. Shape error 0.56 dB rms, −3 dB at 13.2 and 17.4 MHz; no series resistor |
 | LO | Below the carrier for 903 to 920 MHz (LO 888 to 905), above it for 921 to 927 MHz (LO 936 to 942) |
 
-The LC parts are calculated values, not selected part numbers (00 §4.3 applies on adoption). The mixer's IF port is taken as 50 Ω; 03-DAT-1 reads it.
+The 0805CS-222 is checked in stock by the owner (18 December 2026); 51 pF, 82 nH and 1300 pF are calculated values without part numbers yet. The mixer's IF port is taken as 50 Ω for the fit; §3.10 drives the real ring.
 
 ### 3.2 The stored patterns: all the modulation is offline
 
 - **Eight patterns are enough.** Half-sine O-QPSK is MSK: in one chip the phase turns by +90° or −90°. Four start phases times two directions are all the waveforms there are.
 - **No history is needed.** The stream is the sum of its one-chip pieces, so its error spectrum is the sum of theirs. A pattern whose own error is small in the band is good next to any neighbour.
-- **History does not help a table cut from a delta-sigma modulator.** With 0, 1, 2 and 3 chips of history (8, 16, 32 and 64 patterns, amplitude 0.6) the error vector before the final is 7.4, 8.7, 7.2 and 8.8 %, after it 6.9, 6.9, 3.6 and 7.1 %: scatter, no trend. The state of a one-bit modulator depends on its whole past, so the pieces never join exactly.
-- **The patterns are searched instead.** For each, the 78 bits that minimise the error energy behind the LC filter, weighted 100 times more inside ±1.5 MHz. No modulator and no stability limit, so the amplitude can be 1.0 instead of 0.6: 4.4 dB more drive and less noise. Error vector before the final 3.6 / 2.7 / 2.1 % at amplitude 0.6 / 0.8 / 1.0. The bits are in `results/digital_if_table.txt`.
+- **History does not help a table cut from a delta-sigma modulator.** With 0, 1, 2 and 3 chips of history (8, 16, 32 and 64 patterns, amplitude 0.6) the error vector before the final is 7.5, 8.7, 7.2 and 8.8 %, after it 6.8, 6.8, 3.6 and 7.0 %: scatter, no trend. The state of a one-bit modulator depends on its whole past, so the pieces never join exactly.
+- **The patterns are searched instead.** For each, the 78 bits that minimise the error energy behind the LC filter, weighted 100 times more inside ±1.5 MHz. No modulator and no stability limit, so the amplitude can be 1.0 instead of 0.6: 4.4 dB more drive and less noise. Error vector before the final 3.2 / 3.0 / 2.4 % at amplitude 0.6 / 0.8 / 1.0. The bits are in `results/digital_if_table.txt`.
 - **Live work.** Per chip: the next chip and the 2-bit phase select one of eight patterns; six 13-bit SPI frames go out by DMA. The table is 96 bytes; a packet can also be expanded into memory beforehand at 12 bytes per chip.
 
 ### 3.3 Result, 1 Mchip/s, SAW at its guaranteed attenuation, final as a hard limiter, LO leakage included
@@ -62,8 +62,8 @@ Worst of 903, 915, 920, 921 and 927 MHz, after the final:
 | Case | Error vector | Highest 1 MHz from 960 MHz up | Highest 100 kHz outside 902–928 MHz, against the highest inside |
 |---|---|---|---|
 | Limit | 10 % (SYS-7, whole system) | −69.2 dBc/MHz (−41.2 dBm/MHz EIRP at +28 dBm) | −20 dB, or −30 dB if the power is measured as an average (47 CFR 15.247(d)) |
-| One SAW | 1.7 % | −55.9, fails for 920 to 927 MHz; 903 and 915 MHz pass | −25.2 |
-| **Two SAWs** | **1.7 %** | **−79.2, passes by 10 dB** | **−25.3** |
+| One SAW | 1.8 % | −55.7, fails for 920 to 927 MHz; 903 and 915 MHz pass | −25.2 |
+| **Two SAWs** | **1.8 %** | **−79.0, passes by 9.8 dB** | **−25.5** |
 
 - The figure next to the band edges comes from channels 903 and 927. The ideal MSK waveform itself gives −25 dB there, so no modulator meets −30 dB on these two channels.
 - The SAW attenuation between 882.5 and 902 MHz and between 928 and 970 MHz is interpolated, not guaranteed; the images of most channels fall there.
@@ -236,16 +236,16 @@ The chain of §3.1 with an active mixer in place of the diode mixer, driven thro
 
 Owner's decision, 18 December 2026, for this study (branch `slim-synth-mod`): this is the design of the digital IF. The PRDs are not changed by it.
 
-`8 stored patterns → SPI of the STM32U545, 78 Mbit/s → 74LVC1G34 on +3.0 V → 15 Ω → LC band-pass → MCA1-24LH+ → SAW → SAW → driver → final`
+`8 stored patterns → SPI of the STM32U545, 78 Mbit/s → 74LVC1G34 on +3.0 V → 0805CS-222 + 51 pF, 82 nH ∥ 1300 pF → MCA1-24LH+ → SAW → SAW → driver → final`
 `LO stage at +6.3 dBm → 0.3 dB of line and PLL tap → mixer LO port at +6 dBm`
 
-Programs: `diode_ring.py` (ngspice), `digital_if_final.py`; outputs `results/diode_ring.txt`, `results/digital_if_final.txt`.
+Programs: `if_filter.py`, `diode_ring.py` (ngspice), `digital_if_final.py`; outputs `results/if_filter.txt` and `.json`, `results/diode_ring.txt`, `results/digital_if_final.txt`.
 
-**The IF switches the diodes.** The buffer drives the LC filter hard enough that the filtered IF current, not the LO, switches the ring: the ring then passes the LO with its sign set by the IF, and the output follows the LO level. The buffer is held at its 24 mA rating by a source of 29.4 Ω (buffer and series resistor); at 15 MHz the mixer then sees 1.16 V open circuit from 33 Ω, and the ring takes 22 mA peak.
+**The IF switches the diodes.** The buffer drives the LC filter hard enough that the filtered IF current, not the LO, switches the ring: the ring then passes the LO with its sign set by the IF, and the output follows the LO level. At 15 MHz the buffer (14.8 Ω) and the filter, whose 0805CS-222 adds 21.6 Ω of loss, give the mixer 1.10 V open circuit from 28 + 8j Ω; the ring takes 23.8 mA peak, as a port of about 17 Ω, and the buffer then gives 26.6 mA peak.
 
 | LO at the mixer, dBm | −6 | −3 | 0 | +3 | +6 | +10 | +13 |
 |---|---|---|---|---|---|---|---|
-| Output at 915 MHz, dBm (generic ring model) | −11.9 | −8.9 | −6.0 | −3.2 | −0.7 | +0.9 | +1.3 |
+| Output at 915 MHz, dBm (generic ring model) | −11.9 | −8.9 | −6.0 | −3.1 | −0.6 | +1.3 | +1.7 |
 
 Below about +3 dBm the output is the LO less 6 dB; above it the IF current can no longer switch the larger LO current and the output saturates. The ring is a generic Schottky model (Broadcom's published HSMS-282x parameters): as an ordinary mixer it gives 6.0 dB of conversion loss where the MCA1-24LH+ datasheet gives 7.26 dB, so 1.26 dB is taken off its outputs.
 
@@ -253,33 +253,34 @@ Below about +3 dBm the output is the LO less 6 dB; above it the IF current can n
 
 | Item | Value |
 |---|---|
-| LO at the mixer | **+6 dBm** (+6.2 dBm gives exactly the level the driver needs); LO stage at +6.3 dBm |
-| Mixer output | −2.0 dBm with the buffer typical, −2.8 dBm at its data-sheet output limits (41 Ω, the ring then takes 18.5 mA), after the 1.26 dB correction |
-| Gain budget, two SAWs at 2.0 dB, driver 20 dB | **−0.1 dB**: zero within the accuracy of the ring model; −0.9 dB with the buffer at its data-sheet limits |
-| Buffer | Nexperia 74LVC1G34 on +3.0 V, 15 Ω in series: 29.8 Ω of source with its typical output resistance |
-| LC filter | 2.4 µH + 47 pF in series, 100 nH ∥ 1100 pF across the mixer's IF port (§3.1) |
-| Product 3 IF away | −21.5 dBc at the mixer (in the mask check below) |
-| LO through the mixer | −34.0 dBc (L-R isolation 42 dB, datasheet) |
+| LO at the mixer | **+6 dBm** (+5.9 dBm gives exactly the level the driver needs); LO stage at +6.3 dBm |
+| Mixer output | −1.8 dBm with the buffer typical, −2.6 dBm at its data-sheet output limits (26 Ω, the ring then takes 19.4 mA), after the 1.26 dB correction |
+| Gain budget, two SAWs at 2.0 dB, driver 20 dB | **+0.1 dB**: zero within the accuracy of the ring model; −0.7 dB with the buffer at its data-sheet limits |
+| Buffer | Nexperia 74LVC1G34GW on +3.0 V, straight into the filter (no series resistor) |
+| LC filter | Coilcraft 0805CS-222 + 51 pF in series, 82 nH ∥ 1300 pF across the mixer's IF port (§3.1) |
+| Product 3 IF away | −20.5 dBc at the mixer (in the mask check below) |
+| LO through the mixer | −34.2 dBc (L-R isolation 42 dB, datasheet) |
 
 **Parts, cross-checked against their data sheets**
 
 | Part | Function | Data sheet figures used | Check |
 |---|---|---|---|
-| Nexperia **74LVC1G34** (single buffer; TSSOP5 `74LVC1G34GW`) | Drives the LC filter from the MCU's stream | At VCC 3.0 V: VOH 2.62 V typical, 2.3 V minimum at −24 mA; VOL 0.33 V typical, 0.55 V maximum at 24 mA; tpd 2.0 ns typical, 4.1 ns maximum; input high from 2.0 V; output current limit ±50 mA; CPD 15 pF (data sheet Rev. 7, Tables 5, 7, 8) | Output resistance 15.8 Ω high side, 13.8 Ω low side typical, 26 Ω at the limits; 24 mA peak at the IF, inside its rating; edges and delay well inside the 12.8 ns bit; the U545's 2.8 V I/O drives its input. Supply 25.6 mW with the switching term |
-| Mini-Circuits **MCA1-24LH+** | Diode mixer, switched by the IF | Level 10 (LO +10 dBm), RF input at 1 dB compression +5 dBm, IF current 40 mA maximum, RF power 50 mW maximum, conversion loss 7.26 dB and L-R isolation 42.42 dB at 901 MHz | In the ordinary mode a +10 dBm LO (about 20 mA peak) switches the ring and +5 dBm of signal is its 1 dB compression. Here the IF switches it with 22 mA peak, as hard as that LO, and the LO port carries +6 dBm (12.6 mA peak): just past that +5 dBm, which agrees with the model's saturation above +3 dBm. IF current at 56 % of its limit |
+| Nexperia **74LVC1G34** (single buffer; TSSOP5 `74LVC1G34GW`) | Drives the LC filter from the MCU's stream | At VCC 3.0 V: VOH 2.62 V typical, 2.3 V minimum at −24 mA; VOL 0.33 V typical, 0.55 V maximum at 24 mA; tpd 2.0 ns typical, 4.1 ns maximum; input high from 2.0 V; output current limit ±50 mA; CPD 15 pF (data sheet Rev. 7, Tables 5, 7, 8) | Output resistance 15.8 Ω high side, 13.8 Ω low side typical, 26 Ω at the limits. 26.6 mA peak at the IF: the data sheet gives no output-current limit in its operating conditions, 24 mA is the point where the levels are specified, and ±50 mA is the limiting value. Edges and delay well inside the 12.8 ns bit; the U545's 2.8 V I/O drives its input. Supply 28.0 mW with the switching term. Owner's stock check, 18 December 2026 |
+| Mini-Circuits **MCA1-24LH+** | Diode mixer, switched by the IF | Level 10 (LO +10 dBm), RF input at 1 dB compression +5 dBm, IF current 40 mA maximum, RF power 50 mW maximum, conversion loss 7.26 dB and L-R isolation 42.42 dB at 901 MHz | In the ordinary mode a +10 dBm LO (about 20 mA peak) switches the ring and +5 dBm of signal is its 1 dB compression. Here the IF switches it with 24 mA peak, as hard as that LO, and the LO port carries +6 dBm (12.6 mA peak): just past that +5 dBm, which agrees with the model's saturation above +3 dBm. IF current at 60 % of its limit |
 | RFMi SF2098H ×2 | SAWs | PRD 04 §3 | As in §3.3 |
 | ST STM32U545, version with converter | Stream and control | §3.6 | Owner's stock check, 16 December 2026 |
-| 15 Ω, 2.4 µH, 47 pF, 100 nH, 1100 pF | Series resistor and LC filter | — | Part numbers not chosen: the 2.4 µH inductor is an E24 value that few inductor series offer (2.2 or 2.7 µH would move the filter; refit with `digital_if_table.py`) |
+| Coilcraft **0805CS-222** | Series inductor of the filter | 2200 nH at 25 MHz, Q at least 16 at 25 MHz, self-resonance 105 MHz typical, DC resistance 4.0 Ω maximum, 140 mA (0805CS data sheet) | 19.1 mA peak, 13.5 mA rms into 50 Ω, against 140 mA; 3.9 mW of loss in it. Owner's stock check, 18 December 2026 |
+| 51 pF, 82 nH, 1300 pF | Rest of the filter | — | Part numbers not chosen |
 
-The MCA1-24LH+ is in the bill of materials (live check of 12 December 2026, 255 in stock); one per unit now, not two. Its data sheet names the MAC-24LH+ as replacement (same footprint and figures, 7.13 dB at 900 MHz). The 74LVC1G34 needs the live check (00 §4.3).
+The MCA1-24LH+ is in the bill of materials (live check of 12 December 2026, 255 in stock); one per unit now, not two. Its data sheet names the MAC-24LH+ as replacement (same footprint and figures, 7.13 dB at 900 MHz). 
 
 **Masks**, IF port as a soft limiter fitted to the ring's 3-IF product, LO leakage, two SAWs at their guaranteed attenuation, hard-limiting final:
 
 | Channel, MHz | 903 | 909 | 915 | 920 | 921 | 924 | 927 |
 |---|---|---|---|---|---|---|---|
-| From 960 MHz up, after the final, dBc/MHz (limit −69.2) | −85.4 | −110.7 | −106.3 | −84.3 | −90.7 | −85.1 | −73.9 |
-| Outside 902–928 MHz, dB (limit −20) | −25.6 | −36.1 | −40.9 | −35.6 | −35.7 | −26.6 | −24.8 |
-| Error vector | 1.9 % | 2.0 % | 1.9 % | 1.9 % | 1.9 % | 2.0 % | 1.9 % |
+| From 960 MHz up, after the final, dBc/MHz (limit −69.2) | −82.8 | −107.5 | −105.9 | −83.2 | −92.5 | −86.9 | −75.7 |
+| Outside 902–928 MHz, dB (limit −20) | −28.1 | −37.7 | −40.7 | −38.4 | −37.7 | −30.7 | −28.0 |
+| Error vector | 3.1 % | 3.1 % | 3.1 % | 3.1 % | 3.1 % | 3.1 % | 3.1 % |
 
 **Power budget**, design point (+28.0 dBm at the antenna, typical final, board 25 °C); loads and final from `efficiency_budget.py`, buck 90 %:
 
@@ -289,18 +290,18 @@ The MCA1-24LH+ is in the bill of materials (live check of 12 December 2026, 255 
 | VCO + cascode | 2.8 V | 28.0 | 33.3 |
 | Bias references, final gate bias | 2.8 V | 8.4 | 10.0 |
 | LO stage, +6.3 dBm (44 % as at +13 dBm, start value) | 3.0 V | 9.7 | 10.8 |
-| 74LVC1G34, 24 mA peak at 15 MHz, switching term with CPD | 3.0 V | 25.6 | 28.4 |
+| 74LVC1G34, 26.6 mA peak at 15 MHz, switching term with CPD | 3.0 V | 28.0 | 31.2 |
 | Driver GRF2013, 25 mA | 3.0 V | 76.0 | 84.4 |
 | Charge-pump supply | V_PA | | 9.3 |
 | VRM control, protection, pull-ups | cell | | 2.0 |
-| **Overhead (everything but the final)** | | | **225** (zero-IF design: 236) |
+| **Overhead (everything but the final)** | | | **228** (zero-IF design: 236) |
 | Final through the VRM, 3.7 V cell | | | 1004 |
 
 | Cell | From the cell | Current | Battery-to-RF | Zero-IF design |
 |---|---|---|---|---|
-| 3.0 V | 1249 mW | 416 mA | **50.5 %** | 50.1 % |
-| 3.7 V | 1229 mW | 332 mA | **51.3 %** | 50.9 % |
-| 4.2 V | 1219 mW | 290 mA | **51.8 %** | 51.3 % |
+| 3.0 V | 1251 mW | 417 mA | **50.4 %** | 50.1 % |
+| 3.7 V | 1232 mW | 333 mA | **51.2 %** | 50.9 % |
+| 4.2 V | 1222 mW | 291 mA | **51.6 %** | 51.3 % |
 
 Outside the efficiency target (SYS-3, as the MCU of the PRDs): STM32U545 with its converter, about 21 mW at 2.8 V (typical, 160 MHz, peripherals off).
 
@@ -308,7 +309,7 @@ Outside the efficiency target (SYS-3, as the MCU of the PRDs): STM32U545 with it
 
 1. **Measure the switched ring** on the MCA1-24LH+: output and 3-IF product against LO level with the buffer's IF. The design rests on a generic diode model.
 2. **Gain budget:** zero margin at the design point. The driver's real gain at 915 MHz on 3.0 V (04-DAT-1) decides it; the LO can go up to +10 dBm for about +1.6 dB more output at about 15 mW more of LO stage (same 44 %).
-3. **Part numbers of the LC filter and the 15 Ω resistor; live check of the 74LVC1G34** (00 §4.3).
+3. **Part numbers of 51 pF, 82 nH and 1300 pF**, with the live check (00 §4.3); the 82 nH part's Q replaces the start value 20.
 4. **LO stage at +6.3 dBm:** bias of Q2c, and the PLL tap re-sized for the lower level (−7 dBm at RFIN).
 5. **VCO range** 888 to 942 MHz (§3.5).
 

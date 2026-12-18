@@ -8,6 +8,7 @@ Two tables: (a) cut from a delta-sigma modulator that first runs through the h p
 Search: 1- and 2-bit flips to a local minimum from 30 dithered starts per pattern, fixed seed.
 """
 import itertools
+import json
 import math
 import re
 import numpy as np
@@ -115,7 +116,8 @@ def show(fi, amp, saws):
 
 
 if __name__ == "__main__":
-    IF, PARTS = 15, (2.4e-6, 47e-12, 100e-9, 1100e-12)       # E24; exact design values printed first
+    flt = json.load(open("results/if_filter.json"))         # if_filter.py: 0805CS-222 and the fitted capacitors and shunt inductor
+    IF, PARTS = 15, (flt["LS"], flt["CS"], flt["LP"], flt["CP"])   # exact design values printed first
     D.LO_SPLIT = 920                                         # the image then falls where the SAW attenuates it most
     print("Columns: channel MHz | before the limiter: in band %, EVM %, outside 902-928 dB, from 960 MHz dBc/MHz | after it: the same")
     rate(K, IF)
@@ -130,17 +132,6 @@ if __name__ == "__main__":
     for D.VLOGIC in (1.8, 3.0, 2.8):
         print(f"stream swing {D.VLOGIC} V: ", end="")
         show(IF, 1.0, 2)
-    D.VLOGIC = 3.0                                            # logic buffer on the +3.0 V RF rail (24 mA class) between MCU and filter
-    i, rf, lk, m = level(IF, 1.0, 2)
-    loss = -20 * math.log10(abs(D.lc(np.array([float(IF)]))[0]))
-    i_buf = i * 10 ** (loss / 20)                            # peak IF current out of the buffer, ahead of the filter loss
-    p_buf = i_buf / math.pi * D.VLOGIC * 1e3                # rail current = half-wave of the IF current
-    budget = open("results/efficiency_budget.txt").read()
-    eta = float(re.search(r"10 mA\s+[\d.]+ %.*?mA\s+\d+ mW\s+([\d.]+)\s+([\d.]+)", budget).group(2))
-    p_cell = 10 ** 2.8 / (eta / 100)
-    print(f"logic buffer on 3.0 V: {i_buf*1e3:.1f} mA peak out of it, {i*1e3:.1f} mA into the mixer (1 dB compression at 11.2 mA); "
-          f"about {p_buf:.0f} mW from the rail, {p_buf/0.9:.0f} mW from the cell: battery-to-RF at a 3.7 V cell {eta:.1f} % -> "
-          f"{100 * 10**2.8 / (p_cell + p_buf/0.9):.1f} % (LO stage at +13 dBm kept)")
     D.VLOGIC = 2.8
     T = searched_table(IF, 1.0)
     for n in (1, 2):
