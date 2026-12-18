@@ -197,9 +197,9 @@ Result, two SAWs, highest 1 MHz from 960 MHz up, before / after the hard-limitin
 
 **Ways to the top channels:** limit the channel plan to 921 MHz (the DTS rules do not ask for the whole band), a higher bit rate (312 Mbit/s still gives −65 at 927 MHz in a trial), less saturation in the final, or the LC filter of §3.1.
 
-### 3.9 Preferred direction: LT5560 active mixer, TC4-1WX+, LC filter, SPI at 78 Mbit/s
+### 3.9 Preferred direction: active mixer, TC4-1WX+, LC filter, SPI at 78 Mbit/s
 
-The chain of §3.1 with an active mixer in place of the diode mixer, driven through a 4:1 transformer. It avoids the two risks of §3.8, the fast switch and the OCTOSPI. Program `digital_if_active.py`, output `results/digital_if_active.txt`.
+The chain of §3.1 with an active mixer in place of the diode mixer, driven through a 4:1 transformer. **The mixer part is open.** The results below use the LT5560's datasheet figures as the reference model; the LT5560 itself fails the stock check (00 §4.3) and is not orderable. It avoids the two risks of §3.8, the fast switch and the OCTOSPI. Program `digital_if_active.py`, output `results/digital_if_active.txt`.
 
 `8 stored patterns → SPI, 78 Mbit/s → 200 Ω → LC band-pass → TC4-1WX+ → LT5560 → SAW → SAW → driver → final`
 
@@ -229,8 +229,9 @@ The chain of §3.1 with an active mixer in place of the diode mixer, driven thro
 - **Filter**, on the stream side of the transformer, fitted to the response that §3.3 checked, then rounded one part at a time: **200 Ω in series with the pin, series 8.2 µH + 16 pF, shunt 220 nH ∥ 470 pF across the secondary.** −3 dB at 13.1 and 17.4 MHz. With 0 Ω or 50 Ω of pin resistance instead of the assumed 25 Ω, the level moves by −0.05 or −1.1 dB; after rounding it is 0.6 dB below target.
 - **Supply.** The +13 dBm LO stage (45 mW) goes; the cascode of PRD 02 gives 0 to +2 dBm. The mixer takes 30 mW on the +3.0 V rail. 17 mW less from the cell: battery-to-RF at a 3.7 V cell from 50.9 to 51.6 % (by `digital_if_active.py` from `results/efficiency_budget.txt`).
 - **Still two SAWs.** With one, 920 to 927 MHz fail because of the image (§3.3).
-- **Open:** the LO match (about 130 Ω ∥ −j192 Ω at 760 MHz, Table 4); the PLL tap, which hangs on the +13 dBm line today; lifecycle and stock of the LT5560 by the live check (00 §4.3); the owner named the TC4-1WX+ after the stock check of 18 December 2026, its screenshot is not in `parts_live_check.md` yet.
+- **Mixer candidates** (none in stock by the live check yet). MACA-242H+ (Mini-Circuits datasheet): a diode ring with an LO amplifier, 9.0 dB conversion loss at 900 MHz, LO −3 dBm, 5 V and up to 110 mA: too much power. MAX2671 (search excerpts): 2.7 to 5.5 V, 11.8 mA, but IF input 40 to 500 MHz, which our 15 MHz IF misses. LTC5562 (search excerpts): 2.7 to 3.6 V, about 15 mA, LO −4 to +2 dBm, gain about 1 dB. LT5578: not read. Datasheets other than Mini-Circuits' could not be fetched from here.
+- **Open:** the mixer part; the LO match; the PLL tap, which hangs on the +13 dBm line today.
 
 ## 4. Next
 
-Decide between the digital IF and direct modulation: simulate direct modulation (error vector against the gain mismatch of the two modulation points), and test 78 Mbit/s from the SPI of an STM32U545 board check the status and stock of the LT5560, and design the LO match and the PLL tap of §3.9.
+Decide between the digital IF and direct modulation: simulate direct modulation (error vector against the gain mismatch of the two modulation points), and test 78 Mbit/s from the SPI of an STM32U545 board choose an active mixer in stock, and design the LO match and the PLL tap of §3.9.
