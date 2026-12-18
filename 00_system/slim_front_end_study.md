@@ -1,7 +1,7 @@
 # Study: a smaller synthesizer and modulator
 
 **Status: candidate, not adopted.** The design is the one of PRDs 01 to 04 and 07: zero-IF, two DACs, 90° hybrid, two mixers, Wilkinson. This study measures it for area and works out one alternative, a one-bit digital IF (§3). The owner decides; on adoption PRDs 00 to 04 and 07, the bill of materials and the READMEs are rewritten to the chosen one and this file is deleted.
-**Programs:** `src/prototypes/digital_if_table.py` (the candidate: stored patterns, its LC filter, levels), `src/prototypes/digital_if_switch.py` (an RF switch as the modulator, §3.8) and `src/prototypes/digital_if.py` (the chain model, and a modulator running live, for §3.4); outputs in `src/prototypes/results/`. Every calculated value of §3 comes from them unless another source is named.
+**Programs:** `src/prototypes/digital_if_table.py` (the candidate: stored patterns, its LC filter, levels), `src/prototypes/digital_if_switch.py` (an RF switch as the modulator, §3.8), `src/prototypes/digital_if_active.py` (the active mixer, §3.9) and `src/prototypes/digital_if.py` (the chain model, and a modulator running live, for §3.4); outputs in `src/prototypes/results/`. Every calculated value of §3 comes from them unless another source is named.
 
 ## 1. Area of the present design, top layer
 
@@ -197,23 +197,29 @@ Result, two SAWs, highest 1 MHz from 960 MHz up, before / after the hard-limitin
 
 **Ways to the top channels:** limit the channel plan to 921 MHz (the DTS rules do not ask for the whole band), a higher bit rate (312 Mbit/s still gives −65 at 927 MHz in a trial), less saturation in the final, or the LC filter of §3.1.
 
-### 3.9 Preferred direction: active mixer, LC filter, SPI at 78 Mbit/s
+### 3.9 Preferred direction: LT5560 active mixer, LC filter, SPI at 78 Mbit/s
 
-The chain of §3.1 with an active mixer in place of the diode mixer. It avoids the two risks of §3.8, the fast switch and the OCTOSPI.
+The chain of §3.1 with an active mixer in place of the diode mixer. It avoids the two risks of §3.8, the fast switch and the OCTOSPI. Program `digital_if_active.py`, output `results/digital_if_active.txt`.
 
-| | Diode mixer (§3.1) | Sign switch (§3.8) | **Active mixer and LC** |
+| | Diode mixer (§3.1) | Sign switch (§3.8) | **LT5560 and LC** |
 |---|---|---|---|
 | Stream | SPI, 78 Mbit/s | OCTOSPI, 182 Mbit/s, gaps not excluded | **SPI, 78 Mbit/s, no gaps by the manual (§3.7)** |
-| Masks behind a limiting final, two SAWs | Pass from 903 to 927 MHz, 10 dB above 960 MHz | Fail at 924 and 927 MHz | **As the diode mixer: same patterns, same filter** (§3.3), if the mixer is linear enough |
-| LO at the mixer | +10 dBm | 0 to +13 dBm | −2 dBm (LT5560) |
-| IF power needed for −1.9 dBm at RF | +5.4 dBm, above its compression | None | −4.3 dBm at 2.4 dB of gain: 8.5 dB less than the filter can deliver, so a resistor in series with the MCU pin limits the current and hides the pin's own resistance |
+| Highest 1 MHz from 960 MHz up, behind a hard-limiting final, worst of 7 channels (limit −69.2 dBc/MHz) | −79.2 | −55.8, fails at 924 and 927 MHz | **−78.3, all channels from 903 to 927 MHz pass** |
+| Outside 902–928 MHz, after the final (limit −20 dB) | −25.3 | −22.1 | **−21.8** |
+| Error vector after the final | 1.7 % | 1.7 % | **1.9 %** |
+| LO at the mixer | +10 dBm | 0 to +13 dBm | **−2 dBm** (−6 to +1 dBm allowed) |
+| LO leaking to the output, against the signal | −29.0 dBc | −25 dBc (assumed) | **−39.1 dBc** |
+| Current from the MCU pin | 13 mA peak | Control input only | **9.5 mA peak** |
 
-**Candidate: LT5560** (Analog Devices). From search excerpts of its product page and datasheet, **not read in the datasheet itself**: 0.01 MHz to 4 GHz, 2.7 to 5.3 V, 10 mA typical and 12 mA maximum at 3 V, LO −2 dBm, gain 2.4 dB and IIP3 +9 dBm at 900 MHz, an upconverting board for 850 to 935 MHz.
+**LT5560, from its datasheet** (5560f): upconverting to 900 MHz at 3 V and −2 dBm of LO: gain 2.4 dB, input 1 dB compression −2.8 dBm, IIP3 +9.0 dBm, LO to output −41 dBm, 10 mA typical and 12 mA maximum, 2.7 to 5.3 V; 3 × 3 mm DFN-8. The input is a common-base stage: 28.5 Ω between the pins at 70 MHz (Table 2), and each pin sources up to 6 mA of DC current to ground. The output needs a 4:1 balun to 50 Ω (the 850–940 MHz board uses one, with 27 nH and 2.2 pF).
 
-- **LO stage.** The cascode of PRD 02 gives 0 to +2 dBm, so the +13 dBm stage (45 mW) would go. The mixer takes 30 mW. The tap to the PLL must then be re-sized, because it hangs on the +13 dBm line.
-- **Still two SAWs.** With one, 920 to 927 MHz fail, because of the image and not of the noise.
-- **To check before choosing it:** compression at −1.9 dBm of output (two SAWs, 20 dB of driver gain), LO leakage at the output, impedance and bias of the IF pins (the LC filter is then recalculated), 2.8 V against the 2.7 V minimum, lifecycle and stock by the live check (00 §4.3). Second candidate for the same check: MAX2671 (LO −10 dBm, 11.8 mA; its IF range must reach down to 15 MHz).
+- **Level.** −1.9 dBm out (two SAWs, 20 dB of driver gain) needs −4.3 dBm in, 1.5 dB below compression. The waveform there has a constant envelope; compression is not in the model.
+- **Filter**, fitted to the response that §3.3 checked, then rounded one part at a time: **series 5.6 µH + 24 pF, shunt 68 nH ∥ 1300 pF across the input, 56 Ω in series with the pin**. −3 dB at 12.8 and 17.6 MHz; shape within 0.9 dB rms of the checked one; level 0.6 dB above target after rounding. The stream drives one input pin and the other is grounded (datasheet, Figure 22, which notes some loss of performance against a balun); the 68 nH inductor carries that pin's DC current.
+- **The MCU pin still carries 9.5 mA peak.** The 56 Ω are too few to hide the pin: with 0 Ω or 50 Ω of pin resistance instead of the assumed 25 Ω the level moves by +1.7 or −0.5 dB. The 28.5 Ω input needs −4.3 dBm, about 5 mA peak; a filter that also transforms the impedance up (source of about 300 Ω) would bring the pin to about 2 mA. Not designed yet.
+- **Supply.** The +13 dBm LO stage (45 mW) goes; the cascode of PRD 02 gives 0 to +2 dBm. The mixer takes 30 mW on the +3.0 V rail. 17 mW less from the cell: battery-to-RF at a 3.7 V cell from 50.9 to 51.6 % (by `digital_if_active.py` from `results/efficiency_budget.txt`).
+- **Still two SAWs.** With one, 920 to 927 MHz fail because of the image (§3.3).
+- **Open:** the impedance-transforming filter; the LO match (about 130 Ω ∥ −j192 Ω at 760 MHz, Table 4); the PLL tap, which hangs on the +13 dBm line today; lifecycle and stock of the LT5560 by the live check (00 §4.3).
 
 ## 4. Next
 
-Decide between the digital IF and direct modulation: simulate direct modulation (error vector against the gain mismatch of the two modulation points), and test 78 Mbit/s from the SPI of an STM32U545 board read the datasheets of the active mixers of §3.9 and recalculate level, LC filter and efficiency with one of them.
+Decide between the digital IF and direct modulation: simulate direct modulation (error vector against the gain mismatch of the two modulation points), and test 78 Mbit/s from the SPI of an STM32U545 board design the filter of §3.9 to take about 2 mA from the MCU pin, check the LT5560's status and stock.

@@ -1,0 +1,16 @@
+LT5560: -1.9 dBm out needs -4.3 dBm in, 1.5 dB below its input 1 dB compression (-2.8 dBm); LO leakage -41 dBm = -39.1 dBc
+Filter: series 5.6 uH + 24 pF, shunt 68 nH || 1300 pF; series resistor 56 ohm + pin 25 ohm; shape error against the checked design 0.90 dB rms (weighted); level +0.60 dB
+  -3 dB 12.8 to 17.6 MHz; rejection at 7 / 10 / 20 / 25 / 35 MHz 27.7 / 16.0 / 9.0 / 18.9 / 29.0 dB
+  pin resistance 0 ohm instead of 25: level +1.71 dB
+  pin resistance 50 ohm instead of 25: level -0.46 dB
+  current from the pin at the IF: 9.5 mA peak; DC current in the shunt inductor: up to 6 mA (datasheet)
+Supply: LO stage 45 mW out, mixer 30 mW in, both on the +3.0 V buck (90 %): 17 mW less from the cell; battery-to-RF at a 3.7 V cell 50.9 % -> 51.6 %
+
+Columns: channel MHz | before the limiter: in band %, EVM %, outside 902-928 dB, from 960 MHz dBc/MHz | after it: the same
+LT5560, LC, 2 SAW                                  903   97.8   2.8  -24.1  -140.6 |  98.7   1.7  -22.6  -124.9
+LT5560, LC, 2 SAW                                  909   97.0   2.8  -40.2  -128.1 |  98.0   1.9  -30.8  -120.9
+LT5560, LC, 2 SAW                                  915   97.0   2.8  -37.7  -114.8 |  98.0   1.9  -41.0  -110.9
+LT5560, LC, 2 SAW                                  920   97.1   2.8  -28.3  -115.9 |  98.1   1.9  -32.8   -89.0
+LT5560, LC, 2 SAW                                  921   97.0   2.8  -38.4   -88.0 |  98.0   1.9  -30.3   -86.5
+LT5560, LC, 2 SAW                                  924   97.0   2.8  -22.5   -82.3 |  98.1   1.9  -21.8   -84.2
+LT5560, LC, 2 SAW                                  927   97.5   2.8  -24.1   -76.9 |  98.5   1.8  -21.8   -78.3
