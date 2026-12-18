@@ -1,18 +1,18 @@
-Mixer, LO +6.0 dBm: -0.5 dBm out in the generic ring model, -1.7 dBm with the datasheet's 1.26 dB; the driver needs -1.9 dBm: margin +0.2 dB; 3-IF product -19.9 dBc
-  LO needed for -1.9 dBm with the correction: +5.8 dBm
-74LVC1G34: output resistance 14.8 ohm typical, 26.0 ohm at the data-sheet limits; no series resistor. The ring takes 24.6 mA peak, a port of about 18 ohm; the buffer then gives 29.2 mA peak (characterised at 24 mA, limit +/-50 mA; 22.8 mA into 50 ohm)
-  buffer typical: mixer output -1.7 dBm (after the correction), IF 24.8 mA peak
-  buffer data-sheet limits: mixer output -2.5 dBm (after the correction), IF 19.6 mA peak
-MCA1-24LH+ cross-check: as an ordinary mixer a +10 dBm LO (about 20 mA peak) handles +5 dBm of signal at 1 dB compression; here the IF pumps the ring with 25 mA peak and the LO port carries +6 dBm (12.6 mA peak); IF current limit 40 mA
-IF port as tanh(g x / x_peak), g = 1.31 (3-IF product -19.9 dBc); LO through the mixer -34.3 dBc
+Mixer, LO +6.0 dBm: -0.6 dBm out in the generic ring model, -1.8 dBm with the datasheet's 1.26 dB; the driver needs -1.9 dBm: margin +0.1 dB; 3-IF product -20.9 dBc
+  LO needed for -1.9 dBm with the correction: +5.9 dBm
+74LVC1G34: output resistance 14.8 ohm typical, 26.0 ohm at the data-sheet limits; no series resistor. The ring takes 23.6 mA peak, a port of about 18 ohm; the buffer then gives 29.3 mA peak (characterised at 24 mA, limit +/-50 mA; 23.4 mA into 50 ohm)
+  buffer typical: mixer output -1.8 dBm (after the correction), IF 23.9 mA peak
+  buffer data-sheet limits: mixer output -2.7 dBm (after the correction), IF 18.9 mA peak
+MCA1-24LH+ cross-check: as an ordinary mixer a +10 dBm LO (about 20 mA peak) handles +5 dBm of signal at 1 dB compression; here the IF pumps the ring with 24 mA peak and the LO port carries +6 dBm (12.6 mA peak); IF current limit 40 mA
+IF port as tanh(g x / x_peak), g = 1.21 (3-IF product -20.9 dBc); LO through the mixer -34.2 dBc
 Columns: channel MHz | before the limiter: in band %, EVM %, outside 902-928 dB, from 960 MHz dBc/MHz | after it: the same
-buffer, LC, switched ring, 2 SAW                   903   99.4   6.2  -31.7  -105.7 |  99.7   3.5  -28.1   -85.4
-buffer, LC, switched ring, 2 SAW                   909   99.4   6.2  -41.5  -114.5 |  99.5   3.5  -35.8  -108.2
-buffer, LC, switched ring, 2 SAW                   915   99.4   6.2  -34.4  -111.6 |  99.5   3.5  -41.8  -106.6
-buffer, LC, switched ring, 2 SAW                   920   99.4   6.2  -30.2  -105.0 |  99.5   3.5  -33.4   -83.0
-buffer, LC, switched ring, 2 SAW                   921   99.4   6.2  -38.4   -90.9 |  99.5   3.5  -35.6   -89.8
-buffer, LC, switched ring, 2 SAW                   924   99.4   6.2  -29.4   -89.1 |  99.6   3.5  -28.4   -83.0
-buffer, LC, switched ring, 2 SAW                   927   99.5   6.2  -31.6   -86.8 |  99.7   3.5  -28.1   -73.4
+buffer, LC, switched ring, 2 SAW                   903   99.4   6.5  -32.0  -107.8 |  99.7   3.4  -28.2   -87.9
+buffer, LC, switched ring, 2 SAW                   909   99.3   6.5  -39.1  -115.0 |  99.5   3.4  -32.7  -109.3
+buffer, LC, switched ring, 2 SAW                   915   99.3   6.5  -34.2  -112.2 |  99.5   3.4  -41.6  -106.8
+buffer, LC, switched ring, 2 SAW                   920   99.3   6.5  -30.4  -105.8 |  99.5   3.4  -33.8   -82.9
+buffer, LC, switched ring, 2 SAW                   921   99.3   6.5  -38.4   -91.0 |  99.5   3.4  -32.7   -90.0
+buffer, LC, switched ring, 2 SAW                   924   99.4   6.5  -29.6   -88.9 |  99.5   3.4  -27.8   -83.4
+buffer, LC, switched ring, 2 SAW                   927   99.4   6.5  -32.0   -86.2 |  99.6   3.4  -28.2   -73.6
 
 Power, design point (+28.0 dBm at the antenna, typical final, 25 C)
   load                                             rail  mW on rail  mW from cell
@@ -20,11 +20,11 @@ Power, design point (+28.0 dBm at the antenna, typical final, 25 C)
   VCO + cascode buffer                            2.8 V        28.0          33.3
   Bias references, final gate bias                2.8 V         8.4          10.0
   LO stage, +6.3 dBm (was +13 dBm, 45 mW)         3.0 V         9.7          10.8
-  74LVC1G34, 29 mA peak at 15 MHz                 3.0 V        30.5          33.9
+  74LVC1G34, 29 mA peak at 15 MHz                 3.0 V        30.6          34.0
   driver GRF2013, 25 mA                           3.0 V        76.0          84.4
   charge-pump supply                               V_PA                       9.3
   VRM control, protection, pull-ups                cell                       2.0
-  overhead (everything but the final)                                       230.7   (zero-IF design: 236)
+  overhead (everything but the final)                                       230.8   (zero-IF design: 236)
   cell 3.0 V: final 1023 mW + overhead 231 mW = 1254 mW, 418 mA; battery-to-RF 50.3 % (zero-IF: 50.1 %)
   cell 3.7 V: final 1004 mW + overhead 231 mW = 1234 mW, 334 mA; battery-to-RF 51.1 % (zero-IF: 50.9 %)
   cell 4.2 V: final 994 mW + overhead 231 mW = 1225 mW, 292 mA; battery-to-RF 51.5 % (zero-IF: 51.3 %)

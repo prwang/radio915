@@ -5,7 +5,8 @@ MCA1-24LH+ IF port (study 00_system/slim_front_end_study.md, sections 3.1 and 3.
 
 Inductors, from the Coilcraft data sheets:
 - 0805CS-222: 2200 nH at 25 MHz, Q at least 16 at 25 MHz, self-resonance 105 MHz typical, DC resistance 4.0 ohm maximum, 140 mA.
-- 0603CS-R10: 100 nH at 150 MHz, Q at least 34 at 150 MHz, self-resonance 1400 MHz, DC resistance 0.58 ohm maximum, 400 mA.
+- 0603CS-R10: 100 nH, Q at least 34 at 250 MHz, self-resonance at least 1400 MHz, DC resistance 0.58 ohm maximum, 400 mA
+  (Coilcraft product page 0603CS-R10, read 18 December 2026).
 Model of each: loss resistance from the minimum Q at its test frequency, scaled with the square root of frequency (skin effect) and never
 below the DC resistance, in series with L; across both, the capacitance that sets the self-resonance. Capacitors C0G, lossless.
 Buffer, 74LVC1G34 at VCC 3.0 V (Nexperia data sheet Rev. 7, Table 7): VOH 2.62 V typical, 2.3 V minimum at -24 mA; VOL 0.33 V typical,
@@ -25,7 +26,7 @@ R_BUF_MAX = ((V_BUF - VOH_MIN) + VOL_MAX) / 2 / I_SPEC
 E_BUF = AMP * V_BUF / 2 * float(np.sinc(F_IF / 1e6 / K))
 #       L        Q min  at       SRF      DCR max  current
 LS = (2.2e-6, 16.0, 25e6, 105e6, 4.0, 0.140)     # 0805CS-222
-LP = (100e-9, 34.0, 150e6, 1400e6, 0.58, 0.400)  # 0603CS-R10
+LP = (100e-9, 34.0, 250e6, 1400e6, 0.58, 0.400)  # 0603CS-R10
 CS, CP = 47e-12, 1000e-12
 
 

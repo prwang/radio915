@@ -127,6 +127,7 @@ Negative examples, 13 and 14 December 2026:
 9. Before ending the turn: is `git status` clean, and is every answer given in this turn also what the documents say (rule 7)?
 10. Before and with a merge into `main`: are the unused paths, fallbacks and experiment switches removed, and the branch and worktree retired (rule 9)?
 11. Heavy run: is every step of more than 2 minutes a checkpoint in the run database, so that the run resumes after its last good step (rule 10)?
+12. Part in the design: is its stock check a row of the parts log with a screenshot, made as rule 11 says?
 
 ## 7. Version control and reconciliation
 
@@ -191,3 +192,19 @@ Set by the project owner on 15 December 2026.
 Negative example, 15 December 2026: `lengths.py` stopped at the moved-mesh solve after 7 minutes (base solution, gradient, check by 10 moved
 meshes). The corrected program started again from nothing and repeated the 77 s solution and the 3 minute check, whose results were unchanged.
 
+
+## 11. Stock checks in a browser
+
+Set by the project owner on 18 December 2026, for this branch.
+
+- **The agent makes the stock checks of `00_system/parts_live_check.md` itself**, with `src/tools/live_page.py`: Playwright and Chromium
+  in `~/opt/playwright-venv` and `~/opt/playwright-browsers`. Each check keeps a full-page screenshot in `~/Desktop/stock_checks_<date>/`
+  and is a row of the parts log: where, when (UTC), the status and the stock the page showed.
+- **Headless first. If a site answers headless with a bot check or a denial, the page is opened headed on the owner's xrdp desktop**
+  (the X display of that session, `/tmp/.X11-unix/X<n>`). The owner sees the window and answers a check by hand if one appears.
+- **Nothing hides the automation and no program answers a check**: no flags or user agents that disguise the browser, no scripted
+  clicks on a challenge. If the headed page is still blocked, the check is reported as blocked.
+- **No xrdp desktop logged in: the check stops** and the agent asks the owner to log in; it does not try another route.
+- A distributor aggregator (findchips.com) counts as a live page for the stock it lists per distributor; the maker's own page is read
+  as well when it can be opened, for status and electrical figures. What the page does not show (for example a lifecycle flag) is
+  written as not shown.

@@ -18,7 +18,7 @@ One task at a time: the task under "Now" is worked on, the others wait in this o
 - **F1. Smaller synthesizer and modulator** (branch `slim-synth-mod`, `00_system/slim_front_end_study.md`). The one-bit digital IF at 15 MHz, with
   8 stored patterns at 78 Mbit/s, an LC filter and two SAWs, meets the waveform and spectrum limits in simulation. It needs an STM32U545 (Q version, 2.8 V I/O) instead of the
   STM32G431. Design (owner's decision for this study): a 74LVC1G34
-  switches the MCA1-24LH+ through 0805CS-222 + 47 pF, 0603CS-R10 ∥ 1000 pF, LO at +6 dBm (§3.10): all channels pass, gain budget +0.2 dB (−0.6 dB at the buffer's limits),
+  switches the MCA1-24LH+ through 0805CS-222 + 47 pF, 0603CS-R10 ∥ 1000 pF, LO at +6 dBm (§3.10): all channels pass, gain budget +0.1 dB (−0.8 dB at the buffer's limits),
   battery-to-RF 51.1 % at 3.7 V (overhead 231 mW). Next: measure the switched ring, read the driver's gain, re-bias the LO stage, Q of the filter inductors at 15 MHz; then
   simulate direct modulation of the VCO for comparison, test the SPI on a U545 board, then the owner chooses.
 - **B1. Stage 05 result on the new mesh.** The refinement is done (4.9 times fewer unknowns at the same error, PRD 05 task 05-EM-2). The production solve with the
