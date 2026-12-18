@@ -1,7 +1,7 @@
 """One-bit digital IF with an active mixer (study 00_system/slim_front_end_study.md, section 3.9).
 
-Chain: 8 stored one-chip patterns, SPI at 78 Mbit/s, series resistor, LC band-pass, Mini-Circuits TC4-1WX+, LT5560 active mixer, SAW, SAW,
-driver, final.
+Chain: 8 stored one-chip patterns, SPI at 78 Mbit/s, series resistor, LC band-pass, Mini-Circuits TC4-1WX+, active mixer, SAW, SAW,
+driver, final. The mixer is modelled with the LT5560's datasheet figures as a reference; the LT5560 fails the stock check, the part is open.
 LT5560 datasheet (5560f, Linear Technology), upconverting at 900 MHz, VCC = 3 V, LO -2 dBm: conversion gain 2.4 dB, input 1 dB compression
 -2.8 dBm, IIP3 +9.0 dBm, LO-to-output leakage -41 dBm, 10 mA typical and 12 mA maximum; input port 28.5 ohm differential at 70 MHz
 (Table 2); each input pin sources up to 6 mA of DC current to ground.
