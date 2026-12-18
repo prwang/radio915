@@ -236,7 +236,7 @@ The chain of §3.1 with an active mixer in place of the diode mixer, driven thro
 
 Owner's decision, 18 December 2026, for this study (branch `slim-synth-mod`): this is the design of the digital IF. The PRDs are not changed by it.
 
-`8 stored patterns → SPI, 78 Mbit/s → 24 mA logic buffer on +3.0 V → series resistor → LC band-pass → MCA1-24LH+ → SAW → SAW → driver → final`
+`8 stored patterns → SPI of the STM32U545, 78 Mbit/s → 74LVC1G34 on +3.0 V → 15 Ω → LC band-pass → MCA1-24LH+ → SAW → SAW → driver → final`
 `LO stage at +6.3 dBm → 0.3 dB of line and PLL tap → mixer LO port at +6 dBm`
 
 Programs: `diode_ring.py` (ngspice), `digital_if_final.py`; outputs `results/diode_ring.txt`, `results/digital_if_final.txt`.
@@ -254,12 +254,24 @@ Below about +3 dBm the output is the LO less 6 dB; above it the IF current can n
 | Item | Value |
 |---|---|
 | LO at the mixer | **+6 dBm** (+6.2 dBm gives exactly the level the driver needs); LO stage at +6.3 dBm |
-| Mixer output | −2.0 dBm, after the 1.26 dB correction |
-| Gain budget, two SAWs at 2.0 dB, driver 20 dB | **−0.1 dB**: zero within the accuracy of the ring model |
-| Buffer | ±24 mA class on +3.0 V, 29.4 Ω total source (series resistor = 29.4 Ω less the buffer's own output resistance) |
+| Mixer output | −2.0 dBm with the buffer typical, −2.8 dBm at its data-sheet output limits (41 Ω, the ring then takes 18.5 mA), after the 1.26 dB correction |
+| Gain budget, two SAWs at 2.0 dB, driver 20 dB | **−0.1 dB**: zero within the accuracy of the ring model; −0.9 dB with the buffer at its data-sheet limits |
+| Buffer | Nexperia 74LVC1G34 on +3.0 V, 15 Ω in series: 29.8 Ω of source with its typical output resistance |
 | LC filter | 2.4 µH + 47 pF in series, 100 nH ∥ 1100 pF across the mixer's IF port (§3.1) |
 | Product 3 IF away | −21.5 dBc at the mixer (in the mask check below) |
 | LO through the mixer | −34.0 dBc (L-R isolation 42 dB, datasheet) |
+
+**Parts, cross-checked against their data sheets**
+
+| Part | Function | Data sheet figures used | Check |
+|---|---|---|---|
+| Nexperia **74LVC1G34** (single buffer; TSSOP5 `74LVC1G34GW`) | Drives the LC filter from the MCU's stream | At VCC 3.0 V: VOH 2.62 V typical, 2.3 V minimum at −24 mA; VOL 0.33 V typical, 0.55 V maximum at 24 mA; tpd 2.0 ns typical, 4.1 ns maximum; input high from 2.0 V; output current limit ±50 mA; CPD 15 pF (data sheet Rev. 7, Tables 5, 7, 8) | Output resistance 15.8 Ω high side, 13.8 Ω low side typical, 26 Ω at the limits; 24 mA peak at the IF, inside its rating; edges and delay well inside the 12.8 ns bit; the U545's 2.8 V I/O drives its input. Supply 25.6 mW with the switching term |
+| Mini-Circuits **MCA1-24LH+** | Diode mixer, switched by the IF | Level 10 (LO +10 dBm), RF input at 1 dB compression +5 dBm, IF current 40 mA maximum, RF power 50 mW maximum, conversion loss 7.26 dB and L-R isolation 42.42 dB at 901 MHz | In the ordinary mode a +10 dBm LO (about 20 mA peak) switches the ring and +5 dBm of signal is its 1 dB compression. Here the IF switches it with 22 mA peak, as hard as that LO, and the LO port carries +6 dBm (12.6 mA peak): just past that +5 dBm, which agrees with the model's saturation above +3 dBm. IF current at 56 % of its limit |
+| RFMi SF2098H ×2 | SAWs | PRD 04 §3 | As in §3.3 |
+| ST STM32U545, version with converter | Stream and control | §3.6 | Owner's stock check, 16 December 2026 |
+| 15 Ω, 2.4 µH, 47 pF, 100 nH, 1100 pF | Series resistor and LC filter | — | Part numbers not chosen: the 2.4 µH inductor is an E24 value that few inductor series offer (2.2 or 2.7 µH would move the filter; refit with `digital_if_table.py`) |
+
+The MCA1-24LH+ is in the bill of materials (live check of 12 December 2026, 255 in stock); one per unit now, not two. Its data sheet names the MAC-24LH+ as replacement (same footprint and figures, 7.13 dB at 900 MHz). The 74LVC1G34 needs the live check (00 §4.3).
 
 **Masks**, IF port as a soft limiter fitted to the ring's 3-IF product, LO leakage, two SAWs at their guaranteed attenuation, hard-limiting final:
 
@@ -277,18 +289,18 @@ Below about +3 dBm the output is the LO less 6 dB; above it the IF current can n
 | VCO + cascode | 2.8 V | 28.0 | 33.3 |
 | Bias references, final gate bias | 2.8 V | 8.4 | 10.0 |
 | LO stage, +6.3 dBm (44 % as at +13 dBm, start value) | 3.0 V | 9.7 | 10.8 |
-| Logic buffer, 24 mA peak at 15 MHz | 3.0 V | 22.9 | 25.5 |
+| 74LVC1G34, 24 mA peak at 15 MHz, switching term with CPD | 3.0 V | 25.6 | 28.4 |
 | Driver GRF2013, 25 mA | 3.0 V | 76.0 | 84.4 |
 | Charge-pump supply | V_PA | | 9.3 |
 | VRM control, protection, pull-ups | cell | | 2.0 |
-| **Overhead (everything but the final)** | | | **222** (zero-IF design: 236) |
+| **Overhead (everything but the final)** | | | **225** (zero-IF design: 236) |
 | Final through the VRM, 3.7 V cell | | | 1004 |
 
 | Cell | From the cell | Current | Battery-to-RF | Zero-IF design |
 |---|---|---|---|---|
-| 3.0 V | 1246 mW | 415 mA | **50.7 %** | 50.1 % |
-| 3.7 V | 1226 mW | 331 mA | **51.5 %** | 50.9 % |
-| 4.2 V | 1216 mW | 290 mA | **51.9 %** | 51.3 % |
+| 3.0 V | 1249 mW | 416 mA | **50.5 %** | 50.1 % |
+| 3.7 V | 1229 mW | 332 mA | **51.3 %** | 50.9 % |
+| 4.2 V | 1219 mW | 290 mA | **51.8 %** | 51.3 % |
 
 Outside the efficiency target (SYS-3, as the MCU of the PRDs): STM32U545 with its converter, about 21 mW at 2.8 V (typical, 160 MHz, peripherals off).
 
@@ -296,7 +308,7 @@ Outside the efficiency target (SYS-3, as the MCU of the PRDs): STM32U545 with it
 
 1. **Measure the switched ring** on the MCA1-24LH+: output and 3-IF product against LO level with the buffer's IF. The design rests on a generic diode model.
 2. **Gain budget:** zero margin at the design point. The driver's real gain at 915 MHz on 3.0 V (04-DAT-1) decides it; the LO can go up to +10 dBm for about +1.6 dB more output at about 15 mW more of LO stage (same 44 %).
-3. **Buffer part:** ±24 mA at 3.0 V with clean 78 Mbit/s edges; live check (00 §4.3).
+3. **Part numbers of the LC filter and the 15 Ω resistor; live check of the 74LVC1G34** (00 §4.3).
 4. **LO stage at +6.3 dBm:** bias of Q2c, and the PLL tap re-sized for the lower level (−7 dBm at RFIN).
 5. **VCO range** 888 to 942 MHz (§3.5).
 

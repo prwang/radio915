@@ -1,6 +1,9 @@
 Mixer, LO +6.0 dBm: -0.7 dBm out in the generic ring model, -2.0 dBm with the datasheet's 1.26 dB; the driver needs -1.9 dBm: margin -0.1 dB; 3-IF product -21.5 dBc
   LO needed for -1.9 dBm with the correction: +6.2 dBm
-Buffer: 24 mA peak into 29.4 ohm (buffer and series resistor); the ring takes 22.2 mA peak
+74LVC1G34: output resistance 14.8 ohm typical, 26.0 ohm at the data sheet limits (high side 15.8 / low side 13.8 ohm typical); series resistor 15 ohm (E24) for 29.4 ohm in total; 24 mA peak, limit +/-50 mA; the ring takes 22.2 mA peak
+  buffer typical: source 29.8 ohm, mixer output -2.0 dBm (after the correction), IF 22.3 mA peak
+  buffer data sheet limits: source 41.0 ohm, mixer output -2.8 dBm (after the correction), IF 18.5 mA peak
+MCA1-24LH+ cross-check: as an ordinary mixer a +10 dBm LO (about 20 mA peak) handles +5 dBm of signal at 1 dB compression; here the IF pumps the ring with 22 mA peak and the LO port carries +6 dBm (12.6 mA peak); IF current limit 40 mA
 IF port as tanh(g x / x_peak), g = 1.16 (3-IF product -21.5 dBc); LO through the mixer -34.0 dBc
 Columns: channel MHz | before the limiter: in band %, EVM %, outside 902-928 dB, from 960 MHz dBc/MHz | after it: the same
 buffer, LC, switched ring, 2 SAW                   903   98.6   2.1  -25.5  -106.8 |  99.2   1.9  -25.6   -85.4
@@ -17,12 +20,12 @@ Power, design point (+28.0 dBm at the antenna, typical final, 25 C)
   VCO + cascode buffer                            2.8 V        28.0          33.3
   Bias references, final gate bias                2.8 V         8.4          10.0
   LO stage, +6.3 dBm (was +13 dBm, 45 mW)         3.0 V         9.7          10.8
-  logic buffer, 24 mA peak at 15 MHz              3.0 V        22.9          25.5
+  74LVC1G34, 24 mA peak at 15 MHz                 3.0 V        25.6          28.4
   driver GRF2013, 25 mA                           3.0 V        76.0          84.4
   charge-pump supply                               V_PA                       9.3
   VRM control, protection, pull-ups                cell                       2.0
-  overhead (everything but the final)                                       222.2   (zero-IF design: 236)
-  cell 3.0 V: final 1023 mW + overhead 222 mW = 1246 mW, 415 mA; battery-to-RF 50.7 % (zero-IF: 50.1 %)
-  cell 3.7 V: final 1004 mW + overhead 222 mW = 1226 mW, 331 mA; battery-to-RF 51.5 % (zero-IF: 50.9 %)
-  cell 4.2 V: final 994 mW + overhead 222 mW = 1216 mW, 290 mA; battery-to-RF 51.9 % (zero-IF: 51.3 %)
+  overhead (everything but the final)                                       225.2   (zero-IF design: 236)
+  cell 3.0 V: final 1023 mW + overhead 225 mW = 1249 mW, 416 mA; battery-to-RF 50.5 % (zero-IF: 50.1 %)
+  cell 3.7 V: final 1004 mW + overhead 225 mW = 1229 mW, 332 mA; battery-to-RF 51.3 % (zero-IF: 50.9 %)
+  cell 4.2 V: final 994 mW + overhead 225 mW = 1219 mW, 290 mA; battery-to-RF 51.8 % (zero-IF: 51.3 %)
   outside SYS-3: STM32U545 with its converter, about 21 mW at 2.8 V (typical at 160 MHz, peripherals off)
