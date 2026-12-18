@@ -15,6 +15,7 @@ amplitude 1.0, 1 SAW: 10.3 mA peak, -3.0 dBm at RF, LO leakage -29.0 dBc, driver
 stream swing 1.8 V: amplitude 1.0, 2 SAW: 6.6 mA peak, -6.9 dBm at RF, LO leakage -25.1 dBc, driver gain margin -5.0 dB
 stream swing 3.0 V: amplitude 1.0, 2 SAW: 11.0 mA peak, -2.4 dBm at RF, LO leakage -29.6 dBc, driver gain margin -0.5 dB
 stream swing 2.8 V: amplitude 1.0, 2 SAW: 10.3 mA peak, -3.0 dBm at RF, LO leakage -29.0 dBc, driver gain margin -1.1 dB
+logic buffer on 3.0 V: 14.1 mA peak out of it, 11.0 mA into the mixer (1 dB compression at 11.2 mA); about 13 mW from the rail, 15 mW from the cell: battery-to-RF at a 3.7 V cell 50.9 % -> 50.3 % (LO stage at +13 dBm kept)
 searched, 8 patterns, A 1.0, 1 SAW                 903   98.3   2.1  -25.8  -104.0 |  99.1   1.7  -25.3   -83.4
 searched, 8 patterns, A 1.0, 1 SAW                 915   97.8   2.1  -24.7   -87.4 |  98.9   1.7  -31.2   -71.1
 searched, 8 patterns, A 1.0, 1 SAW                 920   97.2   2.1  -21.6   -90.9 |  98.6   1.7  -27.6   -55.9

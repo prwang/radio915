@@ -17,9 +17,9 @@ One task at a time: the task under "Now" is worked on, the others wait in this o
 
 - **F1. Smaller synthesizer and modulator** (branch `slim-synth-mod`, `00_system/slim_front_end_study.md`). The one-bit digital IF at 15 MHz, with
   8 stored patterns at 78 Mbit/s, an LC filter and two SAWs, meets the waveform and spectrum limits in simulation. It needs an STM32U545 (Q version, 2.8 V I/O) instead of the
-  STM32G431. Preferred: an active mixer driven through a TC4-1WX+ from an
-  LC filter at 78 Mbit/s; with the LT5560's figures as reference model all channels pass, 3.7 mA from the MCU pin, battery-to-RF 51.6 % at 3.7 V, gain budget
-  0.6 dB short. The mixer part is open: LT5560 fails the stock check, MACA-242H+ needs 5 V and 110 mA. Next: a mixer in stock; the LO match, the PLL tap; then
+  STM32G431. Preferred: a 24 mA logic buffer on +3.0 V
+  driving the LC filter and the diode mixer at 78 Mbit/s (§3.10): all channels pass, gain budget 0.5 dB short, battery-to-RF 50.3 % at 3.7 V. No active mixer
+  in stock fits (§3.9). Next: choose the buffer, read the driver's gain (04-DAT-1), try the buffer as the diode switch; then
   simulate direct modulation of the VCO for comparison, test the SPI on a U545 board, then the owner chooses.
 - **B1. Stage 05 result on the new mesh.** The refinement is done (4.9 times fewer unknowns at the same error, PRD 05 task 05-EM-2). The production solve with the
   26-frequency sweep, its report and mesh pictures wait for the decision that the solver is settled (B4).

@@ -197,9 +197,9 @@ Result, two SAWs, highest 1 MHz from 960 MHz up, before / after the hard-limitin
 
 **Ways to the top channels:** limit the channel plan to 921 MHz (the DTS rules do not ask for the whole band), a higher bit rate (312 Mbit/s still gives −65 at 927 MHz in a trial), less saturation in the final, or the LC filter of §3.1.
 
-### 3.9 Preferred direction: active mixer, TC4-1WX+, LC filter, SPI at 78 Mbit/s
+### 3.9 Active mixer, TC4-1WX+, LC filter, SPI at 78 Mbit/s
 
-The chain of §3.1 with an active mixer in place of the diode mixer, driven through a 4:1 transformer. **The mixer part is open.** The results below use the LT5560's datasheet figures as the reference model; the LT5560 itself fails the stock check (00 §4.3) and is not orderable. It avoids the two risks of §3.8, the fast switch and the OCTOSPI. Program `digital_if_active.py`, output `results/digital_if_active.txt`.
+The chain of §3.1 with an active mixer in place of the diode mixer, driven through a 4:1 transformer. **No suitable part is in stock (§3.10 is preferred instead).** The results below use the LT5560's datasheet figures as the reference model; the LT5560 itself fails the stock check (00 §4.3) and is not orderable. It avoids the two risks of §3.8, the fast switch and the OCTOSPI. Program `digital_if_active.py`, output `results/digital_if_active.txt`.
 
 `8 stored patterns → SPI, 78 Mbit/s → 200 Ω → LC band-pass → TC4-1WX+ → LT5560 → SAW → SAW → driver → final`
 
@@ -232,6 +232,25 @@ The chain of §3.1 with an active mixer in place of the diode mixer, driven thro
 - **Mixer candidates** (none in stock by the live check yet). MACA-242H+ (Mini-Circuits datasheet): a diode ring with an LO amplifier, 9.0 dB conversion loss at 900 MHz, LO −3 dBm, 5 V and up to 110 mA: too much power. MAX2671 (search excerpts): 2.7 to 5.5 V, 11.8 mA, but IF input 40 to 500 MHz, which our 15 MHz IF misses. LTC5562 (search excerpts): 2.7 to 3.6 V, about 15 mA, LO −4 to +2 dBm, gain about 1 dB. LT5578: not read. Datasheets other than Mini-Circuits' could not be fetched from here.
 - **Open:** the mixer part; the LO match; the PLL tap, which hangs on the +13 dBm line today.
 
+### 3.10 Preferred direction: logic buffer and diode mixer, SPI at 78 Mbit/s
+
+`8 stored patterns → SPI, 78 Mbit/s → logic buffer on +3.0 V → LC band-pass → MCA1-24LH+ → SAW → SAW → driver → final`
+
+The chain of §3.1 to §3.3 with one change: a logic buffer that can source and sink 24 mA, on the +3.0 V RF rail, drives the LC filter instead of the MCU pin. The MCU pin then only drives the buffer's input, and the buffer's 3.0 V swing gives 0.6 dB more than the pin's 2.8 V. Everything else is as in §3.1 to §3.3: IF 15 MHz, 2.4 µH + 47 pF and 100 nH ∥ 1100 pF, 8 stored patterns at amplitude 1.0, LO side per channel, two SAWs; all channels from 903 to 927 MHz pass behind a hard-limiting final (§3.3). Program `digital_if_table.py`.
+
+| | Result |
+|---|---|
+| Current out of the buffer | 14.1 mA peak at the IF |
+| Into the mixer | 11.0 mA peak, just below its 1 dB compression at 11.2 mA |
+| Level at RF | −2.4 dBm |
+| Driver gain, two SAWs | **0.5 dB short** of the 20 dB expected (04-DAT-1 reads the real gain) |
+| Buffer supply | about 13 mW from the rail, 15 mW from the cell |
+| Battery-to-RF, 3.7 V cell | **50.3 %** (50.9 % now; the +13 dBm LO stage stays) |
+
+- **Buffer part:** not chosen. It needs ±24 mA of output at 3.0 V and clean edges at 78 Mbit/s; the live check (00 §4.3) applies.
+- **Mixer part:** MCA1-24LH+ as in PRD 03; its stock is thin (255) and its datasheet names the MAC-24LH+ as replacement.
+- **Not tried yet: the buffer as the switch.** With enough IF current the filtered IF itself switches the diodes, the mixer passes the LO with a few dB of loss, and the level follows the LO instead of the IF. That could close the gain budget, and might let the LO stage run lower, but no datasheet gives the mixer in that mode: it needs a diode model or a bench measurement.
+
 ## 4. Next
 
-Decide between the digital IF and direct modulation: simulate direct modulation (error vector against the gain mismatch of the two modulation points), and test 78 Mbit/s from the SPI of an STM32U545 board choose an active mixer in stock, and design the LO match and the PLL tap of §3.9.
+Decide between the digital IF and direct modulation: simulate direct modulation (error vector against the gain mismatch of the two modulation points), and test 78 Mbit/s from the SPI of an STM32U545 board choose the logic buffer of §3.10 and read the driver's gain, and design the LO match and the PLL tap of §3.9.
