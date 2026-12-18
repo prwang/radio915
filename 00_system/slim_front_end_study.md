@@ -295,7 +295,7 @@ Outside the efficiency target (SYS-3, as the MCU of the PRDs): STM32U545 with it
 **Open**
 
 1. **Measure the switched ring** on the MCA1-24LH+: output and 3-IF product against LO level with the buffer's IF. The design rests on a generic diode model.
-2. **Gain budget:** zero margin at the design point. The driver's real gain at 915 MHz on 3.0 V (04-DAT-1) decides it; the LO can go up to +10 dBm for about +1.6 dB more output at 10 mW more of LO stage.
+2. **Gain budget:** zero margin at the design point. The driver's real gain at 915 MHz on 3.0 V (04-DAT-1) decides it; the LO can go up to +10 dBm for about +1.6 dB more output at about 15 mW more of LO stage (same 44 %).
 3. **Buffer part:** ±24 mA at 3.0 V with clean 78 Mbit/s edges; live check (00 §4.3).
 4. **LO stage at +6.3 dBm:** bias of Q2c, and the PLL tap re-sized for the lower level (−7 dBm at RFIN).
 5. **VCO range** 888 to 942 MHz (§3.5).
