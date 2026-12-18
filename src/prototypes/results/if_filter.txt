@@ -1,7 +1,6 @@
-0805CS-222: 2.2 uH, loss resistance 21.6 ohm (Q 16 at 25 MHz), 1.04 pF across (self-resonance 105 MHz); 74LVC1G34: 14.8 ohm typical, 26.0 ohm at the data-sheet limits; fundamental 1.410 V
-continuous (23 calls): CS 51.2 pF, LP 80.9 nH, CP 1359 pF; shape error 0.18 dB rms; buffer 18.8 mA peak; -3 dB 13.2 to 17.2 MHz; at the mixer 0.705 V peak (-6.03 dB)
-CS rounded: CS 51.0 pF, LP 81.4 nH, CP 1356 pF; shape error 0.18 dB rms; buffer 18.8 mA peak; -3 dB 13.2 to 17.2 MHz; at the mixer 0.706 V peak (-6.00 dB)
-CP rounded: CS 51.0 pF, LP 85.3 nH, CP 1300 pF; shape error 0.33 dB rms; buffer 18.7 mA peak; -3 dB 13.1 to 17.2 MHz; at the mixer 0.711 V peak (-5.95 dB)
-LP rounded: CS 51.0 pF, LP 82.0 nH, CP 1300 pF; shape error 0.56 dB rms; buffer 19.1 mA peak; -3 dB 13.2 to 17.4 MHz; at the mixer 0.700 V peak (-6.09 dB)
-buffer 19.1 mA peak at its typical output resistance, 16.6 mA at its data-sheet limits (characterised at 24 mA, limit +/-50 mA)
-0805CS-222 current 19.1 mA peak, 13.5 mA rms (rated 140 mA); loss in it 3.93 mW
+0805CS-222: at 15 MHz 2246 nH effective, 17.43 ohm, Q 12.1
+0603CS-R10: at 15 MHz 100 nH effective, 0.88 ohm, Q 10.8
+resonances: series arm 15.65 MHz, shunt arm 15.92 MHz (IF 15 MHz); 74LVC1G34 14.8 ohm typical, 26.0 ohm at the data-sheet limits; fundamental 1.410 V
+CS 47 pF, LP 100 nH, CP 1000 pF: shape error 2.60 dB rms against the Butterworth; peak at 15.2 MHz, 0.03 dB above 15 MHz; -3 dB 13.6 to 18.0 MHz; at the mixer 0.718 V peak (-5.86 dB)
+buffer into 50 ohm: 22.8 mA peak at its typical output resistance, 19.3 mA at its data-sheet limits (specified at 24 mA, limit +/-50 mA)
+0805CS-222 current 22.8 mA peak, 16.1 mA rms (rated 140 mA); loss in it 4.53 mW

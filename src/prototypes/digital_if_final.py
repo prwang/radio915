@@ -2,7 +2,7 @@
 section 3.10).
 
 Chain: 8 stored one-chip patterns, SPI at 78 Mbit/s, Nexperia 74LVC1G34 buffer on +3.0 V, IF filter of if_filter.py (Coilcraft
-0805CS-222 + CS in series, LP || CP across; values from results/if_filter.json), Mini-Circuits MCA1-24LH+ diode mixer whose diodes are switched by the IF, LO stage at reduced power, SAW, SAW, driver,
+0805CS-222 + 47 pF in series, Coilcraft 0603CS-R10 || 1000 pF across), Mini-Circuits MCA1-24LH+ diode mixer whose diodes are switched by the IF, LO stage at reduced power, SAW, SAW, driver,
 final.
 74LVC1G34 (Nexperia data sheet Rev. 7, Tables 5, 7 and 8), VCC 3.0 V: output levels in if_filter.py; tpd 2.0 ns typical, 4.1 ns
 maximum; CPD 15 pF; output current limit +/-50 mA.
@@ -56,7 +56,7 @@ if __name__ == "__main__":
     flt = json.load(open("results/if_filter.json"))
     v_oc, z_th = RG.thevenin(flt, flt["R_BUF"])
     r_ring = math.sqrt((v_oc / ring["i_if_pk"]) ** 2 - z_th.imag ** 2) - z_th.real   # ring port as a resistance, from |V/I|
-    zs, zp = F.arms(np.array([F.F_IF]), flt["CS"], flt["LP"], flt["CP"], xp=np)
+    zs, zp = F.arms(np.array([F.F_IF]))
     i_buf = flt["E_BUF"] / abs(zs[0] + zp[0] * r_ring / (zp[0] + r_ring))
     print(f"74LVC1G34: output resistance {flt['R_BUF']:.1f} ohm typical, {flt['R_BUF_MAX']:.1f} ohm at the data-sheet limits; no series "
           f"resistor. The ring takes {ring['i_if_pk']*1e3:.1f} mA peak, a port of about {r_ring:.0f} ohm; the buffer then gives "
@@ -73,7 +73,7 @@ if __name__ == "__main__":
     D.FS, D.IF, T.K, T.t = float(K), float(IF), K, np.arange(K)
 
     def lc(f):
-        return F.transfer(np.where(f == 0, 1.0, np.abs(f)) * 1e6, (flt["CS"], flt["LP"], flt["CP"]), xp=np)[0]
+        return F.transfer(np.where(f == 0, 1.0, np.abs(f)) * 1e6)[0]
     D.lc = lc
     tt = np.linspace(0, 2 * np.pi, 4096, endpoint=False)
     h3_of = lambda g: 20 * np.log10(abs(np.fft.rfft(np.tanh(g * np.cos(tt)))[3]) / abs(np.fft.rfft(np.tanh(g * np.cos(tt)))[1]))

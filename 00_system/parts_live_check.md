@@ -44,3 +44,4 @@ sent to the owner in the conversation (not in this package). Times are UTC, 11�
 | ST STM32U545 (Cortex-M33, 160 MHz) | MCU for the digital IF | owner's browser | owner, 16 Dec 2026 | — | in stock | GO (owner); exact part number and screenshot to be added |
 | Coilcraft 0805CS-222 (2.2 uH ceramic chip inductor, 0805) | Series inductor of the IF filter, digital IF (`slim_front_end_study.md` §3.10) | owner's browser | owner, 18 Dec 2026 | — | in stock | GO (owner); tolerance and packaging suffix and screenshot to be added |
 | Nexperia 74LVC1G34GW (single buffer, TSSOP5) | Drives the IF filter, digital IF | owner's browser | owner, 18 Dec 2026 | — | in stock | GO (owner); screenshot to be added |
+| Coilcraft 0603CS-R10X_RW (100 nH ceramic chip inductor, 0603) | Shunt inductor of the IF filter, digital IF (`slim_front_end_study.md` §3.10) | — | owner's choice, 18 Dec 2026 | — | not stated | tolerance letter and live check to be added |

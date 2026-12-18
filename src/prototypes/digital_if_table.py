@@ -116,7 +116,7 @@ def show(fi, amp, saws):
 
 
 if __name__ == "__main__":
-    flt = json.load(open("results/if_filter.json"))         # if_filter.py: 0805CS-222 and the fitted capacitors and shunt inductor
+    flt = json.load(open("results/if_filter.json"))         # if_filter.py: 0805CS-222 + 47 pF, 0603CS-R10 || 1000 pF
     IF, PARTS = 15, (flt["LS"], flt["CS"], flt["LP"], flt["CP"])   # exact design values printed first
     D.LO_SPLIT = 920                                         # the image then falls where the SAW attenuates it most
     print("Columns: channel MHz | before the limiter: in band %, EVM %, outside 902-928 dB, from 960 MHz dBc/MHz | after it: the same")

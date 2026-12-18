@@ -3,7 +3,7 @@
 
 Transient simulation in ngspice of a double-balanced ring: LO and RF baluns 1:1 with centre-tapped secondaries (coupled inductors), four
 Schottky diodes, IF between the two centre taps. The IF source is the 74LVC1G34 on +3.0 V behind the IF filter of if_filter.py (Coilcraft 0805CS-222
-+ CS in series, LP || CP across), read from results/if_filter.json and reduced to its Thevenin equivalent at 15 MHz. LO at 900 MHz from 50 ohm; RF into 50 ohm. Output = the upper
++ 47 pF in series, Coilcraft 0603CS-R10 || 1000 pF across) and reduced to its Thevenin equivalent at 15 MHz. LO at 900 MHz from 50 ohm; RF into 50 ohm. Output = the upper
 sideband (915 MHz); also the LO leaking through and the products 3 IF away.
 Diodes: HSMS-282x SPICE parameters as Broadcom publishes them (IS 2.2e-8 A, N 1.08, RS 6 ohm, CJO 0.7 pF, VJ 0.65 V, M 0.5, BV 15 V),
 one per arm, as a generic Schottky ring. The MCA1-24LH+ has no open model; its own ring (level 10) has a higher drive level, so the
@@ -79,7 +79,7 @@ def run(p_lo_dbm, v_if, r_if=R0):
 
 def thevenin(flt, r_buf):
     """Open-circuit amplitude and source impedance of buffer + IF filter at the IF, for a buffer output resistance r_buf."""
-    zs, zp = F.arms(np.array([F_IF]), flt["CS"], flt["LP"], flt["CP"], r_buf=r_buf, xp=np)
+    zs, zp = F.arms(np.array([F_IF]), r_buf)
     return abs(flt["E_BUF"] * zp[0] / (zs[0] + zp[0])), zs[0] * zp[0] / (zs[0] + zp[0])
 
 
