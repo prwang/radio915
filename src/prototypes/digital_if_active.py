@@ -1,15 +1,19 @@
 """One-bit digital IF with an active mixer (study 00_system/slim_front_end_study.md, section 3.9).
 
-Chain: 8 stored one-chip patterns, SPI at 78 Mbit/s, series resistor, LC band-pass, LT5560 active mixer, SAW, SAW, driver, final.
+Chain: 8 stored one-chip patterns, SPI at 78 Mbit/s, series resistor, LC band-pass, Mini-Circuits TC4-6TX+, LT5560 active mixer, SAW, SAW,
+driver, final.
 LT5560 datasheet (5560f, Linear Technology), upconverting at 900 MHz, VCC = 3 V, LO -2 dBm: conversion gain 2.4 dB, input 1 dB compression
 -2.8 dBm, IIP3 +9.0 dBm, LO-to-output leakage -41 dBm, 10 mA typical and 12 mA maximum; input port 28.5 ohm differential at 70 MHz
-(Table 2); each input pin sources up to 6 mA of DC current to ground. The stream drives one input pin, the other is grounded (datasheet,
-Figure 22): the shunt inductor of the filter is that pin's DC path.
-Filter: series arm L-C from the stream, shunt arm L || C across the mixer input. Start point: the 50 ohm design of digital_if_table.py
-(2.4 uH + 47 pF, 100 nH || 1100 pF), scaled. The four values are fitted (least squares, log values) to the shape of that design, which
-digital_if_table.py checked against the masks; the series resistor sets the level. Then the values are rounded to E12 (L) and E24 (C, R)
-one at a time, the others refitted. Inductor Q 20 at the IF (start value). The mixer is linear in the model: the level is 1.5 dB below
-its input compression and the waveform has a constant envelope there.
+(Table 2); each input pin sources up to 6 mA of DC current to ground.
+TC4-6TX+ datasheet (Mini-Circuits, Rev. C): impedance ratio secondary / primary 4, 1.5 to 600 MHz, insertion loss 0.69 dB at 3 MHz and
+0.65 dB at 50 MHz (typical table), 30 mA DC maximum, windings isolated, centre tap on the secondary. The mixer is on the primary, so the
+filter sees 4 x 28.5 = 114 ohm and the pin carries half the mixer's current. The stream drives one end of the secondary, the other end and
+the centre tap are grounded. Each mixer pin returns its DC current through a choke to the bias resistor R1.
+Filter: series arm L-C from the stream, shunt arm L || C across the secondary. Start point: the 50 ohm design of digital_if_table.py
+(2.4 uH + 47 pF, 100 nH || 1100 pF), shunt arm scaled to 114 ohm. The four values and the series resistor are fitted (bounded local least
+squares, log values) to the shape of that design, which digital_if_table.py checked against the masks, and to the level; then rounded to
+E12 (L) and E24 (C, R) one at a time, the others refitted. Inductor Q 20 at the IF (start value). The mixer is linear in the model: the
+level is 1.5 dB below its input compression and the waveform has a constant envelope there.
 """
 import math
 import re
@@ -20,6 +24,8 @@ import digital_if_table as T
 
 K, IF, AMP, SAWS = 78, 15, 1.0, 2          # Mbit/s, MHz, pattern amplitude, SAWs
 RL = 28.5                                  # ohm, LT5560 input, Table 2
+N2, T_LOSS = 4.0, 0.65                     # TC4-6TX+: impedance ratio, insertion loss in dB at the IF
+L_CHOKE = 3.3e-6                           # H, DC return of each mixer pin (E12; 311 ohm at 15 MHz against 28.5 ohm)
 GAIN, IP1DB, LO_OUT, ICC, VRF = 2.4, -2.8, -41.0, 10e-3, 3.0   # dB, dBm, dBm, A, V (LT5560 on the +3.0 V RF rail)
 R_PIN = 25.0                               # ohm, MCU pin (start value; DS14216 Table 96 bounds it at 50 ohm for 8 mA)
 QL = 20.0
@@ -38,8 +44,9 @@ def h(f, rs, ls, cs, lp, cp):
     w = 2e6 * np.pi * np.where(f == 0, 1e-6, f)        # 1 Hz stands for DC, where the series capacitor blocks
     rl = 2e6 * np.pi * IF / QL
     zs = rs + 1j * w * ls + rl * ls + 1 / (1j * w * cs)
-    zp = 1 / (1 / RL + 1 / (1j * w * lp + rl * lp) + 1j * w * cp)
-    return zp / (zs + zp)
+    zmix = 1 / (1 / RL + 1 / (2j * w * L_CHOKE))             # mixer input with the two chokes in series across it
+    zp = 1 / (1 / (N2 * zmix) + 1 / (1j * w * lp + rl * lp) + 1j * w * cp)
+    return zp / (zs + zp) / math.sqrt(N2) * 10 ** (-T_LOSS / 20)   # voltage at the mixer input
 
 
 def target():
@@ -47,8 +54,8 @@ def target():
     return 20 * np.log10(np.abs(D.lc(F)) / np.abs(D.lc(F)).max())
 
 
-START = np.array([2.4e-6, 47e-12, 100e-9 * RL / 50, 1100e-12 * 50 / RL, 125.0])   # L, C, L, C of the 50 ohm design (shunt arm
-                                                                                   # scaled to 28.5 ohm), source resistance
+START = np.array([2.4e-6, 47e-12, 100e-9 * N2 * RL / 50, 1100e-12 * 50 / (N2 * RL), 250.0])   # L, C, L, C of the 50 ohm design
+                                                                                   # (shunt arm scaled to 114 ohm), source resistance
 
 
 def fit(x, free, p_in):
@@ -94,7 +101,7 @@ if __name__ == "__main__":
           f"({IP1DB} dBm); LO leakage {LO_OUT:.0f} dBm = {LO_OUT - p_out:.1f} dBc")
     v, rser, err, dl = design(p_in)
     ls, cs, lp, cp = v
-    print(f"Filter: series {ls*1e6:.2g} uH + {cs*1e12:.3g} pF, shunt {lp*1e9:.3g} nH || {cp*1e12:.4g} pF; series resistor {rser:.0f} ohm "
+    print(f"Filter (stream side of the TC4-6TX+): series {ls*1e6:.2g} uH + {cs*1e12:.3g} pF, shunt {lp*1e9:.3g} nH || {cp*1e12:.4g} pF; series resistor {rser:.0f} ohm "
           f"+ pin {R_PIN:.0f} ohm; shape error against the checked design {err:.2f} dB rms (weighted); level {dl:+.2f} dB")
     m = 20 * np.log10(np.abs(h(F, rser + R_PIN, *v)))
     p = F[m > m.max() - 3]
@@ -103,9 +110,13 @@ if __name__ == "__main__":
           f"{at(25):.1f} / {at(35):.1f} dB")
     for rp in (0.0, 50.0):
         print(f"  pin resistance {rp:.0f} ohm instead of {R_PIN:.0f}: level {level_dbm(rser + rp, v) - p_in:+.2f} dB")
-    i_pin = AMP * D.VLOGIC / 2 * np.sinc(IF / K) / abs(rser + R_PIN + 1j * 2e6 * np.pi * IF * ls + 1 / (2e6j * np.pi * IF * cs)
-                                                        + 1 / (1 / RL + 1 / (2e6j * np.pi * IF * lp) + 2e6j * np.pi * IF * cp))
-    print(f"  current from the pin at the IF: {i_pin*1e3:.1f} mA peak; DC current in the shunt inductor: up to 6 mA (datasheet)")
+    w = 2e6 * np.pi * IF
+    zmix = 1 / (1 / RL + 1 / (2j * w * L_CHOKE))
+    i_pin = AMP * D.VLOGIC / 2 * np.sinc(IF / K) / abs(rser + R_PIN + 1j * w * ls + 1 / (1j * w * cs)
+                                                        + 1 / (1 / (N2 * zmix) + 1 / (1j * w * lp) + 1j * w * cp))
+    i_mix = 10 ** (level_dbm(rser + R_PIN, v) / 20) * math.sqrt(2 * 1e-3 / RL)
+    print(f"  current at the IF: {i_pin*1e3:.1f} mA peak from the pin, {i_mix*1e3:.1f} mA peak into the mixer; DC: up to 6 mA in each choke "
+          f"(datasheet), the transformer carries none")
 
     budget = open("results/efficiency_budget.txt").read()
     eta = float(re.search(r"10 mA\s+[\d.]+ %.*?mA\s+\d+ mW\s+([\d.]+)\s+([\d.]+)", budget).group(2))

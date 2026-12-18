@@ -197,29 +197,33 @@ Result, two SAWs, highest 1 MHz from 960 MHz up, before / after the hard-limitin
 
 **Ways to the top channels:** limit the channel plan to 921 MHz (the DTS rules do not ask for the whole band), a higher bit rate (312 Mbit/s still gives −65 at 927 MHz in a trial), less saturation in the final, or the LC filter of §3.1.
 
-### 3.9 Preferred direction: LT5560 active mixer, LC filter, SPI at 78 Mbit/s
+### 3.9 Preferred direction: LT5560 active mixer, TC4-6TX+, LC filter, SPI at 78 Mbit/s
 
-The chain of §3.1 with an active mixer in place of the diode mixer. It avoids the two risks of §3.8, the fast switch and the OCTOSPI. Program `digital_if_active.py`, output `results/digital_if_active.txt`.
+The chain of §3.1 with an active mixer in place of the diode mixer, driven through a 4:1 transformer. It avoids the two risks of §3.8, the fast switch and the OCTOSPI. Program `digital_if_active.py`, output `results/digital_if_active.txt`.
 
-| | Diode mixer (§3.1) | Sign switch (§3.8) | **LT5560 and LC** |
+`8 stored patterns → SPI, 78 Mbit/s → 200 Ω → LC band-pass → TC4-6TX+ → LT5560 → SAW → SAW → driver → final`
+
+| | Diode mixer (§3.1) | Sign switch (§3.8) | **LT5560, TC4-6TX+ and LC** |
 |---|---|---|---|
 | Stream | SPI, 78 Mbit/s | OCTOSPI, 182 Mbit/s, gaps not excluded | **SPI, 78 Mbit/s, no gaps by the manual (§3.7)** |
-| Highest 1 MHz from 960 MHz up, behind a hard-limiting final, worst of 7 channels (limit −69.2 dBc/MHz) | −79.2 | −55.8, fails at 924 and 927 MHz | **−78.3, all channels from 903 to 927 MHz pass** |
-| Outside 902–928 MHz, after the final (limit −20 dB) | −25.3 | −22.1 | **−21.8** |
-| Error vector after the final | 1.7 % | 1.7 % | **1.9 %** |
+| Highest 1 MHz from 960 MHz up, behind a hard-limiting final, worst of 7 channels (limit −69.2 dBc/MHz) | −79.2 | −55.8, fails at 924 and 927 MHz | **−77.2 before the final, −81.0 after: all channels from 903 to 927 MHz pass** |
+| Outside 902–928 MHz, after the final (limit −20 dB) | −25.3 | −22.1 | **−24.8** |
+| Error vector after the final | 1.7 % | 1.7 % | **1.8 %** |
 | LO at the mixer | +10 dBm | 0 to +13 dBm | **−2 dBm** (−6 to +1 dBm allowed) |
 | LO leaking to the output, against the signal | −29.0 dBc | −25 dBc (assumed) | **−39.1 dBc** |
-| Current from the MCU pin | 13 mA peak | Control input only | **9.5 mA peak** |
+| Current from the MCU pin | 13 mA peak | Control input only | **3.7 mA peak** |
 
 **LT5560, from its datasheet** (5560f): upconverting to 900 MHz at 3 V and −2 dBm of LO: gain 2.4 dB, input 1 dB compression −2.8 dBm, IIP3 +9.0 dBm, LO to output −41 dBm, 10 mA typical and 12 mA maximum, 2.7 to 5.3 V; 3 × 3 mm DFN-8. The input is a common-base stage: 28.5 Ω between the pins at 70 MHz (Table 2), and each pin sources up to 6 mA of DC current to ground. The output needs a 4:1 balun to 50 Ω (the 850–940 MHz board uses one, with 27 nH and 2.2 pF).
 
+**TC4-6TX+, from its datasheet** (Mini-Circuits, Rev. C): impedance ratio 4 (secondary to primary), 1.5 to 600 MHz, 0.65 dB typical at 50 MHz, 30 mA DC maximum, isolated windings with a centre tap on the secondary, 3.81 × 3.81 mm.
+
+- **Orientation.** The mixer is on the primary, the stream on the secondary: the filter sees 4 × 28.5 = 114 Ω and the pin carries 3.7 mA for the 4.9 mA that reach the mixer. One end of the secondary is driven, the other end and the centre tap are grounded. The mixer pins have no centre tap on this side, so each returns its 6 mA through a 3.3 µH choke (311 Ω at 15 MHz) to the bias resistor R1 (3 Ω in the datasheet). The datasheet's own boards put the mixer on a centre-tapped winding instead; that way round the transformer would step the impedance down toward the MCU.
 - **Level.** −1.9 dBm out (two SAWs, 20 dB of driver gain) needs −4.3 dBm in, 1.5 dB below compression. The waveform there has a constant envelope; compression is not in the model.
-- **Filter**, fitted to the response that §3.3 checked, then rounded one part at a time: **series 5.6 µH + 24 pF, shunt 68 nH ∥ 1300 pF across the input, 56 Ω in series with the pin**. −3 dB at 12.8 and 17.6 MHz; shape within 0.9 dB rms of the checked one; level 0.6 dB above target after rounding. The stream drives one input pin and the other is grounded (datasheet, Figure 22, which notes some loss of performance against a balun); the 68 nH inductor carries that pin's DC current.
-- **The MCU pin still carries 9.5 mA peak.** The 56 Ω are too few to hide the pin: with 0 Ω or 50 Ω of pin resistance instead of the assumed 25 Ω the level moves by +1.7 or −0.5 dB. The 28.5 Ω input needs −4.3 dBm, about 5 mA peak; a filter that also transforms the impedance up (source of about 300 Ω) would bring the pin to about 2 mA. Not designed yet.
+- **Filter**, on the stream side of the transformer, fitted to the response that §3.3 checked, then rounded one part at a time: **200 Ω in series with the pin, series 8.2 µH + 16 pF, shunt 220 nH ∥ 470 pF across the secondary.** −3 dB at 13.1 and 17.4 MHz. With 0 Ω or 50 Ω of pin resistance instead of the assumed 25 Ω, the level moves by +0.1 or −1.0 dB.
 - **Supply.** The +13 dBm LO stage (45 mW) goes; the cascode of PRD 02 gives 0 to +2 dBm. The mixer takes 30 mW on the +3.0 V rail. 17 mW less from the cell: battery-to-RF at a 3.7 V cell from 50.9 to 51.6 % (by `digital_if_active.py` from `results/efficiency_budget.txt`).
 - **Still two SAWs.** With one, 920 to 927 MHz fail because of the image (§3.3).
-- **Open:** the impedance-transforming filter; the LO match (about 130 Ω ∥ −j192 Ω at 760 MHz, Table 4); the PLL tap, which hangs on the +13 dBm line today; lifecycle and stock of the LT5560 by the live check (00 §4.3).
+- **Open:** the LO match (about 130 Ω ∥ −j192 Ω at 760 MHz, Table 4); the PLL tap, which hangs on the +13 dBm line today; lifecycle and stock of the LT5560 and the TC4-6TX+ by the live check (00 §4.3).
 
 ## 4. Next
 
-Decide between the digital IF and direct modulation: simulate direct modulation (error vector against the gain mismatch of the two modulation points), and test 78 Mbit/s from the SPI of an STM32U545 board design the filter of §3.9 to take about 2 mA from the MCU pin, check the LT5560's status and stock.
+Decide between the digital IF and direct modulation: simulate direct modulation (error vector against the gain mismatch of the two modulation points), and test 78 Mbit/s from the SPI of an STM32U545 board check the status and stock of the LT5560 and the TC4-6TX+, and design the LO match and the PLL tap of §3.9.
