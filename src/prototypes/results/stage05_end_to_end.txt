@@ -1,0 +1,11 @@
+Network (field solution) at the intrinsic drain: 1f 47.9-2.6j, 2f 0.5+2.7j, 3f 138.9-295.3j, 4f 0.1-17.7j, 5f 0.1-11.1j, 6f 0.0-8.1j, 7f 3.8-5.8j ohm
+
+case                                         gate swing  drain eff  DC to load  I_DC    V_DS peak  T_J    drive     harmonics at the load 2f..7f (dBc)
+typical part                   8.28 V  25 C  +/-1.45 V    75.6 %     71.5 %  106.6 mA   15.8 V    44 C   25.6 mW    -69.9  -78.8  -85.3  -88.9  -72.6  -67.7
+typical part                   8.05 V  60 C  +/-1.75 V    76.7 %     72.6 %  108.0 mA   15.4 V    78 C   34.1 mW    -70.4  -76.5  -89.9  -78.6  -69.2  -67.1
+RDS(on) max, same current (R o 8.28 V  25 C  +/-1.79 V    74.5 %     70.5 %  108.1 mA   15.7 V    45 C   46.6 mW    -70.4  -75.9  -90.8  -77.2  -68.5  -66.9
+RDS(on) max, less current (R a 8.28 V  25 C  +/-1.95 V    74.5 %     70.5 %  108.1 mA   15.7 V    45 C   53.2 mW    -70.4  -75.9  -90.7  -77.3  -68.7  -67.4
+
+Harmonic currents of the drain over the fundamental, 2f..7f: 0.417 0.023 0.093 0.021 0.071 0.045   (the mask conditions assume 0.424 0.1 0.085 0.1 0.036 0.1)
+Whole transmitter at the first case: 883 mW into the drain, VRM 88.2 %, everything else 235 mW: 1236 mW from the cell for 631 mW, 51.1 %
+Mask at the load (-70 dBc for 2f to 6f, -55 dBc for 7f): MISSED at 2f

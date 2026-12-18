@@ -1,19 +1,19 @@
 EPC2038 class F output network, all inductors printed. R_L = 48.0 ohm, C_OUT = 3.84 pF. 17 variables: 12 printed dimensions (continuous), 5 capacitors (standard values).
 Start point: CH 3, lH 3.22, l1 3.56, C2 1.8, l2 0.48, C3 2.2, l3 1.16, CB 47, LF 4.56, L2 4.12, L3 5.57, C4 2.2, l4 4.86, wF 0.58, w2 0.21, w3 0.24, w1 0.51
-Model compiled in 1.5 s (automatic differentiation: exact gradient of the loss, exact Jacobian of 26 conditions).
+Model compiled in 1.6 s (automatic differentiation: exact gradient of the loss, exact Jacobian of 26 conditions).
 Optimiser budget for the whole run: 45 s.
 
 Iteration 1: calibration of the loops (kL, kR, kC, lead length mm): LF 0.760 0.847 1.000 2.200; L2 0.681 0.922 1.000 2.255; L3 0.732 0.929 1.000 2.270
   continuous optimum (1.0 dB of harmonic margin): loss 0.240 dB
   E24 stage: 0.3 s, 9 optimiser calls
-  optimiser time this iteration 0.3 s; used so far 0.3 s of 45 s in 10 calls
+  optimiser time this iteration 0.4 s; used so far 0.4 s of 45 s in 10 calls
   LF drawn and solved: trace 0.585 mm, loop side 2.75 mm, L 4.57 nH, R 0.127 ohm, Q 207 smooth / 172 rough, stray 0.63 pF
   L2 drawn and solved: trace 0.214 mm, loop side 1.85 mm, L 4.12 nH, R 0.210 ohm, Q 113 smooth / 94 rough, stray 0.32 pF
   L3 drawn and solved: trace 0.243 mm, loop side 2.55 mm, L 5.54 nH, R 0.251 ohm, Q 127 smooth / 106 rough, stray 0.42 pF
   largest change of a calibration factor 0.1 %; conditions with the solved loops: met
   converged: the network holds every condition with the loops as drawn and solved
 
-Optimiser time used: 0.3 s in 10 calls (limit 45 s).
+Optimiser time used: 0.4 s in 10 calls (limit 45 s).
 
 Final design, evaluated with the field-solved loops:
   values
@@ -25,10 +25,10 @@ Final design, evaluated with the field-solved loops:
     series resonance of each capacitor branch: CH 2.01 f0, C2 4.11 f0, C3 3.17 f0, C4 1.99 f0
     loss by element at 915 MHz [dB]: CH 0.022, LF 0.048, T1 0.012, C2 0.003, L2 0.043, CB 0.022, C3 0.005, L3 0.066, C4 0.019
     all conditions met: True
-As drawn, with the field trim: lH_mm 2.975, l1_mm 3.566, l2_mm 0.322, l3_mm 1.304, l4_mm 5.616; loop heights LF 3.142, L2 2.334, L3 2.448 mm
+As drawn, with the field trim: lH_mm 3.011, l1_mm 3.566, l2_mm 0.327, l3_mm 1.289, l4_mm 5.632; loop heights LF 3.167, L2 2.370, L3 2.450 mm
 
 Layout: clearance check at 0.1524 mm, 29 shapes and three inductors segment by segment: no violation
-  stage outline as drawn 11.91 x 11.69 mm: inside 12 x 12 mm
+  stage outline as drawn 11.91 x 11.74 mm: inside 12 x 12 mm
 
 Tolerance run, 2000 samples: reported for information, not a design constraint (src/CLAUDE.md rule 4):
     reflection 2.5 %     0.02   median     0.03   97.5 %     0.05 
