@@ -70,15 +70,13 @@ ER, H, TAND, SIGMA, C0, T_CU = ms.ER, ms.H, ms.TAND, ms.SIGMA, ms.C0, 35e-6
 # Component models (our estimates, not vendor data, until task 05-EM-1 gives them; Murata's data is in data/murata_gjm1555.json): 0402 C0G capacitor ESL and ESR at 1 GHz (ESR rises as sqrt(f)),
 # inductance of a pair of ground vias, inductance of the V_PA bypass path, width of the tuning traces.
 ESL, ESR_1G, L_VIAS, L_COLD, STUB_W = 0.45e-9, 0.12, 0.28e-9, 0.40e-9, 0.4e-3
-# Design conditions at the load at nominal values: (harmonic k, harmonic current over the fundamental, level in dBc at 915 MHz).
-# Currents: half-sine drain current (I2 0.424, I4 0.085, I6 0.036 of I1); odd harmonics 0.1 I1 assumed. 3f to 7f are held at the acceptance
-# mask MASK. 2f is held at -70 dBc although MASK allows -30 dBc: the CH and C4 traps of this network give it, and relaxing the condition
-# to -69 dBc lowers the loss by 0.003 dB only.
-LIMITS = [(2, 0.424, -70.0), (3, 0.1, -70.0), (4, 0.085, -70.0), (5, 0.1, -70.0), (6, 0.036, -70.0), (7, 0.1, -55.0)]
-# Acceptance mask at the load [dBc] (PRD 05 criterion 05-7, the owner's). 3f, 4f, 5f and part of 6f fall in FCC restricted bands (47 CFR 15.205):
-# -41 dBm EIRP is -69 dBc at +28 dBm, -70 dBc with 1 dB for antenna gain. 2f (1804-1856 MHz) does not: 15.247(d) asks for 20 dB under the
-# strongest 100 kHz of the band, 30 dB when the output power is measured as an average; the 30 dB case is taken.
-MASK = {2: -30.0, 3: -70.0, 4: -70.0, 5: -70.0, 6: -70.0, 7: -55.0}
+# The mask at the load at nominal values (PRD 05 criterion 05-7, the owner's), held on the 902, 915 and 928 MHz channels:
+# (harmonic k, harmonic current over the fundamental, limit in dBc). Currents: half-sine drain current (I2 0.424, I4 0.085, I6 0.036 of I1);
+# odd harmonics 0.1 I1 assumed. 3f, 4f, 5f and part of 6f fall in FCC restricted bands (47 CFR 15.205): -41 dBm EIRP is -69 dBc at +28 dBm,
+# -70 dBc with 1 dB for antenna gain. 2f (1804-1856 MHz) and 7f do not: 15.247(d) asks for 20 dB under the strongest 100 kHz of the band,
+# 30 dB when the output power is measured as an average; 2f takes the 30 dB case.
+LIMITS = [(2, 0.424, -30.0), (3, 0.1, -70.0), (4, 0.085, -70.0), (5, 0.1, -70.0), (6, 0.036, -70.0), (7, 0.1, -55.0)]
+MASK = {k: lim for k, r, lim in LIMITS}
 G_DESIGN, Z2_MAX, Z3_DESIGN = 0.03, 0.1, 5.0                      # reflection at the die against R_L; |Z(2f)| / R_L at most; |Z(3f)| / R_L at least
 # Layout constants [mm]
 MIN = 0.1524                                                      # process minimum width and gap (6 mil)
@@ -87,6 +85,7 @@ DIE = Polygon([(0.636, 0), (0, 0.636), (-0.636, 0), (0, -0.636)]); BODY_GAP = 0.
 T_GAP = 0.30                                                      # clear gap between the two terminals of a loop
 HF = 0.94                                                         # 915 MHz inductance over the uniform-current estimate (meander_inductor.py)
 B = 0.45 / math.sqrt(2)                                           # bump offset of the die rotated by 45 degrees
+X_A, T1_FAN, T1_DEPTH_MIN = 3.7, 0.15, 0.65                       # node A [mm] fixed; T1 folds into a hairpin on -y between the drain pad and node A, its legs T1_FAN clear of both, at least T1_DEPTH_MIN deep
 CAP, OVL = 1.0, 0.3                                               # 0402 body length; overlap of each capacitor end on copper
 for _a in sys.argv[1:]:                                           # optional: "2f=-70" sets the limit of one harmonic [dBc]
     if _a[1:3] == "f=":
@@ -100,15 +99,16 @@ DESIGN_MARGIN_DB = 1.0                                          # harmonic margi
 OUTLINE, OUTLINE_DESIGN = 12.0, 11.9                           # requirement, and the value the optimiser is held to (0.1 mm for the model's error)
 
 NAMES = ["CH_pF", "lH_mm", "l1_mm", "C2_pF", "l2_mm", "C3_pF", "l3_mm", "CB_pF", "LF_nH", "L2_nH", "L3_nH", "C4_pF", "l4_mm", "wF_mm", "w2_mm", "w3_mm", "w1_mm"]
-X0 = [3.0, 3.22, 3.56, 1.8, 0.48, 2.2, 1.16, 47.0, 4.56, 4.12, 5.57, 2.2, 4.86, 0.58, 0.21, 0.24, 0.51]
-LO = [2.7, 0.3, 2.0, 1.5, 0.3, 1.20, 0.3, 12.0, 2.0, 2.0, 3.0, 1.8, 0.3, 0.20, 0.20, 0.20, 0.30]      # tuning traces from 0.3 mm (PRD 05 section 4.6); loop traces from 0.20 mm: the 6 mil process limit is kept as a reserve
-HI = [5.1, 3.5, 6.5, 3.3, 2.5, 2.70, 2.5, 47.0, 6.0, 6.0, 6.5, 4.7, 5.5, 1.00, 0.60, 0.60, 1.50]
+X0 = [3.0, 3.22, 3.9, 1.8, 0.48, 2.2, 1.16, 47.0, 4.56, 4.12, 5.57, 2.2, 4.86, 0.58, 0.21, 0.24, 0.51]
+LO = [2.7, 0.3, 3.9, 1.5, 0.3, 1.20, 0.3, 12.0, 2.0, 2.0, 3.0, 1.8, 0.3, 0.20, 0.20, 0.20, 0.30]      # tuning traces from 0.3 mm (PRD 05 section 4.6); loop traces from 0.20 mm: the 6 mil process limit is kept as a reserve
+HI = [5.1, 3.5, 6.5, 3.3, 2.5, 2.70, 2.5, 47.0, 6.0, 6.0, 6.5, 4.7, 5.5, 1.00, 0.60, 0.60, 0.55]
 HEIGHT = {"LF": "hF_mm", "L2": "h2_mm", "L3": "h3_mm"}           # height of each loop away from the axis, as a change against its side
 CAPS, CB_I = [0, 3, 5, 11], 7
 PRINTED = [1, 2, 4, 6, 8, 9, 10, 12, 13, 14, 15, 16]            # every printed dimension: continuous
 WIDTH = {"LF": X0[13], "L2": X0[14], "L3": X0[15]}
 E24S = [1.2, 1.5, 1.8, 2.2, 2.4, 2.7, 3.0, 3.3, 3.9, 4.3, 4.7, 5.1, 47.0]    # E24 values with Murata's measured data whose part is in stock on a live page (00_system/BOM_verified.md)
-F_ALL = jnp.array([F0 * k for k in range(1, 8)] + [902e6, 928e6])
+CHANNELS = (F0, 902e6, 928e6)                                       # the harmonics are judged on the middle and both edge channels of the band
+F_ALL = jnp.array([fc * k for fc in CHANNELS for k in range(1, 8)])
 TOL0 = jnp.array([1.0] * 10 + [0.0] * 5 + [1.0, 0.0])            # CH C2 C3 CB C4 | LF L2 L3 | ESL | stray | dlH dl1 dl2 dl3 dl4 [m] | C_OUT factor | die inductance offset [H]
 # Field calibration (src/em/stage05/ngsolve/calibrate.py): what the 3D field solution of the drawn stage has and the line model does not. Added inductance of
 # each capacitor branch and of T1 [nH], factors on the loop inductances, on the stray capacitance and on all losses; the drain inductance is L_BOARD.
@@ -196,7 +196,8 @@ def network(x, cal, kl, tol, f, field=None, damp=(0.0, 0.0, 0.0, 0.0)):
 
 
 def evaluate(x, cal, kl, tol):
-    """Conditions at the die [reflection, |Z2f|/R_L, R_L/|Z3f|], harmonics 2f..7f at the load [dBc], loss [dB] at 915, 902, 928 MHz."""
+    """Conditions at the die [reflection, |Z2f|/R_L, R_L/|Z3f|] at 915 MHz; harmonics 2f..7f at the load [dBc], the worst of the three channels
+    (a smooth maximum, 0.1 dB wide, so that the gradient stays exact); loss [dB] at 915, 902, 928 MHz."""
     a, b, c, d = network(x, cal, kl, tol, F_ALL)
     w = 2 * jnp.pi * F_ALL
     zp = (a * 50 + b) / (c * 50 + d)
@@ -205,17 +206,18 @@ def evaluate(x, cal, kl, tol):
     pl = jnp.abs(vi * zp / (1j * w * l_pkg + zp) / (a + b / 50)) ** 2 / 100
     res = jnp.stack([jnp.abs((vi[0] - R_L) / (vi[0] + R_L)), jnp.abs(vi[1]) / R_L, R_L / jnp.abs(vi[2])])
     ik = jnp.array([r for k, r, lim in LIMITS])
-    clamp = jnp.minimum(1.0, (jnp.abs(vi[0]) / 3) / (ik * jnp.abs(vi[1:7])))
-    hd = 20 * jnp.log10(ik * clamp) + 10 * jnp.log10(pl[1:7] / pl[0])
+    vi, pl = vi.reshape(3, 7), pl.reshape(3, 7)
+    clamp = jnp.minimum(1.0, (jnp.abs(vi[:, :1]) / 3) / (ik * jnp.abs(vi[:, 1:])))
+    hd = 0.1 * jax.nn.logsumexp((20 * jnp.log10(ik * clamp) + 10 * jnp.log10(pl[:, 1:] / pl[:, :1])) / 0.1, axis=0)
     loss = 10 * jnp.log10(jnp.real((a + b / 50) * jnp.conj(c + d / 50)) * 50)
-    return res, hd, jnp.stack([loss[0], loss[7], loss[8]])
+    return res, hd, loss[::7]
 
 
 def extent(x, cal):
     """Width and height of the stage outline [mm] from the placement rules of build()."""
     ch, lh, l1, c2, l2, c3, l3, cb, lf, ls2, ls3, c4, l4, wf, w2, w3, w1 = x
     af, a2, a3 = loop_side_mm(lf, wf, cal[0]), loop_side_mm(ls2, w2, cal[1]), loop_side_mm(ls3, w3, cal[2])
-    xa = 1.1 + l1
+    xa = X_A
     xg2 = xa + 0.5 + 0.30 + w2 / 2 + (w2 + T_GAP) / 2
     xb = xg2 + (w2 + T_GAP) / 2 + 0.35 - OVL + CAP - OVL
     xg3 = xb + 1.2 + 0.30 + w3 / 2 + (w3 + T_GAP) / 2
@@ -225,7 +227,7 @@ def extent(x, cal):
     right = jnp.maximum(x50 + 0.3, xc + 0.5 + 0.65)
     left = jnp.minimum(-0.7, 0.85 - (wf + T_GAP) / 2 - af / 2 - wf / 2)
     top = jnp.max(jnp.stack([2.55 + 0.225 + wf + af, 1.6 + l2, 1.6 + l3, 1.6 + l4]))
-    bottom = jnp.min(jnp.stack([-(1.5 + lh), -(0.9 + w2 + a2), -(0.9 + w3 + a3)]))
+    bottom = jnp.min(jnp.stack([-(1.5 + lh), -(0.9 + w2 + a2), -(0.9 + w3 + a3), -((l1 - (X_A - 1.1)) / 2 + w1 / 2)]))
     return jnp.stack([right - left, top - bottom])
 
 
@@ -459,11 +461,19 @@ def size_loop(path_fn, w, l_target):
     raise ValueError(f"no loop for {l_target*1e9:.2f} nH at {w} mm")
 
 
+def t1_path(l1, w1):
+    """Centre line of T1 from the drain pad edge to node A: a hairpin on -y whose depth takes the length beyond the straight X_A - 1.1 mm (lengths count
+    from the drain pad centre), so that a change of T1 moves no other part. Legs T1_FAN clear of the drain pad and of node A, 1.4 - 2 w1 apart."""
+    h, x1, x2 = (l1 - (X_A - 1.1)) / 2, 1.6 + T1_FAN + w1 / 2, X_A - 0.4 - T1_FAN - w1 / 2
+    return [(1.6, 0.0), (x1, 0.0), (x1, -h), (x2, -h), (x2, 0.0), (X_A - 0.4, 0.0)]
+
+
 def build(x, geo):
     """Copper and component outlines of the stage for the values x and the loops geo = {name: (width a, folded, height b)}."""
     v = dict(zip(NAMES, x))
     WIDTH.update(LF=v["wF_mm"], L2=v["w2_mm"], L3=v["w3_mm"])
-    xa, w1 = 1.1 + v["l1_mm"], v["w1_mm"]
+    xa, w1 = X_A, v["w1_mm"]
+    p_t1 = t1_path(v["l1_mm"], w1)
     p_lf = lf_path(geo["LF"][0], WIDTH["LF"], geo["LF"][1], geo["LF"][2])
     p_l2 = series_path(geo["L2"][0], WIDTH["L2"], xa + 0.5, 0.0, geo["L2"][1], geo["L2"][2])
     cb_x = p_l2[-1][0] - OVL                                           # CB sits on the end of the L2 exit trace
@@ -482,7 +492,7 @@ def build(x, geo):
                                   box(xn - 0.25, min(yn - sgn * OVL, yn + sgn * (CAP - OVL)), xn + 0.25, max(yn - sgn * OVL, yn + sgn * (CAP - OVL))))
     s = {"gate trace": box(-3.2, -0.125, -B, 0.125), "drain neck": Polygon([(B, -0.14), (0.47, -0.42), (0.6, -0.5), (0.6, 0.5), (0.47, 0.42), (B, 0.14)]),
          "source pad +y": box(-0.7, 0.6, 0.3, 1.5), "source pad -y": box(-0.7, -VIA_Y2 - 0.25, 0.3, -0.6),
-         "drain pad": box(0.6, -0.5, 1.6, 0.5), "T1": box(1.6, -w1 / 2, xa - 0.4, w1 / 2), "node A": box(xa - 0.4, -0.6, xa + 0.5, 0.6),
+         "drain pad": box(0.6, -0.5, 1.6, 0.5), "T1": unary_union(seg_boxes(p_t1, w1)), "node A": box(xa - 0.4, -0.6, xa + 0.5, 0.6),
          "CB capacitor": box(cb_x, -0.25, cb_x + CAP, 0.25), "node B": box(xb, -0.6, xb + 1.2, 0.6), "node C": box(xc, -0.6, x50, 0.6),
          "50 ohm line": box(x50, -1.04, x50 + 2.0, 1.04),
          "V_PA island": box(-0.7, 1.75, 0.43, 2.55), "V_PA bypass capacitor": box(-0.45, 1.2, 0.05, 2.2), "V_PA feed": box(-2.6, 2.0, -0.7, 2.3),
@@ -493,7 +503,7 @@ def build(x, geo):
              {"LF", "drain pad", "drain neck"}, {"LF", "V_PA island"}, {"L2", "node A"}, {"L2", "CB capacitor"}, {"L3", "node B"}, {"L3", "node C"},
              {"V_PA island", "V_PA bypass capacitor", "V_PA feed"}, {"V_PA bypass capacitor", "source pad +y"}]
     touch += [{f"{nm} trace", f"{nm} ground land", f"{nm} capacitor"} for nm in ("CH", "C2", "C3", "C4")]
-    return s, touch, {"LF": (p_lf, WIDTH["LF"]), "L2": (p_l2, WIDTH["L2"]), "L3": (p_l3, WIDTH["L3"])}
+    return s, touch, {"LF": (p_lf, WIDTH["LF"]), "L2": (p_l2, WIDTH["L2"]), "L3": (p_l3, WIDTH["L3"]), "T1": (p_t1, w1)}
 
 
 def drawn(values, side, folded, change=None):
@@ -541,7 +551,7 @@ def draw(s, paths, bad, x, sol, fname):
     from matplotlib.patches import Polygon, Rectangle, Circle
     fig, ax = plt.subplots(figsize=(12.5, 11.5))
     col = lambda n: ("#3b6ea5" if "capacitor" in n else "#8a8a8a" if ("source" in n or "ground" in n) else "#e7c9a0" if "V_PA" in n
-                     else "#b03a3a" if n in paths else "#c9853a")
+                     else "#b03a3a" if n in ("LF", "L2", "L3") else "#c9853a")
     for n, g in s.items():
         for poly in (g.geoms if hasattr(g, "geoms") else [g]):
             ax.add_patch(Polygon(np.array(poly.exterior.coords), fc=col(n), ec="k", lw=0.5, zorder=3 if "capacitor" in n else 2))
@@ -556,6 +566,8 @@ def draw(s, paths, bad, x, sol, fname):
     T = lambda xx, yy, t, **k: ax.text(xx, yy, t, zorder=8, **dict(dict(fontsize=8.5), **k))
     for name, (pts, w) in paths.items():
         ax.plot(*zip(*pts), color="w", lw=0.6, zorder=6)
+        if name not in sol:
+            continue
         b, d = s[name].bounds, sol[name]
         txt = f"{name}: {d['L_nH']:.2f} nH, Q {d['Q']:.0f}\ntrace {w:.3f} mm, {b[2]-b[0]:.2f} x {b[3]-b[1]:.2f} mm"
         if name == "LF":
@@ -568,7 +580,7 @@ def draw(s, paths, bad, x, sol, fname):
         T(bt[2] + 0.1, (bt[1] + bt[3]) / 2, f"{nm} {v[nm + '_pF']:g} pF\n{v['l' + {'CH': 'H', 'C2': '2', 'C3': '3', 'C4': '4'}[nm] + '_mm']:.2f} mm", va="center")
     T(s["CB capacitor"].bounds[0], 0.35, f"CB {v['CB_pF']:g} pF", va="bottom")
     T(-3.3, 0.3, "gate", va="bottom"); T(-2.6, 2.4, "V_PA", va="bottom")
-    T((1.6 + s["T1"].bounds[2]) / 2, 0, "T1", ha="center", va="center")
+    T((1.6 + s["T1"].bounds[2]) / 2, 0.35, f"T1 {v['l1_mm']:.2f} mm, hairpin", ha="center", va="bottom")
     bx = stage_box(s)
     ax.add_patch(Rectangle((bx[0], bx[1]), bx[2] - bx[0], bx[3] - bx[1], fc="none", ec="#2a7", ls=":", lw=1.2))
     ax.add_patch(Rectangle((bx[0], (bx[1] + bx[3]) / 2 - 6), 12, 12, fc="none", ec="#27c", ls="--", lw=1.0))

@@ -20,6 +20,7 @@ SITES = dict(CH=VAL["CH_pF"], C2=VAL["C2_pF"], C3=VAL["C3_pF"], C4=VAL["C4_pF"],
 MUR = json.load(open("data/murata_gjm1555.json"))["parts"]
 SHEET = json.load(open(os.path.join(g.ROOT, "em/cap0402/sheet.json")))["sites"]
 F0, Z2_LIMIT = net.F0, net.Z2_MAX * R_L
+CHANNELS = net.CHANNELS                                              # 915, 902, 928 MHz: the harmonics are judged on all three
 
 
 def z_cap(n, f):
@@ -73,6 +74,12 @@ def metrics(q):
         clamp = min(1.0, abs(vi[1]) / 3 / (r * abs(vi[k])))
         out[f"{k}f"] = (20 * math.log10(r * clamp) + 10 * math.log10(q[k][3] / q[1][3]), lim, "dBc")
     return out
+
+
+def band_metrics(qc):
+    """qc: {channel frequency: {harmonic number: quantities}}. The conditions of metrics() at 915 MHz, with every harmonic at its worst channel."""
+    m = [metrics(qc[c]) for c in CHANNELS]
+    return {k: ((max(q[k][0] for q in m),) + v[1:] if k[0].isdigit() else v) for k, v in m[0].items()}
 
 
 # Tolerances of the adaption: Z at the intrinsic drain and the transfer drain -> load, relative; at 2f at least a tenth of the limit of |Z|

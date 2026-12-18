@@ -13,18 +13,17 @@ store = {"tets": int(run["tets"]), "unknowns": int(run["ndof"]), "f_ghz": list(F
 met = {}
 for nm, ms in sets.items():
     q = [nw.quantities(m, f) for m, f in zip(ms, F)]
-    met[nm] = nw.metrics({round(f / nw.F0): v for f, v in zip(F, q) if abs(f / nw.F0 - round(f / nw.F0)) < 1e-6})
+    at = lambda f: q[int(np.argmin(np.abs(F - f)))]
+    met[nm] = nw.band_metrics({c: {k: at(c * k) for k in range(1, 8)} for c in nw.CHANNELS})
     print(f"\n{nm}\n  f GHz    Z at P1 (ohm)          Z at RP_05_INTR (ohm)       loss dB   |S11| dB  |S21| dB")
     for f, (zp, vi, loss, pl), m in zip(F, q, ms):
         s = nw.s_of(m)
         print(f"  {f/1e9:6.3f}  {zp.real:8.2f} {zp.imag:+8.2f}j     {vi.real:8.2f} {vi.imag:+8.2f}j     {loss:7.3f}   {20*math.log10(abs(s[0,0])):7.2f}   {20*math.log10(abs(s[1,0])):7.2f}")
     store["cases"][nm] = dict(z_p1=[[v[0].real, v[0].imag] for v in q], z_intr=[[v[1].real, v[1].imag] for v in q], loss_db=[v[2] for v in q], p_load_w_per_a2=[v[3] for v in q], metrics={k: v[0] for k, v in met[nm].items()})
-print("\nConditions          design   circuit model         EM   design    mask (PRD 05-7)")
+print("\nConditions (harmonics: the worst of the 902, 915 and 928 MHz channels)\n                       limit    circuit model         EM")
 for k, (v, lim, u) in met["EM"].items():
     ok = v >= lim if k == "Z3f" else v <= lim + 0.005
-    mask = nw.net.MASK.get(int(k[0]), lim) if k[1:] == "f" else lim
-    acc = v >= mask if k == "Z3f" else v <= mask + 0.005
-    print(f"  {k:12s} {lim:12.3f}   {met['circuit model'][k][0]:12.3f} {v:12.3f}   {'met' if ok else 'missed':7s} {mask:8.3g} {'met' if acc else 'MISSED'}   {u}")
+    print(f"  {k:12s} {lim:12.3f}   {met['circuit model'][k][0]:12.3f} {v:12.3f}   {'met' if ok else 'MISSED'}   {u}")
 with open(os.path.join(HERE, "results/stage05.s2p"), "w") as fh:
     fh.write("! Stage 05 output network, NGSolve order 3, adaptive mesh. Port 1: drain to both source lands. Port 2: board edge, 50 ohm line to ground plane.\n# GHZ S RI R 50\n")
     for f, m in zip(F, sets["EM"]):

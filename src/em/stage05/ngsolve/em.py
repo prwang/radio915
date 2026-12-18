@@ -15,7 +15,7 @@ import runs
 import network as nw
 g = nw.g
 F_ADAPT, ORDER = [0.915, 1.83, 2.745], 3
-F_SWEEP = [0.5, 0.7, 0.85, 0.902, 0.915, 0.928, 1.0, 1.2, 1.5, 1.6, 1.7, 1.83, 1.95, 2.1, 2.3, 2.5, 2.745, 2.9, 3.2, 3.66, 4.1, 4.575, 5.0, 5.49, 6.0, 6.405]
+F_SWEEP = sorted({0.5, 0.7, 0.85, 1.0, 1.2, 1.5, 1.6, 1.7, 1.95, 2.1, 2.3, 2.5, 2.9, 3.2, 4.1, 5.0, 6.0} | {round(c * k / 1e9, 6) for c in nw.CHANNELS for k in range(1, 8)})     # f0 to 7f0 of the three channels exactly: the traps are too sharp to interpolate
 
 
 def start_model(lengths=None):

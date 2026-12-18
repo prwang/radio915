@@ -2,11 +2,12 @@
 
 Unknowns: the five tuning lengths of PRD 05 section 4.6 (CH, T1, C2, C3, C4) and the heights of the three loops LF, L2, L3 away from the axis (a loop
 keeps its side along the axis and becomes a rectangle). For each, a velocity field moves the mesh: the end of a tuning trace with its ground land and
-vias; for T1 everything from node A to the board edge; for a loop height the far side of the loop and everything beyond it.
+vias; for T1 the bottom of its hairpin by half the change, the legs stretching; for a loop height the far side of the loop and everything beyond it.
+Frequencies: f0 to 7f0 of the 902, 915 and 928 MHz channels; the harmonics are judged at their worst channel.
 Start point: the stored design, that is the network program plus the field trim (src/prototypes/data/stage05_field_trim.json); each run makes one step
 from there. The step:
-1. Build and adapt the mesh at the start point as em.py does; solve the 8-port field problem at f0 to 7f0 on it, keeping the fields.
-2. dZ/dp of all 8 ports at all 7 frequencies for all unknowns by the adjoint method (fem.shape_gradient): the port solutions are their own adjoints,
+1. Build and adapt the mesh at the start point as em.py does; solve the 8-port field problem at the 21 frequencies on it, keeping the fields.
+2. dZ/dp of all 8 ports at all 21 frequencies for all unknowns by the adjoint method (fem.shape_gradient): the port solutions are their own adjoints,
    so the gradient needs no solution beyond step 1, whatever the number of unknowns. Checked against a moved mesh at 1.83 GHz, +-0.001 mm.
 3. Range of each unknown: the tuning bounds of PRD 05 section 4.6 for the lengths, an opening of at least 0.7 mm for a loop (section 4.3),
    narrowed to what the layout allows (clearance check and 12 x 12 mm outline).
@@ -29,11 +30,11 @@ g, net = nw.g, nw.net
 NAMES = {"lH_mm": "CH", "l1_mm": "T1", "l2_mm": "C2", "l3_mm": "C3", "l4_mm": "C4", "hF_mm": "LF height", "h2_mm": "L2 height", "h3_mm": "L3 height"}
 LOOP = {v: k for k, v in net.HEIGHT.items()}                                       # height name -> loop
 KS = [1, 2, 3, 4, 5, 6, 7]
-FREQ = [k * nw.F0 / 1e9 for k in KS]
+FREQ = [c * k / 1e9 for c in nw.CHANNELS for k in KS]                                # channel by channel; FREQ[1] is 1.83 GHz
 OPENING = 0.7                                                                     # least opening of a loop [mm], PRD 05 section 4.3
 WIDTH = {"LF": nw.VAL["wF_mm"], "L2": nw.VAL["w2_mm"], "L3": nw.VAL["w3_mm"]}
 BASE = {**{n: nw.VAL[n] for n in list(NAMES)[:5]}, **{h: nw.RES["inductors"][k]["side_mm"] for h, k in LOOP.items()}}       # stored design [mm]
-LO = {"lH_mm": 0.3, "l1_mm": 2.0, "l2_mm": 0.3, "l3_mm": 0.3, "l4_mm": 0.3, **{h: OPENING + 2 * WIDTH[k] for h, k in LOOP.items()}}      # least length or height
+LO = {"lH_mm": 0.3, "l1_mm": net.LO[net.NAMES.index("l1_mm")], "l2_mm": 0.3, "l3_mm": 0.3, "l4_mm": 0.3, **{h: OPENING + 2 * WIDTH[k] for h, k in LOOP.items()}}      # least length or height
 HI = {"lH_mm": 2.0, "l1_mm": 2.0, "l2_mm": 2.0, "l3_mm": 2.0, "l4_mm": 2.0, **{h: 4.0 for h in LOOP}}   # greatest increase: section 4.6; loops: the layout decides
 TRIM = os.path.join(g.ROOT, "prototypes/data/stage05_field_trim.json")
 START = np.array([g.trim()[n] for n in NAMES])                                    # the stored design: where the last adopted step ended
@@ -55,7 +56,12 @@ def velocities(m, lay, info):
     ramp = lambda q, a, b: np.clip((q - a) / (b - a), 0, 1)
     up = 1 - ramp(z, 0.1, info["top"])                                  # dies out in the air above
     s, xe = lay["shapes"], lay["x_edge"]
-    field = {"l1_mm": (0, ramp(x, 1.8, s["C2 ground land"].bounds[0] - 0.05) * (1 - ramp(x, xe, info["x1"])))}       # the whole height moves
+    pts, w = lay["paths"]["T1"]                                         # the hairpin's bottom moves down by half the change of length, its legs stretch
+    x1, x2, dep = pts[1][0], pts[3][0], -pts[2][1]
+    fan = net.T1_FAN - 0.03                                             # the window ends at the drain pad and at node A
+    win = ramp(x, x1 - w / 2 - 0.03 - fan, x1 - w / 2 - 0.03) * (1 - ramp(x, x2 + w / 2 + 0.03, x2 + w / 2 + 0.03 + fan))
+    field = {"l1_mm": (1, -0.5 * ramp(-y, w / 2 + 0.03, dep - w / 2 - 0.03) * (1 - ramp(-y, dep + w / 2 + 0.03, dep + w / 2 + 1.0)) * win * up)}
+    below_t1 = dep + w / 2 + 0.2                                        # CH's motion starts below the hairpin
     side = {"CH": (-3.0, 5.2), "C2": (1.65, 7.2), "C3": (5.7, 9.7), "C4": (8.6, 20.0)}                         # where the window is zero again
     for h, k in LOOP.items():                                           # the far side of the loop moves away from the axis, the loop's sides stretch
         pts, w = lay["paths"][k]
@@ -74,7 +80,7 @@ def velocities(m, lay, info):
             continue
         a, b, c, d = s[f"{n} ground land"].bounds
         win = ramp(x, side[n][0], a - 0.03) * (1 - ramp(x, c + 0.03, side[n][1]))
-        v = (ramp(y, 1.05, b - 0.03) * (1 - ramp(y, d + 0.03, info["y1"]))) if n != "CH" else -(ramp(-y, net.VIA_Y2 + 0.3, -d - 0.03) * (1 - ramp(-y, -b + 0.03, -info["y0"])))
+        v = (ramp(y, 1.05, b - 0.03) * (1 - ramp(y, d + 0.03, info["y1"]))) if n != "CH" else -(ramp(-y, max(net.VIA_Y2 + 0.3, below_t1), -d - 0.03) * (1 - ramp(-y, -b + 0.03, -info["y0"])))
         field[nm] = (1, v * win * up)
     out = []
     for nm in NAMES:
@@ -87,7 +93,8 @@ def velocities(m, lay, info):
 
 
 def met(z):
-    return nw.metrics({k: nw.quantities(nw.two_port(q, f * 1e9), f * 1e9) for k, q, f in zip(KS, z, FREQ)})
+    q = [nw.quantities(nw.two_port(zz, f * 1e9), f * 1e9) for zz, f in zip(z, FREQ)]
+    return nw.band_metrics({c: dict(zip(KS, q[7 * i:7 * i + 7])) for i, c in enumerate(nw.CHANNELS)})
 
 
 def residual(z, margin=0.0):
@@ -192,16 +199,18 @@ def main():
     code = em.model_code() + fem.solver_code() + [fem.shape_gradient, fem.volume_ratio, fem.morph, fem.displacement, velocities, (NAMES, FREQ)]
     base = dict(mesh=fem.mesh_arrays(m.mesh), order=em.ORDER)
 
-    def solution_and_gradient():
-        t = time.time(); sol = fem.solve(m, FREQ, order=em.ORDER); ts = time.time() - t
+    def solution_and_gradient(f):
+        t = time.time(); sol = fem.solve(m, f, order=em.ORDER); ts = time.time() - t
         t = time.time(); fem.shape_gradient(sol, vel[:1]); t1 = time.time() - t
         t = time.time(); dz = fem.shape_gradient(sol, vel); ta = time.time() - t
         return dict(z=sol.z, dz=dz, ndof=sol.fes.ndof, seconds=dict(solve=ts, grad1=t1, grad_all=ta))
-    r = run.step("solution and adjoint gradient at f0 to 7f0", code, base, solution_and_gradient)
-    z, dz, T = r["z"], r["dz"], r["seconds"]
+    parts = [run.step(f"solution and adjoint gradient, f0 to 7f0 of {c / 1e6:.0f} MHz", code, dict(base, freqs=FREQ[7 * i:7 * i + 7]),
+                      lambda: solution_and_gradient(FREQ[7 * i:7 * i + 7])) for i, c in enumerate(nw.CHANNELS)]
+    r = parts[0]
+    z, dz, T = np.concatenate([q["z"] for q in parts]), np.concatenate([q["dz"] for q in parts]), r["seconds"]
     say(f"Mesh adapted at the start point: {m.mesh.ne} tetrahedra, {r['ndof']} unknowns, order {em.ORDER}; frequencies {', '.join(f'{f:.3f}' for f in FREQ)} GHz")
-    say(f"Solution, 8 ports at 7 frequencies (assembly, ordering, 7 factorisations): {T['solve']:.0f} s")
-    say(f"Adjoint gradient, dZ of 8 x 8 ports at 7 frequencies: one unknown {T['grad1']:.1f} s, all {N} {T['grad_all']:.1f} s "
+    say(f"Solution, 8 ports at the 7 frequencies of one channel (assembly, ordering, 7 factorisations): {T['solve']:.0f} s")
+    say(f"Adjoint gradient, dZ of 8 x 8 ports at the 7 frequencies of one channel: one unknown {T['grad1']:.1f} s, all {N} {T['grad_all']:.1f} s "
         f"({T['grad_all'] / N:.1f} s an unknown, no solution; one more solution would cost {T['solve']:.0f} s)")
     r0, c0 = met(z), float((residual(z) ** 2).sum())
 
@@ -263,17 +272,18 @@ def main():
     ratio = fem.volume_ratio(m.mesh, vel, frac * p)
     say(f"\nSame mesh moved by {frac:.2f} of the step (the most it can follow with every element keeping half its volume; smallest ratio {ratio:.2f})")
 
-    def moved():
+    def moved(f):
         fem.morph(m.mesh, vel, frac * p)
-        out = dict(z=fem.solve(m, FREQ, order=em.ORDER, keep=False).z)
+        out = dict(z=fem.solve(m, f, order=em.ORDER, keep=False).z)
         m.mesh.UnsetDeformation()
         return out
-    zm = run.step("solution on the mesh moved along the step", code, dict(base, move=frac * p), moved)["z"]
+    zm = np.concatenate([run.step(f"solution on the mesh moved along the step, {c / 1e6:.0f} MHz", code, dict(base, move=frac * p, freqs=FREQ[7 * i:7 * i + 7]),
+                                  lambda: moved(FREQ[7 * i:7 * i + 7]))["z"] for i, c in enumerate(nw.CHANNELS)])
     say(f"Mesh built and adapted after the step (em.py's adaption):")
     lengths = dict(zip(NAMES, (START + p).tolist()))
     m2, lay2, _ = em.start_model(lengths)
     em.adapt(m2, lay2, run, lengths)
-    s2 = fem.stored_solve(run, "solution at the step, f0 to 7f0", m2, FREQ, lengths, em.model_code(), order=em.ORDER)
+    s2 = fem.stored_solve(run, "solution at the step, 21 frequencies", m2, FREQ, lengths, em.model_code(), order=em.ORDER)
     say(f"  {m2.mesh.ne} tetrahedra, {s2['ndof']} unknowns")
     v = lambda q: float((residual(q) ** 2).sum())
     rows = [("start point", r0, c0), (f"{frac:.2f} of the step, predicted", met(lin(frac * p)), v(lin(frac * p))), (f"{frac:.2f} of the step, moved mesh", met(zm), v(zm)),
