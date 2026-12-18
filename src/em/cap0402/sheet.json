@@ -2,54 +2,54 @@
  "f_ghz": 1.83,
  "sites": {
   "CH": {
-   "part": "GJM1555C1H3R9BB01",
+   "part": "GJM1555C1H3R0WB01",
    "sheet_mm": [
     0.4,
     0.4
    ],
-   "murata_nh": 0.3127078853310022,
-   "series_nh": 0.11604523792523058,
-   "series_on_murata_fixture_nh": 0.19132018776657442
+   "murata_nh": 0.3225825203122273,
+   "series_nh": 0.12504930589930074,
+   "series_on_murata_fixture_nh": 0.2012661954783332
   },
   "C2": {
-   "part": "GJM1555C1H2R4WB01",
+   "part": "GJM1555C1H1R8WB01",
    "sheet_mm": [
     0.4,
     0.4
    ],
-   "murata_nh": 0.3470275243249945,
-   "series_nh": 0.14931757694707226,
-   "series_on_murata_fixture_nh": 0.22563982676056674
+   "murata_nh": 0.34250403026662873,
+   "series_nh": 0.14455005413043298,
+   "series_on_murata_fixture_nh": 0.22118770543273464
   },
   "C3": {
-   "part": "GJM1555C1H1R2WB01",
+   "part": "GJM1555C1H2R2WB01",
    "sheet_mm": [
     0.4,
     0.4
    ],
-   "murata_nh": 0.33366689544415185,
-   "series_nh": 0.13613580026222638,
-   "series_on_murata_fixture_nh": 0.21227919787972407
+   "murata_nh": 0.3208730680388109,
+   "series_nh": 0.1237730943763502,
+   "series_on_murata_fixture_nh": 0.1995567432049168
   },
   "C4": {
-   "part": "GJM1555C1H2R4WB01",
+   "part": "GJM1555C1H2R2WB01",
    "sheet_mm": [
     0.4,
     0.4
    ],
-   "murata_nh": 0.3470275243249945,
-   "series_nh": 0.14931757694707226,
-   "series_on_murata_fixture_nh": 0.22563982676056674
+   "murata_nh": 0.3208730680388109,
+   "series_nh": 0.1237730943763502,
+   "series_on_murata_fixture_nh": 0.1995567432049168
   },
   "CB": {
    "part": "GJM1555C1H470FB01",
    "sheet_mm": [
-    0.3027,
-    0.2487
+    0.2142,
+    0.2929
    ],
    "murata_nh": 0.29611749313972197,
-   "series_nh": 0.10541635623615009,
-   "series_on_murata_fixture_nh": 0.14608178665368196
+   "series_nh": 0.06611057270763632,
+   "series_on_murata_fixture_nh": 0.10877399897333051
   },
   "CBY": {
    "part": "GJM1555C1H470FB01",
@@ -58,8 +58,8 @@
     0.25
    ],
    "murata_nh": 0.29611749313972197,
-   "series_nh": 0.14368796032318643,
-   "series_on_murata_fixture_nh": 0.1962626098108859
+   "series_nh": 0.14330884785960396,
+   "series_on_murata_fixture_nh": 0.1963748337500319
   }
  }
 }

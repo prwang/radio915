@@ -14,7 +14,7 @@ def start(kind, height=None, sheet_w=None):
         if f.name in ("elec", "CAP"):
             f.maxh = 0.05
     with ng.TaskManager():
-        mesh = ng.Mesh(OCCGeometry(shape).GenerateMesh(maxh=3, grading=0.7, curvaturesafety=1.0, segmentsperedge=0.3))
+        mesh = ng.Mesh(OCCGeometry(shape).GenerateMesh(maxh=3, grading=0.7, curvaturesafety=1.0, segmentsperedge=0.5))
     mesh.Curve(2)
     area = lambda n: ng.Integrate(1, mesh, ng.BND, definedon=mesh.Boundaries(n))
     x0, x1, y0, y1, top = info["box"]

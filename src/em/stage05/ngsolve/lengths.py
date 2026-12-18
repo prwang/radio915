@@ -7,7 +7,7 @@ Start point: the stored design, that is the network program plus the field trim 
 from there. The step:
 1. Build and adapt the mesh at the start point as em.py does; solve the 8-port field problem at f0 to 7f0 on it, keeping the fields.
 2. dZ/dp of all 8 ports at all 7 frequencies for all unknowns by the adjoint method (fem.shape_gradient): the port solutions are their own adjoints,
-   so the gradient needs no solution beyond step 1, whatever the number of unknowns. Checked against a moved mesh at 1.83 GHz, +-0.005 mm.
+   so the gradient needs no solution beyond step 1, whatever the number of unknowns. Checked against a moved mesh at 1.83 GHz, +-0.001 mm.
 3. Range of each unknown: the tuning bounds of PRD 05 section 4.6 for the lengths, an opening of at least 0.7 mm for a loop (section 4.3),
    narrowed to what the layout allows (clearance check and 12 x 12 mm outline).
 4. Step: Z linear in the lengths, the circuit on top of it exact; the smallest change of length that removes the violations of the conditions
@@ -39,7 +39,7 @@ TRIM = os.path.join(g.ROOT, "prototypes/data/stage05_field_trim.json")
 START = np.array([g.trim()[n] for n in NAMES])                                    # the stored design: where the last adopted step ended
 MARGIN = 0.3                                                                      # dB on every harmonic that a step aims at: the error of the linear model and of the mesh
 N = len(NAMES)
-H = 0.005                                                                         # mm, the moves of the gradient check: thin elements at copper edges allow little more
+H = 0.001                                                                         # mm, the moves of the gradient check: thin flat elements of the adapted mesh far from the copper allow little more
 LINES = []
 
 
@@ -66,7 +66,8 @@ def velocities(m, lay, info):
         u, length = sg * (y - near), abs(far - near)
         beyond = 1 - (ramp(y, far + w / 2 + 0.03, info["y1"]) if k == "LF" else ramp(-y, -far + w / 2 + 0.03, -info["y0"]))
         xl, xr = min(xs) - w / 2 - 0.03, max(xs) + w / 2 + 0.03
-        win = ramp(x, xl - 0.4, xl) * (1 - ramp(x, xr, xr + 0.4))      # 0.4 mm: clear of the next loop (L2 to L3 0.53 mm), gentle on thin elements
+        fan = 0.4 + np.maximum(0, u - length)                           # 0.4 mm beside the loop (L2 to L3 0.53 mm); wider beyond it, where the board is empty
+        win = ramp(x, xl - fan, xl) * (1 - ramp(x, xr, xr + fan))
         field[h] = (1, sg * ramp(u, w / 2 + 0.03, length - w / 2 - 0.03) * beyond * win * up)
     for nm, n in list(NAMES.items())[:5]:
         if n == "T1":
