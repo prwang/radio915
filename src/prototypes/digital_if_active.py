@@ -118,6 +118,18 @@ if __name__ == "__main__":
     print(f"  current at the IF: {i_pin*1e3:.1f} mA peak from the pin, {i_mix*1e3:.1f} mA peak into the mixer; DC: up to 6 mA in each choke "
           f"(datasheet), the transformer carries none")
 
+    drive = [float(m) for m in re.findall(r"typical part\s+[\d.]+ V\s+-?\d+ C 28\.0 dBm.*?mW ->\s+[\d.]+ mW\s+([\d.]+) dBm",
+                                              open("results/final_stage_drive.txt").read())]   # +28.0 dBm rows; the first is the design point
+    p_mix = p_in + dl + GAIN
+    p1_out = IP1DB + GAIN - 1                                # output at the 1 dB compression point
+    print(f"Gain budget, typical: MCU pin -> {p_in + dl:.1f} dBm into the LT5560 -> {p_mix:.1f} dBm out -> two SAWs at {D.SAW_IL:.1f} dB -> "
+          f"{p_mix - 2 * D.SAW_IL:.1f} dBm at the driver")
+    for name, p_drv in (("design point", drive[0]), ("highest drive of the final: 60 C, V_PA at its minimum", max(drive))):
+        for sl, lab in ((D.SAW_IL, "SAWs typical"), (3.0, "SAWs at their 3.0 dB maximum")):
+            need = p_drv - (p_mix - 2 * sl)
+            print(f"  {name}, {p_drv:.2f} dBm, {lab}: driver gain needed {need:.1f} dB against {D.G_DRV:.0f} dB expected: margin {D.G_DRV - need:+.1f} dB")
+    print(f"  LT5560 headroom: output at 1 dB compression about {p1_out:.1f} dBm, {p1_out - p_mix:.1f} dB above the operating point")
+
     budget = open("results/efficiency_budget.txt").read()
     eta = float(re.search(r"10 mA\s+[\d.]+ %.*?mA\s+\d+ mW\s+([\d.]+)\s+([\d.]+)", budget).group(2))
     lo_stage = float(re.search(r"LO output stage \(\+13 dBm\)': ([\d.]+)", budget).group(1))

@@ -218,7 +218,14 @@ The chain of §3.1 with an active mixer in place of the diode mixer, driven thro
 **TC4-1WX+, from its datasheet** (Mini-Circuits, Rev. D): impedance ratio 4 (secondary to primary), 3 to 800 MHz, 0.83 dB typical at 10 MHz and 0.88 dB at 100 MHz, 30 mA DC maximum, isolated windings with a centre tap on the secondary, 3.81 × 3.81 mm.
 
 - **Orientation.** The mixer is on the primary, the stream on the secondary: the filter sees 4 × 28.5 = 114 Ω and the pin carries 3.7 mA for the 4.8 mA that reach the mixer. One end of the secondary is driven, the other end and the centre tap are grounded. The mixer pins have no centre tap on this side, so each returns its 6 mA through a 3.3 µH choke (311 Ω at 15 MHz) to the bias resistor R1 (3 Ω in the datasheet). The datasheet's own boards put the mixer on a centre-tapped winding instead; that way round the transformer would step the impedance down toward the MCU.
-- **Level.** −1.9 dBm out (two SAWs, 20 dB of driver gain) needs −4.3 dBm in, 1.5 dB below compression. The waveform there has a constant envelope; compression is not in the model.
+- **Gain budget** (`digital_if_active.py`, drive of the final from `results/final_stage_drive.txt`). The stream puts −4.9 dBm into the LT5560 (target −4.3; the standard part values leave it 0.6 dB low), −2.5 dBm comes out, two SAWs take 4.0 dB typical, −6.5 dBm reaches the driver. The driver's gain at 915 MHz on 3.0 V is not read yet (04-DAT-1); about 20 dB is expected.
+
+  | Drive the final needs | SAWs at 2.0 dB (typical) | SAWs at 3.0 dB (maximum) |
+  |---|---|---|
+  | +14.10 dBm, design point | **−0.6 dB short** | −2.6 dB |
+  | +15.40 dBm, board at 60 °C and V_PA at its minimum | −1.9 dB | −3.9 dB |
+
+  The mixer cannot simply be driven harder: its output at 1 dB compression is about −1.4 dBm, 1.1 dB above the operating point. Levers: the series resistor one E24 step lower (gives back the 0.6 dB of rounding), the LT5560's current from 10 up to 13.4 mA (more linearity, its Figure 14), the GRF2013's real gain and bias at 915 MHz, and one SAW instead of two (+2 dB, but then 920 to 927 MHz fail as the filter stands, §3.3).
 - **Filter**, on the stream side of the transformer, fitted to the response that §3.3 checked, then rounded one part at a time: **200 Ω in series with the pin, series 8.2 µH + 16 pF, shunt 220 nH ∥ 470 pF across the secondary.** −3 dB at 13.1 and 17.4 MHz. With 0 Ω or 50 Ω of pin resistance instead of the assumed 25 Ω, the level moves by −0.05 or −1.1 dB; after rounding it is 0.6 dB below target.
 - **Supply.** The +13 dBm LO stage (45 mW) goes; the cascode of PRD 02 gives 0 to +2 dBm. The mixer takes 30 mW on the +3.0 V rail. 17 mW less from the cell: battery-to-RF at a 3.7 V cell from 50.9 to 51.6 % (by `digital_if_active.py` from `results/efficiency_budget.txt`).
 - **Still two SAWs.** With one, 920 to 927 MHz fail because of the image (§3.3).

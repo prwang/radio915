@@ -4,6 +4,12 @@ Filter (stream side of the TC4-1WX+): series 8.2 uH + 16 pF, shunt 220 nH || 470
   pin resistance 0 ohm instead of 25: level -0.05 dB
   pin resistance 50 ohm instead of 25: level -1.14 dB
   current at the IF: 3.7 mA peak from the pin, 4.8 mA peak into the mixer; DC: up to 6 mA in each choke (datasheet), the transformer carries none
+Gain budget, typical: MCU pin -> -4.9 dBm into the LT5560 -> -2.5 dBm out -> two SAWs at 2.0 dB -> -6.5 dBm at the driver
+  design point, 14.10 dBm, SAWs typical: driver gain needed 20.6 dB against 20 dB expected: margin -0.6 dB
+  design point, 14.10 dBm, SAWs at their 3.0 dB maximum: driver gain needed 22.6 dB against 20 dB expected: margin -2.6 dB
+  highest drive of the final: 60 C, V_PA at its minimum, 15.40 dBm, SAWs typical: driver gain needed 21.9 dB against 20 dB expected: margin -1.9 dB
+  highest drive of the final: 60 C, V_PA at its minimum, 15.40 dBm, SAWs at their 3.0 dB maximum: driver gain needed 23.9 dB against 20 dB expected: margin -3.9 dB
+  LT5560 headroom: output at 1 dB compression about -1.4 dBm, 1.1 dB above the operating point
 Supply: LO stage 45 mW out, mixer 30 mW in, both on the +3.0 V buck (90 %): 17 mW less from the cell; battery-to-RF at a 3.7 V cell 50.9 % -> 51.6 %
 
 Columns: channel MHz | before the limiter: in band %, EVM %, outside 902-928 dB, from 960 MHz dBc/MHz | after it: the same
