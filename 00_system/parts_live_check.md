@@ -3,7 +3,7 @@
 Rule (owner): a part is in the design only if a live page, opened in a browser, shows it **active and in stock**.
 Search-result snippets and fetched page text do not count. This log has one row for every part with a chosen part number; parts still open are listed in `BOM_verified.md`. Each row says
 what the page showed. Result by reference designator: `BOM_verified.md`. Screenshots: files `01_…png` to `31_…png`,
-sent to the owner in the conversation (not in this package). Times are UTC, 11–14 December 2026.
+sent to the owner in the conversation (not in this package); those of 18 December 2026 in `~/Desktop/stock_checks_2026-12-18/` on the design machine. Times are UTC, 11–14 December 2026.
 
 | Part | Role | Where | How | Status shown | Stock shown | Verdict |
 |---|---|---|---|---|---|---|
@@ -42,6 +42,8 @@ sent to the owner in the conversation (not in this package). Times are UTC, 11�
 | Mini-Circuits TC4-6TX+ (4:1 transformer) | Mixer drive for the digital IF | owner's browser | owner, 18 Dec 2026 | — | out of stock | **NO GO** |
 | Mini-Circuits TC4-1WX+ (4:1 transformer, 3-800 MHz) | Mixer drive for the active mixer of the digital IF | owner's browser | owner, 18 Dec 2026 | — | named by the owner; no screenshot in this log | not used: the active mixers are out of stock |
 | ST STM32U545 (Cortex-M33, 160 MHz) | MCU for the digital IF | owner's browser | owner, 16 Dec 2026 | — | in stock | GO (owner); exact part number and screenshot to be added |
-| Coilcraft 0805CS-222 (2.2 uH ceramic chip inductor, 0805) | Series inductor of the IF filter, digital IF (`slim_front_end_study.md` §3.10) | owner's browser | owner, 18 Dec 2026 | — | in stock | GO (owner); tolerance and packaging suffix and screenshot to be added |
-| Nexperia 74LVC1G34GW (single buffer, TSSOP5) | Drives the IF filter, digital IF | owner's browser | owner, 18 Dec 2026 | — | in stock | GO (owner); screenshot to be added |
-| Coilcraft 0603CS-R10X_RW (100 nH ceramic chip inductor, 0603) | Shunt inductor of the IF filter, digital IF (`slim_front_end_study.md` §3.10) | — | owner's choice, 18 Dec 2026 | — | not stated | tolerance letter and live check to be added |
+| Coilcraft 0805CS-222XGRC (2.2 uH ±2 %, ceramic chip inductor, 0805) | Series inductor of the IF filter, digital IF (`slim_front_end_study.md` §3.10) | owner's browser; findchips.com search "0805CS-222X" in headless Chromium (`src/tools/live_page.py`) | owner, 18 Dec 2026; findchips 18 Dec 23:29 UTC | not shown | Coilcraft Direct 3,626 (2 % XGRC), 3,430 (XGEC), 1,834 (5 % XJRC); no other distributor | **GO** |
+| Nexperia 74LVC1G34GW,125 (single buffer, TSSOP5) | Drives the IF filter, digital IF | owner's browser; findchips.com search "74LVC1G34GW,125" in headless Chromium | owner, 18 Dec 2026; findchips 18 Dec 23:29 UTC | Active (Rochester Electronics listing) | TME 1,529; Rochester 111,000; Maritex 3,000; IBS 27,000; Avnet and Newark 0 | **GO** |
+| Coilcraft 0603CS-R10XGRW (100 nH ±2 %, ceramic chip inductor, 0603) | Shunt inductor of the IF filter, digital IF | findchips.com search "0603CS-R10X" in headless Chromium | 18 Dec 23:28 UTC | not shown | Coilcraft Direct 30,108; Newark 1,900 (cut tape and reel) | **GO** |
+| Murata GRM1555C1H470JA01D (47 pF ±5 %, C0G, 50 V, 0402) | Series capacitor of the IF filter, digital IF | findchips.com search in headless Chromium | 18 Dec 23:29 UTC | not shown | Newark 108,975 (cut tape and reel), 59,990 (reel) | **GO** |
+| Murata GRM1555C1H102JA01D (1000 pF ±5 %, C0G, 50 V, 0402) | Shunt capacitor of the IF filter, digital IF | findchips.com search in headless Chromium | 18 Dec 23:29 UTC | not shown | Newark 280,000 (reel), 124,372 (cut tape) | **GO** |

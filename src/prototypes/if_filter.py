@@ -1,6 +1,7 @@
 """IF filter of the digital IF: 74LVC1G34 buffer -> Coilcraft 0805CS-222 + 47 pF in series -> Coilcraft 0603CS-R10 || 1000 pF across the
-MCA1-24LH+ IF port (study 00_system/slim_front_end_study.md, sections 3.1 and 3.10). All four parts are the owner's choice, 18 December
-2026; this program evaluates them and writes results/if_filter.json, read by digital_if_table.py, diode_ring.py and digital_if_final.py.
+MCA1-24LH+ IF port (study 00_system/slim_front_end_study.md, sections 3.1 and 3.10). Parts (owner's values, 18 December 2026; in stock,
+00_system/parts_live_check.md): Coilcraft 0805CS-222XGRC and 0603CS-R10XGRW (+/-2 %), Murata GRM1555C1H470JA01D and GRM1555C1H102JA01D
+(C0G, +/-5 %, 50 V, 0402); this program evaluates them and writes results/if_filter.json, read by digital_if_table.py, diode_ring.py and digital_if_final.py.
 
 Inductors, from the Coilcraft data sheets:
 - 0805CS-222: 2200 nH at 25 MHz, Q at least 16 at 25 MHz, self-resonance 105 MHz typical, DC resistance 4.0 ohm maximum, 140 mA.

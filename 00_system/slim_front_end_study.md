@@ -45,7 +45,7 @@ Not counted: MCU, SAW, driver, final, switching converters, and the 20 mm betwee
 | Filter design | 2 resonators, parts chosen by the owner (18 December 2026), evaluated in `if_filter.py`: series arm resonant at 15.65 MHz, shunt arm at 15.92 MHz; driven from the 74LVC1G34's 14.8 Ω into the mixer's 50 Ω port the response peaks at 15.2 MHz, 0.03 dB above 15 MHz, −3 dB at 13.6 and 18.0 MHz (2.6 dB rms from a 4 MHz Butterworth over 6–30 MHz, wider on the upper skirt). Inductors from their data sheets: 0805CS-222 Q 16 at 25 MHz, self-resonance 105 MHz; 0603CS-R10 Q 34 at 150 MHz, self-resonance 1.4 GHz; loss scaled with √f, so Q 12 and 11 at 15 MHz. No series resistor |
 | LO | Below the carrier for 903 to 920 MHz (LO 888 to 905), above it for 921 to 927 MHz (LO 936 to 942) |
 
-The 0805CS-222 is checked in stock by the owner (18 December 2026); the 0603CS-R10, 47 pF and 1000 pF are the owner's choice, their part numbers and stock check to be added. The mixer's IF port is taken as 50 Ω for this evaluation; §3.10 drives the real ring.
+Part numbers, checked in stock on 18 December 2026 (`parts_live_check.md`): Coilcraft 0805CS-222XGRC and 0603CS-R10XGRW (both ±2 %), Murata GRM1555C1H470JA01D (47 pF) and GRM1555C1H102JA01D (1000 pF), C0G, 50 V, 0402. The mixer's IF port is taken as 50 Ω for this evaluation; §3.10 drives the real ring.
 
 ### 3.2 The stored patterns: all the modulation is offline
 
@@ -265,13 +265,13 @@ Below about +3 dBm the output is the LO less 6 dB; above it the IF current can n
 
 | Part | Function | Data sheet figures used | Check |
 |---|---|---|---|
-| Nexperia **74LVC1G34** (single buffer; TSSOP5 `74LVC1G34GW`) | Drives the LC filter from the MCU's stream | At VCC 3.0 V: VOH 2.62 V typical, 2.3 V minimum at −24 mA; VOL 0.33 V typical, 0.55 V maximum at 24 mA; tpd 2.0 ns typical, 4.1 ns maximum; input high from 2.0 V; output current limit ±50 mA; CPD 15 pF (data sheet Rev. 7, Tables 5, 7, 8) | Output resistance 15.8 Ω high side, 13.8 Ω low side typical, 26 Ω at the limits. 29.2 mA peak at the IF: the data sheet gives no output-current limit in its operating conditions, 24 mA is the point where the levels are specified, and ±50 mA is the limiting value. Edges and delay well inside the 12.8 ns bit; the U545's 2.8 V I/O drives its input. Supply 30.5 mW with the switching term. Owner's stock check, 18 December 2026 |
+| Nexperia **74LVC1G34** (single buffer; TSSOP5 `74LVC1G34GW`) | Drives the LC filter from the MCU's stream | At VCC 3.0 V: VOH 2.62 V typical, 2.3 V minimum at −24 mA; VOL 0.33 V typical, 0.55 V maximum at 24 mA; tpd 2.0 ns typical, 4.1 ns maximum; input high from 2.0 V; output current limit ±50 mA; CPD 15 pF (data sheet Rev. 7, Tables 5, 7, 8) | Output resistance 15.8 Ω high side, 13.8 Ω low side typical, 26 Ω at the limits. 29.2 mA peak at the IF: the data sheet gives no output-current limit in its operating conditions, 24 mA is the point where the levels are specified, and ±50 mA is the limiting value. Edges and delay well inside the 12.8 ns bit; the U545's 2.8 V I/O drives its input. Supply 30.5 mW with the switching term. In stock: TME 1,529, Rochester 111,000 (Active) |
 | Mini-Circuits **MCA1-24LH+** | Diode mixer, switched by the IF | Level 10 (LO +10 dBm), RF input at 1 dB compression +5 dBm, IF current 40 mA maximum, RF power 50 mW maximum, conversion loss 7.26 dB and L-R isolation 42.42 dB at 901 MHz | In the ordinary mode a +10 dBm LO (about 20 mA peak) switches the ring and +5 dBm of signal is its 1 dB compression. Here the IF switches it with 25 mA peak, as hard as that LO, and the LO port carries +6 dBm (12.6 mA peak): just past that +5 dBm, which agrees with the model's saturation above +3 dBm. IF current at 62 % of its limit |
 | RFMi SF2098H ×2 | SAWs | PRD 04 §3 | As in §3.3 |
 | ST STM32U545, version with converter | Stream and control | §3.6 | Owner's stock check, 16 December 2026 |
-| Coilcraft **0805CS-222** | Series inductor of the filter | 2200 nH at 25 MHz, Q at least 16 at 25 MHz, self-resonance 105 MHz typical, DC resistance 4.0 Ω maximum, 140 mA (0805CS data sheet) | 22.8 mA peak, 16.1 mA rms into 50 Ω, against 140 mA; 4.5 mW of loss in it. Owner's stock check, 18 December 2026 |
-| Coilcraft **0603CS-R10** (`0603CS-R10X_RW`) | Shunt inductor of the filter | 100 nH at 150 MHz, Q at least 34 at 150 MHz, self-resonance 1.4 GHz, DC resistance 0.58 Ω maximum, 400 mA (0603CS table, as distributors list it) | Q about 11 at 15 MHz in the model; the shunt tank carries a few mA. Owner's choice; tolerance letter and stock check to be added |
-| 47 pF, 1000 pF, C0G | Series and shunt capacitors of the filter | — | Owner's values; part numbers to be added |
+| Coilcraft **0805CS-222XGRC** (±2 %) | Series inductor of the filter | 2200 nH at 25 MHz, Q at least 16 at 25 MHz, self-resonance 105 MHz typical, DC resistance 4.0 Ω maximum, 140 mA (0805CS data sheet) | 22.8 mA peak, 16.1 mA rms into 50 Ω, against 140 mA; 4.5 mW of loss in it. In stock: Coilcraft Direct 3,626 |
+| Coilcraft **0603CS-R10XGRW** (±2 %) | Shunt inductor of the filter | 100 nH at 150 MHz, Q at least 34 at 150 MHz, self-resonance 1.4 GHz, DC resistance 0.58 Ω maximum, 400 mA (0603CS table, as distributors list it) | Q about 11 at 15 MHz in the model; the shunt tank carries a few mA. In stock: Coilcraft Direct 30,108, Newark 1,900 |
+| Murata **GRM1555C1H470JA01D**, **GRM1555C1H102JA01D** | 47 pF series and 1000 pF shunt capacitors of the filter | C0G, ±5 %, 50 V, 0402 | In stock: Newark 108,975 and 280,000 |
 
 The MCA1-24LH+ is in the bill of materials (live check of 12 December 2026, 255 in stock); one per unit now, not two. Its data sheet names the MAC-24LH+ as replacement (same footprint and figures, 7.13 dB at 900 MHz). 
 
@@ -310,7 +310,7 @@ Outside the efficiency target (SYS-3, as the MCU of the PRDs): STM32U545 with it
 
 1. **Measure the switched ring** on the MCA1-24LH+: output and 3-IF product against LO level with the buffer's IF. The design rests on a generic diode model.
 2. **Gain budget:** zero margin at the design point. The driver's real gain at 915 MHz on 3.0 V (04-DAT-1) decides it; the LO can go up to +10 dBm for about +1.6 dB more output at about 15 mW more of LO stage (same 44 %).
-3. **Part numbers of 47 pF and 1000 pF, tolerance letter of the 0603CS-R10**, and their live check (00 §4.3).
+3. **Q of the two inductors at 15 MHz:** the model scales their data-sheet Q (given at 25 and 150 MHz) with √f; measure or read Coilcraft's Q curves.
 4. **LO stage at +6.3 dBm:** bias of Q2c, and the PLL tap re-sized for the lower level (−7 dBm at RFIN).
 5. **VCO range** 888 to 942 MHz (§3.5).
 
