@@ -33,7 +33,8 @@ and the capacitor values of src/prototypes/data/final_stage_field_parts.json; ea
    is the least shortfall, then the least power from there. Then standard values one capacitor at a time (snap(): nearest to a stocked value first,
    at its nearest stocked value, every other unknown re-optimised, Z still linear in the lengths; the other neighbour too if the conditions are not
    met). Stock: stage 05's small capacitors the values with
-   Murata data (src/em/cap0402/fit.json), CB 47 pF (the only stocked value inside its bounds), C_BLK and C_BYP the E24 list of input_stage.py.
+   Murata data (src/em/cap0402/fit.json), C_BLK and C_BYP the E24 list of input_stage.py; CB has one stocked value inside its bounds, 47 pF, and is
+   held there throughout (HELD).
    Geometry checked again at the step, picture results/lengths_step.png. The step logic is tested without a field solution on a synthetic 21-port
    built from the circuit models of both stages: test_step.py.
 5. Solve again, twice. (a) The same mesh moved along the step as far as every element keeps half of its volume: prediction against result on one
@@ -171,6 +172,7 @@ C_LO, C_HI = np.array([a[i] for a, b, i in _BOUND]), np.array([b[i] for a, b, i 
 # list too (inside its bounds only 47 pF), the input stage's two the E24 list of input_stage.py; all inside the bounds
 STOCK = {n: [v for v in (nw.FITTED if nw.SITES[n] <= nw.FITTED[-1] else net.E24S if n == "CB" else inp.E24) if lo - 1e-9 <= v <= hi + 1e-9]
          for n, lo, hi in zip(CAPS, C_LO, C_HI)}
+HELD = {i: STOCK[n][0] for i, n in enumerate(CAPS) if len(STOCK[n]) == 1}           # a capacitor with one stocked value inside its bounds (CB: 47 pF) is held there
 _CI = [nw.PORTS[2:].index(n) for n in CAPS]
 ZC0 = np.array([nw.terms(f * 1e9) for f in FREQ])                                       # the terminations at the stored design, at the 21 frequencies
 I0 = [7 * i for i in range(3)]                                                           # f0 of each channel in FREQ
@@ -284,13 +286,14 @@ def step(z, dz, lo=None, hi=None, start=None, fixed=None):
     +-TRUST only (where the optimum lies). With them: inside the ranges, and with all lengths together inside the clearance check and the outline; the
     ranges hold for one unknown alone, so if the step fails that check the ranges of the lengths on the side they moved are drawn in to 0.8 of it and the
     step is made again. Each try: L-BFGS-B to the least squared shortfall of the conditions (it stays at the start if that meets them), then SLSQP to
-    the least power from there; SLSQP's point is kept unless it falls short of the conditions by more than the first. fixed: {capacitor index: value [pF]} held. start: the start of the optimiser (default the stored design).
+    the least power from there; SLSQP's point is kept unless it falls short of the conditions by more than the first. fixed: {capacitor index: value
+    [pF]} held, besides HELD. start: the start of the optimiser (default the stored design).
     Returns the unknowns and the ranges of the lengths as drawn in (lo, hi unchanged if the first step passed the layout check)."""
     z, dz = jnp.asarray(z), jnp.asarray(dz)
     bounded = lo is not None
     lo_ = np.r_[np.array(lo, float) if bounded else np.full(N, -TRUST), np.log(C_LO / C_START)]
     hi_ = np.r_[np.array(hi, float) if bounded else np.full(N, TRUST), np.log(C_HI / C_START)]
-    for i, v in (fixed or {}).items():
+    for i, v in {**HELD, **(fixed or {})}.items():
         lo_[N + i] = hi_[N + i] = math.log(v / C_START[i])
     x0 = np.zeros(N + NC) if start is None else np.array(start, float)
 
@@ -346,7 +349,7 @@ def snap(z, dz, x, lo, hi):
     fixed) re-optimised by step(), Z still linear in the lengths; if that does not meet every condition, the stocked value on the other side is tried
     too and the better by rank() is kept. lo, hi: the ranges of the lengths as the step before drew them in, carried on from step to step.
     Returns the unknowns and the choices [(name, continuous value, value taken)]."""
-    x, fixed, log = np.array(x, float), {}, []
+    x, fixed, log = np.array(x, float), dict(HELD), []
     while len(fixed) < NC:
         c = np.asarray(caps(jnp.asarray(x)))
         dist = lambda j: min(abs(math.log(v / c[j])) for v in STOCK[CAPS[j]])
