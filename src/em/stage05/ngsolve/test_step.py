@@ -89,8 +89,8 @@ if __name__ == "__main__":
     ec = cap_check()
     ok &= ec < 1e-12
     print(f"   capacitor model at the fitted values {', '.join(f'{v:g}' for v in nw.FITTED)} pF against Murata's data, 0.9 to 6.5 GHz: largest relative error {ec:.1e}")
-    z = np.asarray(field_like(jnp.asarray(OFFSET)))
-    dz = np.moveaxis(np.asarray(jax.jacfwd(field_like)(jnp.asarray(OFFSET))), -1, 1)
+    z, jvp = jax.linearize(field_like, jnp.asarray(OFFSET))              # Z and dZ/dp from one pass through the synthetic
+    z, dz = np.asarray(z), np.moveaxis(np.asarray(jax.vmap(jvp, out_axes=-1)(jnp.eye(L.N))), -1, 1)
     zj, dzj = jnp.asarray(z), jnp.asarray(dz)
     print(f"   start point off the design by " + ", ".join(f"{n} {v:+.2f}" for n, v in zip(L.NAMES.values(), OFFSET) if v) + " mm")
     m0, cell0, op0 = L.conditions(z)

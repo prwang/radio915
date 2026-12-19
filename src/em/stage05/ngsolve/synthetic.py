@@ -45,7 +45,7 @@ def synthetic(p, f, l_c=L_C, r_bias=None):
     """21-port impedance matrix of the circuit models at f [Hz] for the unknowns p [mm] (lengths.py's order), ports in network.PORTS order. r_bias: None,
     or the termination that R_BIAS is attached as (the input stage's check attaches 470 ohm itself, so that the whole bias feed is in the termination
     whose power is counted, as input_stage.py counts it)."""
-    ch, lh, l1, c2, l2, c3, l3, cb, lf, ls2, ls3, c4, l4, wf, w2, w3, w1, d1 = X
+    ch, lh, l1, c2, l2, c3, l3, cb, lf, ls2, ls3, c4, l4, wf, w2, w3, w1, d1 = X[:net.IDRV]
     w, cs = 2 * jnp.pi * f, FC[8]
     y = jnp.zeros((len(NODES), len(NODES)), complex)
 
