@@ -319,7 +319,7 @@ def step(z, dz, lo=None, hi=None, start=None, fixed=None):
         # the least shortfall of the conditions inside the bounds (none if the start meets them), then the least power from there; if no point that meets
         # every condition is found, the one with the least shortfall
         q = minimize(short, x0, jac=True, method="L-BFGS-B", bounds=list(zip(lo_, hi_)), options=dict(maxiter=500), callback=near_enough).x
-        r = minimize(f, q, jac=True, method="SLSQP", bounds=list(zip(lo_, hi_)), options=dict(maxiter=300, ftol=1e-9),
+        r = minimize(f, q, jac=True, method="SLSQP", bounds=list(zip(lo_, hi_)), options=dict(maxiter=300, ftol=1e-6),
                      constraints=[dict(type="ineq", fun=con, jac=conj)])
         x = r.x if np.all(np.isfinite(con(r.x))) and short(r.x)[0] <= max(short(q)[0], ADOPT_TOL) else q
         if not bounded:
