@@ -1,6 +1,6 @@
 """Input stage of the EPC2038 final: the GRF2013 driver (stage 04) feeding the gate (stage 05), bias of both, one footprint.
 
-Study in branch only (INPUT_STAGE.md). Two structures are compared (a topology choice: the one list scan rule 2 allows besides capacitors):
+Study in branch only (INPUT_STAGE.md). Structures compared (a topology choice: the one list scan rule 2 allows besides capacitors):
 
   A  "50 ohm interface" (PRD 05 section 4.1 as written): GRF2013 RF_OUT -> printed bias choke to +3.0 V RF (Guerrilla RF's 33 nH,
      drawn as a printed serpentine) -> 100 pF DC block (driver) -> 50 ohm line -> 100 pF DC block (stage 05) -> shunt C_SH ->
@@ -9,7 +9,8 @@ Study in branch only (INPUT_STAGE.md). Two structures are compared (a topology c
      which is bypassed to ground by C_BYP: L_D is at once the driver's bias feed and the shunt arm of a high-pass L-section.
      Node D -> series DC block C_BLK -> short gate trace -> gate node (470 ohm from VG_FINAL) -> gate bump. The series arm of the
      L-section is the gate's own capacitance: no shunt capacitor, no series inductor, no 50 ohm line.
-Both present 50 ohm to the GRF2013 output: Guerrilla RF's gain, OP1dB and stability data are all measured into 50 ohm.
+  A0 A with the maker's 0402 multilayer 33 nH chip choke in place of the printed one (PRD 04 as written), for the comparison only.
+All present 50 ohm to the GRF2013 output: Guerrilla RF's gain, OP1dB and stability data are all measured into 50 ohm.
 
 Gate load (from results/final_stage_drive.json, the design point of final_stage_drive.py): fundamental gate charge q1 = c_in x swing,
 gate current w q1, R_eq = 2 (P_RG + P_LS) / (w q1)^2 (R_G plus the part reflected by the source inductance), in series with c_in.

@@ -2,7 +2,7 @@ Input stage of the EPC2038 final, fed by the GRF2013 (study; INPUT_STAGE.md)
 Gate load at the design point (results/final_stage_drive.json): R_G part 4.80 ohm + source-inductance part 3.26 ohm = 8.06 ohm, in series with 8.79 pF (-19.8j ohm); swing +/-1.45 V; 470 ohm feed to VG_FINAL at the gate node
 Conditions: |Gamma| <= 0.1 against 50 ohm at the GRF2013 output at 902/915/928 MHz; match loss <= 0.3 dB (the drive figures assume it)
 
-1. Structure B (merged): optimised with L_D calibrated on its field solution (3 + 2 passes, kL/kR/kC 0.765/0.915/1.000); 2.6 s
+1. Structure B (merged): optimised with L_D calibrated on its field solution (3 + 2 passes, kL/kR/kC 0.765/0.915/1.000); 3.7 s
   continuous capacitors: C_BLK 65.3 pF, C_BYP 68.0 pF; fixed to E24 one at a time
   B: LD_nH 3.641, wD_mm 0.3073, lo_mm 0.3, lg_mm 0.549, wg_mm 0.4, Cblk_pF 62, Cbyp_pF 68
       902 MHz: |Gamma| at the GRF2013 0.064 (return loss 23.9 dB), Z_in  44.3  +2.0j ohm; loss to the gate resistance 0.662 dB, of which match (without the 470 ohm feed) 0.156 dB
@@ -10,7 +10,7 @@ Conditions: |Gamma| <= 0.1 against 50 ohm at the GRF2013 output at 902/915/928 M
       928 MHz: |Gamma| at the GRF2013 0.100 (return loss 20.0 dB), Z_in  41.3  -2.7j ohm; loss to the gate resistance 0.630 dB, of which match (without the 470 ohm feed) 0.147 dB
     L_D as drawn: 3.64 nH, R 0.133 ohm smooth (Q 157), stray 0.293 pF, trace 7.94 mm, side 2.80 mm
 
-2. Structure A (50 ohm interface, PRD 05 section 4.1) with the driver's 33 nH choke printed: 1.1 s (conditions met)
+2. Structure A (50 ohm interface, PRD 05 section 4.1) with the driver's 33 nH choke printed: 0.9 s (conditions met)
   printed choke: serpentine, 12 legs, 0.2 mm trace and gap, 4.60 x 9.48 mm, 116 mm of trace, 32.8 nH, Q 65, stray 1.83 pF (lumped self-resonance about 1.12 GHz)
     as a line it is 81 degrees long at 915 MHz (Z 134 ohm): |Z| into it 983 ohm at 915 MHz
   A: ls_mm 13.81, ws_mm 0.6, l50_mm 1, Csh_pF 6.8
@@ -93,6 +93,6 @@ Conditions:
    met      drive margin at the design point (25 mA) +0.46 dB >= 0
    met      drive margin hot, V_PA low (40 mA) +0.29 dB >= 0
 
-Optimiser time 4.9 s in 14 calls; whole run 9.2 s
+Optimiser time 5.7 s in 14 calls; whole run 9.0 s
 
 RESULT: PASS
