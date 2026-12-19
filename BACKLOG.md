@@ -21,16 +21,15 @@ result, what is left) in the same commit as its work, and deletes it when the ta
    identical runs); documents. First merge `drain-connection` into the branch (layered field solver). The final's input-match loss in `drain_hb` is a fixed 0.3 dB assumption (IN_MATCH_LOSS_DB) while the input stage computes its own; use the computed one if it is a model error (report, owner decides). Run the chain in `run_all.sh` order (45 s rule each), layout check and picture if the copper moved; run no FEM (a field solve runs in the main tree); report the chosen LO, driver current, added overhead (mW, battery-to-RF points per channel), binding conditions, network values and whether the copper moved; update this item.
 5. **Mesh refinement stops at its unknowns cap** before its two-pass criterion (remaining error 0.8–1.3 tolerances at 3.3–3.6 M unknowns; the
    port-level goals of `field.py` behave the same, 0.95 at 3.34 M). Resolve before acceptance.
-6. **Front-end KiCad layout, between-stage routing** (branch `frontend-layout`, worktree /home/ubuntu/tx915_frontend, `src/pcb/`). State:
-   inside each stage 0 open connections, no dangling copper, DRC 0, parity 0, ERC 0; between stages 17 open (README "Open connections").
-   Owner decision (19 December 2026): re-place the stage 06/07 control parts (U11–U15, the U14 / R611 group, the VCELL divider) and move C11/L11
-   about 1 mm, so stage 03's +3.3 V is fed from U4 under the mixer body and the four PLL lines (PLL_LE, PLL_DATA, PLL_CLK, REF_MCU) close by
-   topology, routed in a fixed order; 1206 zero-ohm bridges are allowed (several tracks in one pad gap, as C218 does), for MUXOUT and the +5V0_VP
-   leg to R102 and wherever else a crossing is left; 0603/0805 bridges as before, each a stocked part with a parts-log row and screenshot
-   (`src/CLAUDE.md` rule 11). Unchanged: floorplan, SAW / driver / LO-stage parts, L2 without tracks, dangling items set to error. DRC_TRIM_G and
-   VG_FINAL wait for the PA block. Deliver the best effort: as few open connections as reached, the rest listed with their stage pair; post the
-   top-copper picture on the desktop (`DISPLAY=:10`, `src/env/post.py`); commit on the branch, no merge to main; update this item. Then the
-   field-solved PA block in place of its keep-out (later item).
+6. **Front-end KiCad layout, between-stage routing** (branch `frontend-layout`, worktree /home/ubuntu/tx915_frontend, `src/pcb/`). State after
+   round 4: 11 open between stages (README "Open connections"), 0 inside stages, DRC 0, parity 0, ERC 0, no dangling copper, L2 without tracks; the
+   four PLL lines closed through the mixer body, MUXOUT on PA2 through the 1206 bridge RJ7. Owner (19 December 2026): the floorplan stays; bridges are
+   the way, 1206 allowed (several tracks in one pad gap) and 0603/0805 as before, each a stocked part with a parts-log row and screenshot
+   (`src/CLAUDE.md` rule 11). Close the 9 open connections that do not go to the PA block (+5V0_VP to R102, STREAM, VG_TRIM, DRV_TRIM, IDQ_SENSE,
+   VRM_EN, VRM_TRIM, VCELL_SENSE, VPA_SENSE) with as few bridges as possible; reorientation and MCU pin swaps inside one peripheral function first
+   (each logged, checked against ST's pin database). DRV_TRIM_G and VG_FINAL wait for the PA block. Post the top-copper picture on the desktop
+   (`DISPLAY=:10`, `src/env/post.py`); commit on the branch, no merge to main; update this item (in `drain-connection`'s BACKLOG.md, merged in).
+   Then the field-solved PA block in place of its keep-out (later item).
 
 ## Decisions (owner)
 
