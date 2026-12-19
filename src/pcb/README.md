@@ -74,11 +74,11 @@ routed, runs about 50 mm from the TCXO past the PLL, under the mixer and up to t
 
 - Rails: +3V3_RF from **U2, a TI TPS63070RNMR** in power-save mode (PS/SYNC to V_CELL through R621, 100 kohm; EN to
   V_CELL), with L603 1.5 µH (XFL4020 class), C616/C617 10 µF + C628 100 nF in, C630-C633 4 x 22 µF out, C629 VAUX,
-  divider R615/R620 = 75k/24k 0.1 % (Panasonic ERA-2AEB753X / ERA-2AEB243X; 0.8 V x 4.125 = 3.30 V), then the
-  post-filter L604/C618. +3V3_RF feeds the LDOs U3, U4, U5 (2.8 V), the LO stage and the driver (PA1 pad 4).
-- VRM U9 (TPS63070RNMR): divider R601/R602 = 100k/10.2k 0.1 % (ERA-2AEB104X / ERA-2AEB1022X), 8.643 V; trim R603
-  620 kohm; PS/SYNC to ground (forced PWM). **Stock flag:** ERA-2AEB104X shows 2 pieces and ERA-2AEB1022X 0 at the
-  authorised distributors on findchips (19 Dec; `00_system/BOM_verified.md`).
+  divider R615/R620 = 316k/100k 1 % (Panasonic ERJ-2RKF3163X / ERJ-2RKF1003X, PRD 06; 0.8 V x 4.16 = 3.328 V), then
+  the post-filter L604/C618. +3V3_RF feeds the LDOs U3, U4, U5 (2.8 V), the LO stage and the driver (PA1 pad 4).
+- VRM U9 (TPS63070RNMR): divider R601/R602 = 100k/10.2k 0.1 % thin film 0603 (Vishay TNPW0603100KBEEA /
+  TNPW060310K2BEEA), 8.643 V; trim R603 620 kohm; PS/SYNC to ground (forced PWM). The 0402 Panasonic ERA-2AEB parts of
+  the same values are not in authorised stock (`00_system/BOM_verified.md`).
 - U2 follows U9's arrangement (IC, inductor to the right, input capacitors above, output row below, divider under the
   IC, VAUX capacitor between the column and the IC; the IC-inductor gap reserved for the switch nodes), with these
   differences: the output capacitors C630-C633 are turned 180° against C605-C608 (output pads towards the IC), U2's

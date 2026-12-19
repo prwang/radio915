@@ -372,7 +372,6 @@ GND_VIA_AT = {"L1.2": [(0.6, 0.46)],    # the tank's ground end, beside the loop
               # MCU ground pins whose neighbours leave no room: under the body (8, 22), outward (24, 35)
               "U6.8": [(0.86, 0.0), (1.26, -0.3)], "U6.22": [(0.0, -2.06)], "U6.24": [(0.6, 1.2)],
               "U6.35": [(1.44, 0.0), (2.14, -0.5)], "U6.44": [(0.0, 1.41)],   # 44 (BOOT0): under the VDD11 run
-              "R602.2": [(0.0, 0.8)],
               "U5.2": [(1.64, -0.2)],
               }         # the LDO's ground onto C621's ground pad: VRM_PG runs under the body
 GND_PAD_LINK = {"U6.47": ("J5.2", 2.6), "C604.2": ("U9.4", 0.4)}  # ground pin joined to a ground pad that has a via: up, across at this

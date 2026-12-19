@@ -33,7 +33,8 @@ Rule (00 §4.3): a part is named here only if its page, opened in a live browser
 | J1 | Hirose U.FL-R-SMT-1(10) | Antenna connector (U.FL), board edge after the PA block | findchips.com (headless) | Newark 12,500 and 117,462; Sager 37,500; **lifecycle not shown** | `findchips_U.FL-R-SMT-1_10_.png` |
 | RJ1 | Yageo RC0805JR-070RL | 0 ohm 0805 jumper, crossing in the LO line | findchips.com (headless) | Newark 160,000; Avnet 864,804; **lifecycle not shown** | `findchips_RC0805JR-070RL.png` |
 | RJ2–RJ6 | Yageo RC0603JR-070RL (×5) | 0 ohm 0603 jumpers: crossings of the layout (VRM PG ×3, VP, sense-amp supply) | findchips.com (headless) | Avnet 990,000; **lifecycle not shown** | `findchips_RC0603JR-070RL.png` |
-| R615, R620 | Panasonic ERA-2AEB753X, ERA-2AEB243X | U2 divider 75k/24k 0.1 %, 3.30 V | findchips.com (headless) | TME 7,174 / Newark 10,190, TME 8,384; **lifecycle not shown** | `findchips_ERA-2AEB753X.png`, `findchips_ERA-2AEB243X.png` |
+| R601, R602 | Vishay TNPW0603100KBEEA, TNPW060310K2BEEA | VRM divider 100k/10.2k 0.1 % 0603: V_PA = 8.643 V | findchips.com (headless) | Newark 27,121, TME 170,000 / Newark 2,561 and 6,454; **lifecycle not shown** | `findchips_TNPW0603100KBEEA.png`, `findchips_TNPW060310K2BEEA.png` |
+| R615, R620 | Panasonic ERJ-2RKF3163X, ERJ-2RKF1003X | U2 divider 316k/100k 1 %: +3.3 V RF = 3.328 V (PRD 06) | findchips.com (check of 19 Dec 16:16-16:17 UTC) | Newark 41,655, Avnet 10,000 / Avnet 280,000, Newark 390,610 | — |
 | LF, L2, L3, T1 | printed on layer 1 | Inductors of the output network (PRD 05 §4.3) | — | no part | — |
 | L1 | printed on layer 1 | VCO tank loop (PRD 02 §2) | — | no part | — |
 
@@ -41,7 +42,7 @@ Rule (00 §4.3): a part is named here only if its page, opened in a live browser
 Op-amps (gate-bias buffer, current-sense amplifier), analog switch, sense MOSFET, the inductor and capacitors of the STM32U545's step-down converter, the PLL tap resistor, the VCO feedback divider C1/C2 (PRD 02 §2), the loop-filter parts (PRD 01 §2), and generic resistors, decoupling capacitors and chokes. Each needs a part number and the same live check before layout.
 
 ## Flags
-- R601, R602 (VRM divider 100k/10.2k 0.1 %, owner's values of 19 Dec): Panasonic ERA-2AEB104X shows 2 pieces at the authorised distributors on findchips (TME; Avnet and Newark 0), ERA-2AEB1022X 0 (Avnet, 12-week lead time). **Not in stock: owner to decide** (same values from another 0.1 % series, or wait). Kept in the design as the owner set them.
+- R601, R602: the owner's Panasonic ERA-2AEB104X / ERA-2AEB1022X (0402) are not in authorised stock (2 and 0 pieces on findchips, 19 Dec); the same values in Vishay TNPW 0603 0.1 % are used (same ratio, V_PA 8.643 V; R603 620 kohm unchanged).
 - ADF4106BRUZ: 448 pieces and a 52-week lead time. MCA1-24LH+: 255 pieces, and its datasheet names MAC-24LH+ as the recommended replacement.
 - STM32U545CET6Q: 64 at Newark and 36 at Avnet with a 30-week lead time (authorised); 4,500 only at an independent distributor, listed under another maker's name. Lifecycle status not shown; DigiKey, Mouser and st.com could not be opened from this machine.
 - SAV-541+ (PRD 02 §2.1): bias, flicker noise and model are open.
