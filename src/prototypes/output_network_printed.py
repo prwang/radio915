@@ -32,16 +32,28 @@ Model (JAX, double precision; gradients and Jacobians by automatic differentiati
                equals the field solution at the calibration point and follows the line formulas around it.
                There is no capacitor across any inductor: no trap, the rejection comes from the ladder and the branches.
   outline      the width and height of the stage as functions of the same variables (the placement rules of build()).
-Conditions: reflection at the die <= 0.03 against R_L; |Z(2f)| <= 0.1 R_L; |Z(3f)| >= 5 R_L; harmonics at the load
-<= -70 dBc (2f..6f) and -55 dBc (7f) with the stray capacitance at 0.8, 1.0 and 1.2 times its value; stage <= 12 x 12 mm;
-each loop at least 3 trace widths + 0.7 mm on a side, so that it has an opening.
+Objective: the power drawn from the cell for +28.0 dBm at the load (P_ANT_MIN of epc2038_sizing.py), typical part at the design point (V_PA 8.28 V,
+board 25 C, quiescent current 10 mA), averaged over the 902, 915 and 928 MHz channels: the drain's DC power over the VRM efficiency plus the
+driver for the drive needed and the rest of the transmitter (efficiency_budget.py). It comes from the harmonic balance of drain_hb.py (the EPC2038
+on its datasheet curves, k = 1 ... 7, self-heating, gate swing solved for the load power) into the model's impedance at the intrinsic drain and
+its transfer to the load at f0 ... 7f0 of each channel; its gradient is exact (implicit function theorem through the balance). So the network
+loss, the 2f short and the 3f open count by what they cost in power from the cell, not through a proxy.
+Conditions: the harmonic mask at the load, <= -40 dBc (2f), -70 dBc (3f..6f) and -55 dBc (7f), on all three channels: with the assumed harmonic
+currents of LIMITS at 0.8, 1.0 and 1.2 times the loops' stray capacitance, and with the harmonic currents of the balance itself (typical part,
+design point, stray capacitance as computed); stage <= 12 x 12 mm; each loop at least 3 trace widths + 0.7 mm on a side, so that it has an opening.
+Guard rails, the acceptance values of PRD 05: reflection at the die against R_L <= 0.10 on all three channels (05-4), |Z(2f)| <= 0.1 R_L and
+|Z(3f)| >= 3 R_L at 915 MHz (05-5). One guard rail is tighter, because the efficiency optimum needs it: the load was sized so that the RDS(on)-
+maximum part reaches +28.0 dBm at the lowest V_PA (epc2038_sizing.py), and the typical part's optimum spends that headroom on a higher load
+resistance; so for the RDS(on)-maximum part of final_stage_drive.CORNERS (the "R and I" reading, which needs the larger gate swing of the two) at the
+lowest V_PA and a 60 C board, on each channel, the peak gate voltage for +28.0 dBm stays inside the datasheet's 6 V rating. The run reports which conditions are active at the optimum.
 
 The mask is a design goal at nominal values (src/CLAUDE.md rule 4). The unit-to-unit spread is computed and reported at the
 end as information for the first samples; it is not a constraint. The stray-capacitance cases are kept because the owner
 asked that the harmonics do not depend on an inductor's self-resonance.
 
-Start point: found on 13 December 2026 (a one-off wide search, then two local refinements as the model was completed),
-frozen below; the program only refines it locally inside narrow bounds (SLSQP with exact gradients). If it cannot hold the conditions it stops and says so.
+Start point: the design this program stored on 19 December 2026 with network loss as its objective (results/output_network_printed.json of commit
+16102a7), frozen below; the program only refines it locally inside narrow bounds (SLSQP with exact gradients). If it cannot hold the conditions it stops and says so.
+The start point is evaluated by the same harmonic balance and reported beside the result.
 Loop: optimise -> E24 capacitors -> draw the loops and solve their fields -> recalibrate -> optimise again from the last
 values, until the calibration stops moving.
 
@@ -60,7 +72,10 @@ from shapely.geometry import Polygon, box
 from shapely.ops import unary_union
 import meander_inductor as mi
 import microstrip as ms
-from epc2038_sizing import R_L, C_OUT, L_PKG, LOSS_DB
+import drain_hb as hb
+from efficiency_budget import P_DRIVER_MAX_3V_MW
+import final_stage_drive as fd
+from epc2038_sizing import R_L, C_OUT, L_PKG, LOSS_DB, V_PA_MIN, P_ANT_MIN
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "")
 jax.config.update("jax_enable_x64", True)
@@ -77,7 +92,7 @@ ESL, ESR_1G, L_VIAS, L_COLD, STUB_W = 0.45e-9, 0.12, 0.28e-9, 0.40e-9, 0.4e-3
 # 30 dB when the output power is measured as an average; the owner holds 2f at -40 dBc (19 December 2026), 10 dB inside the 30 dB case.
 LIMITS = [(2, 0.424, -40.0), (3, 0.1, -70.0), (4, 0.085, -70.0), (5, 0.1, -70.0), (6, 0.036, -70.0), (7, 0.1, -55.0)]
 MASK = {k: lim for k, r, lim in LIMITS}
-G_DESIGN, Z2_MAX, Z3_DESIGN = 0.03, 0.1, 5.0                      # reflection at the die against R_L; |Z(2f)| / R_L at most; |Z(3f)| / R_L at least
+G_MAX, Z2_MAX, Z3_MIN = 0.10, 0.1, 3.0                            # guard rails, PRD 05 05-4 and 05-5: reflection at the die against R_L; |Z(2f)| / R_L at most; |Z(3f)| / R_L at least
 # Layout constants [mm]
 MIN = 0.1524                                                      # process minimum width and gap (6 mil)
 CH_X, VIA_Y, VIA_Y2 = 0.97, 0.90, 1.40                               # CH branch on the drain pad; rows of source vias (the second on the -y side, where CH returns)
@@ -99,7 +114,7 @@ DESIGN_MARGIN_DB = 1.0                                          # harmonic margi
 OUTLINE, OUTLINE_DESIGN = 12.0, 11.9                           # requirement, and the value the optimiser is held to (0.1 mm for the model's error)
 
 NAMES = ["CH_pF", "lH_mm", "l1_mm", "C2_pF", "l2_mm", "C3_pF", "l3_mm", "CB_pF", "LF_nH", "L2_nH", "L3_nH", "C4_pF", "l4_mm", "wF_mm", "w2_mm", "w3_mm", "w1_mm"]
-X0 = [3.0, 3.22, 4.6, 1.8, 0.48, 2.2, 1.16, 47.0, 4.56, 4.12, 5.57, 2.2, 4.86, 0.58, 0.21, 0.24, 0.51]
+X0 = [3.0, 2.23575, 5.03678, 2.2, 0.3, 2.4, 0.89514, 47.0, 4.15972, 5.32543, 5.90284, 1.8, 5.35861, 0.627138, 0.2, 0.261077, 0.3]
 LO = [2.7, 0.3, 4.4, 1.5, 0.3, 1.20, 0.3, 12.0, 2.0, 2.0, 3.0, 1.8, 0.3, 0.20, 0.20, 0.20, 0.30]      # tuning traces from 0.3 mm (PRD 05 section 4.6); loop traces from 0.20 mm: the 6 mil process limit is kept as a reserve
 HI = [5.1, 3.5, 6.5, 3.3, 2.5, 2.70, 2.5, 47.0, 6.0, 6.0, 6.5, 4.7, 5.5, 1.00, 0.60, 0.60, 0.55]
 HEIGHT = {"LF": "hF_mm", "L2": "h2_mm", "L3": "h3_mm"}           # height of each loop away from the axis, as a change against its side
@@ -196,16 +211,24 @@ def network(x, cal, kl, tol, f, field=None, damp=(0.0, 0.0, 0.0, 0.0)):
     return cas(m, (one, zero, branch_y(c4 * tol[4], l4, tol[14], f, kl[8], esl + fc[3] * 1e-9, damp[3]), one))
 
 
-def evaluate(x, cal, kl, tol):
-    """Conditions at the die [reflection, |Z2f|/R_L, R_L/|Z3f|] at 915 MHz; harmonics 2f..7f at the load [dBc], the worst of the three channels
-    (a smooth maximum, 0.1 dB wide, so that the gradient stays exact); loss [dB] at 915, 902, 928 MHz."""
+def drain_view(x, cal, kl, tol):
+    """What the intrinsic drain sees at f0 ... 7f0 of the 915, 902 and 928 MHz channels (F_ALL): impedance vi [ohm] and power at the 50 ohm load per
+    ampere squared of drain current pl [W/A^2], and the ABCD of the network."""
     a, b, c, d = network(x, cal, kl, tol, F_ALL)
     w = 2 * jnp.pi * F_ALL
     zp = (a * 50 + b) / (c * 50 + d)
     c_out, l_pkg = C_OUT * tol[15], L_PKG + tol[16]                  # device values; the factors move them for output_network_tuning.py
     vi = 1 / (1j * w * c_out + 1 / (1j * w * l_pkg + zp))
     pl = jnp.abs(vi * zp / (1j * w * l_pkg + zp) / (a + b / 50)) ** 2 / 100
-    res = jnp.stack([jnp.abs((vi[0] - R_L) / (vi[0] + R_L)), jnp.abs(vi[1]) / R_L, R_L / jnp.abs(vi[2])])
+    return vi, pl, (a, b, c, d)
+
+
+def evaluate(x, cal, kl, tol):
+    """Conditions at the die [reflection, |Z2f|/R_L, R_L/|Z3f|] at 915 MHz, then the reflection at 902 and 928 MHz; harmonics 2f..7f at the load [dBc],
+    the worst of the three channels (a smooth maximum, 0.1 dB wide, so that the gradient stays exact); loss [dB] at 915, 902, 928 MHz."""
+    vi, pl, (a, b, c, d) = drain_view(x, cal, kl, tol)
+    refl = jnp.abs((vi[::7] - R_L) / (vi[::7] + R_L))
+    res = jnp.stack([refl[0], jnp.abs(vi[1]) / R_L, R_L / jnp.abs(vi[2]), refl[1], refl[2]])
     ik = jnp.array([r for k, r, lim in LIMITS])
     vi, pl = vi.reshape(3, 7), pl.reshape(3, 7)
     clamp = jnp.minimum(1.0, (jnp.abs(vi[:, :1]) / 3) / (ik * jnp.abs(vi[:, 1:])))
@@ -249,7 +272,7 @@ def unit_samples(x):
     return t.at[:, 10:15].set(0.05e-3 * _U[:, 8:13])
 
 
-def margins_fn(x, cal, extra):
+def margins_fn(x, cal, extra, drive_max):
     """All conditions as margins (>= 0 when met). One batched evaluation: three stray-capacitance scales, and the 16 capacitor
     tolerance corners if asked for."""
     lims = jnp.array([lim for k, r, lim in LIMITS])
@@ -258,21 +281,60 @@ def margins_fn(x, cal, extra):
         t = jnp.concatenate([t, unit_samples(x)])
     res, hd, loss = jax.vmap(evaluate, in_axes=(None, None, None, 0))(x, cal, KL0, t)
     nom = C_SCALES.index(1.0)
-    cls = jnp.stack([(G_DESIGN - res[nom, 0]) * 10, (Z2_MAX - res[nom, 1]) * 10, (1 / Z3_DESIGN - res[nom, 2]) * 10])
+    cls = jnp.stack([(G_MAX - res[nom, 0]) * 10, (G_MAX - res[nom, 3]) * 10, (G_MAX - res[nom, 4]) * 10, (Z2_MAX - res[nom, 1]) * 10, (1 / Z3_MIN - res[nom, 2]) * 10])
     lf, ls2, ls3, wf, w2, w3 = x[8], x[9], x[10], x[13], x[14], x[15]
     room = jnp.stack([loop_side_mm(l_, w_, cal[i]) - (3 * w_ + T_GAP + 0.40) for i, (l_, w_) in enumerate(((lf, wf), (ls2, w2), (ls3, w3)))])   # a loop needs an opening
-    parts = [cls, ((lims - extra - hd[:3]) / 10).ravel(), (OUTLINE_DESIGN - extent(x, cal)) / 2, room]
+    rail, op = sizing_case(x, cal), operating(x, cal)
+    parts = [cls, ((lims - extra - hd[:3]) / 10).ravel(), (OUTLINE_DESIGN - extent(x, cal)) / 2, room, 1e3 * jnp.log10(rail["p_load"] / P_ANT_MIN),
+             ((lims - extra - op["hd"]) / 10).ravel(), 100 * jnp.log10(drive_max / op["drive"]), (op["eta_d"] - ETA_D_MIN) * 100]
     if UNIT_SPREAD:
         parts.append(((lims - hd[3:]) / 10).ravel())
-    return jnp.concatenate(parts)
+    return jnp.concatenate(parts), jnp.maximum(rail["residual"].max(), op["residual"].max())
 
 
-def loss_fn(x, cal):
-    return jnp.mean(evaluate(x, cal, KL0, TOL0)[2])
+# The sizing case of the load (epc2038_sizing.py): +28.0 dBm for every part, so also for the RDS(on)-maximum part (final_stage_drive.CORNERS)
+# at the lowest V_PA and a 60 C board. The efficiency optimum for the typical part spends that headroom (a higher load resistance) unless it is held:
+# guard rail, on each channel the peak gate voltage that gives +28.0 dBm stays inside the datasheet's 6 V rating. It is computed as: with the gate swung
+# up to 6 V peak, the power at the load is at least +28.0 dBm (the same condition, and a balance that has a solution at every trial point).
+SIZING_CASES = [(name, dev, cs) for name, (dev, cs) in fd.CORNERS.items() if "gm_scale" in dev]       # the "R and I" reading: it needs the larger gate swing of the two (both are reported)
+COND_NAMES = (["reflection 915 MHz", "reflection 902 MHz", "reflection 928 MHz", "|Z(2f)|", "|Z(3f)|"] + [f"{k}f, stray x {sc}" for sc in C_SCALES for k, r, lim in LIMITS]
+              + ["outline width", "outline height"] + [f"{k} opening" for k in ("LF", "L2", "L3")]
+              + [f"+28.0 dBm at 6 V peak gate, RDS(on) max {name[name.index('(', 12) + 1:-1]}, {V_PA_MIN:.2f} V 60 C, {fc/1e6:.0f} MHz" for name, dev, cs in SIZING_CASES for fc in CHANNELS]
+              + [f"{k}f from the harmonic balance, {fc/1e6:.0f} MHz" for fc in CHANNELS for k, r, lim in LIMITS]
+              + [f"drive, 8.28 V 25 C, {fc/1e6:.0f} MHz" for fc in CHANNELS]
+              + [f"drain efficiency floor, {fc/1e6:.0f} MHz" for fc in CHANNELS])
+# The driver (GRF2013) has little margin against its compression point: the drive the final needs at the design point (typical part, 8.28 V, 25 C board,
+# at the gate through the input match loss) stays at or below what the start point needs, on each channel (DRIVE["max"], computed at the start). The
+# drain efficiency of the typical part at the design point stays at or above the break-even of the efficiency budget on each channel.
+ETA_D_MIN = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "results", "efficiency_budget.json")))["eta_d_break_even"]
+DRIVE = {"max": None}
+_HB_P = {k: jnp.stack([hb.params(f0=fc)[k] for fc in CHANNELS]) for k in hb.params()}         # design point on the three channels
+_RAIL_P = {k: jnp.stack([hb.params(f0=fc, v_pa=V_PA_MIN, t_board=60.0, dev=dev, c_scale=cs, vgs_peak=fd.V_GS_LIMIT)[k] for name, dev, cs in SIZING_CASES for fc in CHANNELS])
+           for k in hb.params()}
 
 
-_mj = jax.jit(lambda x, cal, extra: (margins_fn(x, cal, extra), jax.jacfwd(margins_fn)(x, cal, extra)))     # conditions and their exact Jacobian
-_lg = jax.jit(jax.value_and_grad(loss_fn))                                                               # loss and its exact gradient
+def sizing_case(x, cal):
+    """drain_hb operating points of the sizing case on the 915, 902, 928 MHz channels, 6 V peak gate voltage."""
+    vi, pl, _ = drain_view(x, cal, KL0, TOL0)
+    n = len(SIZING_CASES)
+    return jax.vmap(hb._point, in_axes=(0, 0, 0, None))(jnp.tile(vi.reshape(3, 7), (n, 1)), jnp.tile(pl.reshape(3, 7), (n, 1)), _RAIL_P, hb.U0)
+
+
+def operating(x, cal, kl=KL0, tol=TOL0):
+    """drain_hb operating points of the typical part at the design point on the 915, 902 and 928 MHz channels (leading axis), +28.0 dBm at the load."""
+    vi, pl, _ = drain_view(x, cal, kl, tol)
+    return jax.vmap(hb._point, in_axes=(0, 0, 0, None))(vi.reshape(3, 7), pl.reshape(3, 7), _HB_P, hb.U0)
+
+
+def cell_fn(x, cal):
+    """Objective [mW]: power from the cell for +28.0 dBm at the load, the mean of the three channels; and the largest harmonic-balance residual [A]."""
+    r = operating(x, cal)
+    return jnp.mean(r["cell_mw"]), r["residual"].max()
+
+
+_mj = jax.jit(lambda x, cal, extra, dmax: (margins_fn(x, cal, extra, dmax), jax.jacfwd(margins_fn, has_aux=True)(x, cal, extra, dmax)[0]))     # conditions and their exact Jacobian
+_lg = jax.jit(jax.value_and_grad(cell_fn, has_aux=True))                                                # power from the cell and its exact gradient
+_operating = jax.jit(operating)
 _MEMO = {}
 
 
@@ -282,7 +344,10 @@ def _both(kind, x, extra=0.0):
         if len(_MEMO) > 64:
             _MEMO.clear()
         xs = jnp.asarray(x, float)
-        _MEMO[key] = tuple(np.asarray(q) for q in (_mj(xs, CAL["v"], float(extra)) if kind == "m" else _lg(xs, CAL["v"])))
+        (v, res), g = _mj(xs, CAL["v"], float(extra), DRIVE["max"]) if kind == "m" else _lg(xs, CAL["v"])
+        if not float(res) < hb.TOL_A:                                # no silent fallback: an unconverged balance stops the run
+            sys.exit(f"harmonic balance not converged at {np.asarray(x).round(4).tolist()}: residual {float(res):.1e} A")
+        _MEMO[key] = (np.asarray(v), np.asarray(g))
     return _MEMO[key]
 
 
@@ -295,8 +360,8 @@ def margins(x, extra=0.0):
     return _both("m", x, extra)[0]
 
 
-def band_loss(x):
-    return float(_both("l", x)[0])
+def cell_power(x):
+    return float(_both("p", x)[0])
 
 
 def harmonics(x, scale=1.0):
@@ -305,7 +370,7 @@ def harmonics(x, scale=1.0):
 
 # ---------------------------------------------------------------- optimiser: SLSQP with exact gradients, one time budget
 def optimise(x_start, free, extra=0.0, maxiter=200):
-    """Minimise the loss over the variables 'free' (indices), the others fixed at x_start. Returns (loss, x, worst margin) of
+    """Minimise the power from the cell over the variables 'free' (indices), the others fixed at x_start. Returns (power, x, worst margin) of
     the best point that meets the conditions, or None. Time is taken from the common budget."""
     t_in = time.time()
     if BUDGET["left"] <= 0:
@@ -324,14 +389,14 @@ def optimise(x_start, free, extra=0.0, maxiter=200):
             raise TimeoutError
         xs = full(p)
         m = margins(xs, extra)
-        if m.min() > -0.004:
-            l = band_loss(xs)
+        if m.min() > -0.002:                                       # half the tolerance of the final check (-0.004): room for the next recalibration
+            l = cell_power(xs)
             if best[0] is None or l < best[0][0]:
                 best[0] = (l, [float(v) for v in xs], float(m.min()))
         return m
 
     try:
-        minimize(lambda p: band_loss(full(p)), np.clip(base[fi], lo, hi), jac=lambda p: _both("l", full(p))[1][fi],
+        minimize(lambda p: cell_power(full(p)) * 1e-3, np.clip(base[fi], lo, hi), jac=lambda p: _both("p", full(p))[1][fi] * 1e-3,        # in W: steps of the size of the conditions'
                  method="SLSQP", bounds=list(zip(lo, hi)), options={"maxiter": maxiter, "ftol": 1e-7},
                  constraints=[{"type": "ineq", "fun": note, "jac": lambda p: _both("m", full(p), extra)[1][:, fi]}])
     except TimeoutError:
@@ -621,8 +686,8 @@ def report(x, label):
     ext = extent(xs, CAL["v"])
     print(f"  {label}")
     print("    " + ", ".join(f"{n} {val:.3f}" if n[0] == "w" else f"{n} {val:.2f}" for n, val in zip(NAMES, x)))
-    print(f"    loss {float(jnp.mean(loss)):.3f} dB (band average); reflection at the die {float(res[0]):.3f} (limit 0.03); |Z(2f)| {float(res[1])*R_L:.1f} ohm (limit {0.1*R_L:.1f}); "
-          f"|Z(3f)| {R_L/float(res[2]):.0f} ohm (minimum {5*R_L:.0f}); outline model {float(ext[0]):.2f} x {float(ext[1]):.2f} mm")
+    print(f"    loss {float(jnp.mean(loss)):.3f} dB (band average); reflection at the die {float(res[0]):.3f} (guard rail {G_MAX}); |Z(2f)| {float(res[1])*R_L:.1f} ohm (at most {Z2_MAX*R_L:.1f}); "
+          f"|Z(3f)| {R_L/float(res[2]):.0f} ohm (at least {Z3_MIN*R_L:.0f}); outline model {float(ext[0]):.2f} x {float(ext[1]):.2f} mm")
     for sc in C_SCALES:
         print(f"    harmonics 2f..7f with stray capacitance x {sc}: " + " ".join(f"{h:6.1f}" for h in harmonics(x, sc)) + " dBc   (limits " + " ".join(f"{lim:.0f}" for k, r, lim in LIMITS) + ")")
     v_, rs = dict(zip(NAMES, x)), []
@@ -633,6 +698,49 @@ def report(x, label):
     l0 = float(loss[0])
     print("    loss by element at 915 MHz [dB]: " + ", ".join(
         f"{e} {l0 - float(_evaluate(xs, CAL['v'], KL0.at[i].set(0.0), TOL0)[2][0]):.3f}" for i, e in enumerate(("CH", "LF", "T1", "C2", "L2", "CB", "C3", "L3", "C4"))))
+
+
+def efficiency(x):
+    """Per channel (915, 902, 928 MHz): the drain_hb operating point of the typical part at the design point, with the network's loss, reflection,
+    |Z(2f)| and |Z(3f)| at the die. Returns a list of dicts."""
+    xs = jnp.asarray(x, float)
+    r = hb.check(jax.tree_util.tree_map(np.asarray, _operating(xs, CAL["v"])), "the design")
+    res, hd, loss = _evaluate(xs, CAL["v"], KL0, TOL0)
+    vi = np.asarray(drain_view(xs, CAL["v"], KL0, TOL0)[0]).reshape(3, 7)
+    return [dict(channel_mhz=fc / 1e6, eta_d=float(r["eta_d"][i]), p_dc_mw=float(r["p_dc"][i]) * 1e3, cell_mw=float(r["cell_mw"][i]), amp_v=float(r["amp"][i]),
+                 drive_mw=float(r["drive"][i]) * 1e3, tj=float(r["tj"][i]), vgs_pk=float(r["vgs_pk"][i]), loss_db=float(loss[i]),
+                 reflection=float(abs((vi[i, 0] - R_L) / (vi[i, 0] + R_L))), z2_ohm=float(abs(vi[i, 1])), z3_ohm=float(abs(vi[i, 2])),
+                 z_ohm=[[float(z.real), float(z.imag)] for z in vi[i]], hd_dbc=[float(h) for h in r["hd"][i]]) for i, fc in enumerate(CHANNELS)]
+
+
+def print_efficiency(rows, label):
+    print(f"  {label}: drain_hb, typical part, 8.28 V, board 25 C, +28.0 dBm at the load")
+    print("    channel  drain eff  drain DC  from cell  gate swing  drive    loss      reflection  |Z(2f)|  |Z(3f)|   harmonics at the load 2f..7f (dBc)")
+    for q in rows:
+        print(f"    {q['channel_mhz']:.0f} MHz  {q['eta_d']*100:6.2f} %  {q['p_dc_mw']:6.1f} mW  {q['cell_mw']:6.1f} mW  +/-{q['amp_v']:.3f} V  {q['drive_mw']:5.2f} mW  {q['loss_db']:.3f} dB  "
+              f"{q['reflection']:.3f}       {q['z2_ohm']:5.2f}    {q['z3_ohm']:6.0f}    " + " ".join(f"{h:6.1f}" for h in q["hd_dbc"]))
+    print(f"    mean of the three channels: from the cell {np.mean([q['cell_mw'] for q in rows]):.1f} mW (the objective), drain efficiency {np.mean([q['eta_d'] for q in rows])*100:.2f} %")
+
+
+def corners(x):
+    """Each channel: the process corners of final_stage_drive.py at 8.28 V with a 25 C board and at the lowest V_PA with a 60 C board.
+    +28.0 dBm must be reached with the peak gate voltage inside its 6 V rating."""
+    vi, pl, _ = drain_view(jnp.asarray(x, float), CAL["v"], KL0, TOL0)
+    out = []
+    for i, fc in enumerate(CHANNELS):
+        for name, (dev, cs) in fd.CORNERS.items():
+            for v, t in ((hb.V_PA_NOM, 25.0), (V_PA_MIN, 60.0)):
+                r = hb.check(hb.point(vi[7 * i:7 * i + 7], pl[7 * i:7 * i + 7], hb.params(f0=fc, v_pa=v, t_board=t, dev=dev, c_scale=cs), hb.U0), name)
+                out.append(dict(channel_mhz=fc / 1e6, case=name, v_pa=v, t_board=t, eta_d=float(r["eta_d"]), amp_v=float(r["amp"]), vgs_pk=float(r["vgs_pk"]),
+                                drive_mw=float(r["drive"]) * 1e3, within_rating=bool(float(r["vgs_pk"]) <= fd.V_GS_LIMIT + 0.005)))     # 5 mV: the optimiser's tolerance on the condition
+    return out
+
+
+def print_corners(cor, label):
+    print(f"  {label}, limit cases (+28.0 dBm at the load; peak gate voltage against the 6 V rating; drive against the driver's assumed {P_DRIVER_MAX_3V_MW:.0f} mW ceiling, efficiency_budget.py):")
+    for q in cor:
+        print(f"    {q['channel_mhz']:.0f} MHz {q['case'][:36]:36s} {q['v_pa']:.2f} V {q['t_board']:3.0f} C: drain eff {q['eta_d']*100:5.2f} %, gate swing +/-{q['amp_v']:.2f} V, peak {q['vgs_pk']:.2f} V "
+              + ("within the rating" if q["within_rating"] else "ABOVE THE 6 V RATING") + f", drive {q['drive_mw']:5.1f} mW" + ("" if q["drive_mw"] <= P_DRIVER_MAX_3V_MW else " (above the driver's assumed ceiling)"))
 
 
 def tolerance_run(x, n=2000, seed=2):
@@ -664,14 +772,22 @@ def tolerance_run(x, n=2000, seed=2):
 if __name__ == "__main__":
     t_run = time.time()
     print(f"EPC2038 class F output network, all inductors printed. R_L = {R_L:.1f} ohm, C_OUT = {C_OUT*1e12:.2f} pF. {len(NAMES)} variables: {len(PRINTED)} printed dimensions (continuous), 5 capacitors (standard values).")
+    print("Objective: power from the cell for +28.0 dBm at the load, typical part at the design point, mean of the 902, 915 and 928 MHz channels (drain_hb.py).")
     x = list(X0)
-    print("Start point: " + ", ".join(f"{n.split('_')[0]} {val:g}" for n, val in zip(NAMES, X0)))
+    print("Start point (the stored design of commit 16102a7): " + ", ".join(f"{n.split('_')[0]} {val:g}" for n, val in zip(NAMES, X0)))
     geo, sol = field_solutions(x)
     calibrate(x, sol)
+    DRIVE["max"] = jnp.asarray([q["drive_mw"] for q in efficiency(x)]) * 1e-3
+    print("Drive limit (the start point's drive, typical part, 8.28 V, 25 C; 915, 902, 928 MHz): "
+          + ", ".join(f"{float(q)*1e3:.2f}" for q in DRIVE["max"]) + f" mW. Drain efficiency floor {ETA_D_MIN*100:.2f} % on every channel (efficiency_budget.py).")
     t0 = time.time()
-    margins(x); band_loss(x)
-    print(f"Model compiled in {time.time()-t0:.1f} s (automatic differentiation: exact gradient of the loss, exact Jacobian of {len(margins(x))} conditions).")
+    margins(x); cell_power(x)
+    print(f"Model compiled in {time.time()-t0:.1f} s (automatic differentiation: exact gradient of the power from the cell through the harmonic balance, exact Jacobian of {len(margins(x))} conditions).")
     print(f"Optimiser budget for the whole run: {LIMIT_S:.0f} s.")
+    start_eff = efficiency(x)
+    print_efficiency(start_eff, "Start point, loops drawn and field-solved")
+    start_cor = corners(x)
+    print_corners(start_cor, "Start point")
     hist, allv = [], list(range(len(NAMES)))
     for it in range(1, 7):
         print(f"\nIteration {it}: calibration of the loops (kL, kR, kC, lead length mm): " + "; ".join(f"{k} " + " ".join(f"{float(c):.3f}" for c in CAL['v'][i]) for i, k in enumerate(("LF", "L2", "L3"))))
@@ -681,12 +797,12 @@ if __name__ == "__main__":
             r = optimise(x, allv, extra=DESIGN_MARGIN_DB)
             if r is None:
                 sys.exit(f"  the optimiser found no point that meets the conditions inside the bounds ({LIMIT_S - BUDGET['left']:.1f} s used): the start point or the topology must change")
-            print(f"  continuous optimum ({DESIGN_MARGIN_DB} dB of harmonic margin): loss {r[0]:.3f} dB")
+            print(f"  continuous optimum ({DESIGN_MARGIN_DB} dB of harmonic margin): {r[0]:.1f} mW from the cell")
             r = snap(r[1])
             if r is None:
                 sys.exit("  no E24 capacitor set meets the conditions")
         x = r[1]
-        print(f"  optimiser time this iteration {time.time()-t0:.1f} s; used so far {LIMIT_S - BUDGET['left']:.1f} s of {LIMIT_S:.0f} s in {BUDGET['calls']} calls")
+        print(f"  optimiser time this iteration {time.time()-t0:.1f} s; used so far {LIMIT_S - BUDGET['left']:.1f} s of {LIMIT_S:.0f} s in {BUDGET['calls']} calls; {r[0]:.1f} mW from the cell")
         geo, sol = field_solutions(x)
         moved = calibrate(x, sol)
         ok_now = bool(min(margins(x)) > -0.004)
@@ -701,8 +817,24 @@ if __name__ == "__main__":
     print(f"\nOptimiser time used: {LIMIT_S - BUDGET['left']:.1f} s in {BUDGET['calls']} calls (limit {LIMIT_S:.0f} s).")
     print("\nFinal design, evaluated with the field-solved loops:")
     report(x, "values")
-    ok = bool(min(margins(x)) > -0.004)
+    m = margins(x)
+    ok = bool(m.min() > -0.004)
     print(f"    all conditions met: {ok}")
+    active = [(n, float(q)) for n, q in zip(COND_NAMES, m) if q < (0.5 if n.startswith(("+28.0 dBm", "drive")) else 0.005)]
+    print("    active conditions (margin below 0.005: 0.05 dB on a harmonic, 0.0005 of reflection, 0.01 mm of outline, 0.005 point of efficiency; 0.005 dB of load power at 6 V peak gate or of drive): "
+          + (", ".join(f"{n} {q:+.4f}" for n, q in active) or "none"))
+    eff = efficiency(x)
+    print_efficiency(eff, "Final design")
+    cor = corners(x)
+    hot = [[q["drive_mw"] for q in c if q["case"] == "typical part" and q["t_board"] == 60.0] for c in (start_cor, cor)]
+    print("  drive against the start point's, dB (915, 902, 928 MHz): at 8.28 V 25 C " + ", ".join(f"{10*np.log10(b/a):+.3f}" for a, b in zip(DRIVE["max"] * 1e3, [q["drive_mw"] for q in eff]))
+          + f" (the condition); at {V_PA_MIN:.2f} V 60 C " + ", ".join(f"{10*np.log10(b/a):+.3f}" for a, b in zip(*hot)) + " (reported)"
+          + f"; drain efficiency above the {ETA_D_MIN*100:.2f} % floor: " + ", ".join(f"{q['channel_mhz']:.0f} MHz {(q['eta_d'] - ETA_D_MIN)*100:+.2f} points" for q in eff))
+    gain = np.mean([q["cell_mw"] for q in start_eff]) - np.mean([q["cell_mw"] for q in eff])
+    print("  against the start point: " + ", ".join(f"{a['channel_mhz']:.0f} MHz drain eff {b['eta_d']*100:.2f} % (start {a['eta_d']*100:.2f} %)" for a, b in zip(start_eff, eff))
+          + f"; {gain:.1f} mW less from the cell")
+    print_corners(cor, "Final design")
+
     vd, (st, touch, paths) = drawn(dict(zip(NAMES, x)), {k: q[0] for k, q in geo.items()}, {k: q[1] for k, q in geo.items()})
     print("As drawn, with the field trim: " + ", ".join(f"{n} {vd[n]:.3f}" for n in NAMES if n[0] == "l") + "; loop heights " + ", ".join(f"{k} {geo[k][0] + json.load(open(DATA + 'stage05_field_trim.json'))[h]:.3f}" for k, h in HEIGHT.items()) + " mm")
     bad = clearances(st, touch, paths)
@@ -713,15 +845,18 @@ if __name__ == "__main__":
     draw(st, paths, bad, [vd[n] for n in NAMES], sol, "results/stage05_layout.png")
     print("\nTolerance run, 2000 samples: reported for information, not a design constraint (src/CLAUDE.md rule 4):")
     tol = tolerance_run(x)
-    loss = band_loss(x)
-    res_n = _evaluate(jnp.asarray(x, float), CAL["v"], KL0, TOL0)[0]
+    res_n, _, loss_n = _evaluate(jnp.asarray(x, float), CAL["v"], KL0, TOL0)
+    loss = float(jnp.mean(loss_n))
     refl, z2, z3 = float(res_n[0]), float(res_n[1]) * R_L, R_L / float(res_n[2])
-    print(f"\nNetwork loss {loss:.3f} dB with rough copper on the loops; the efficiency budget allows {LOSS_DB} dB (efficiency_budget.py).")
+    print(f"\nNetwork loss {loss:.3f} dB with rough copper on the loops (band average); the efficiency budget allows {LOSS_DB} dB (efficiency_budget.py).")
     print(f"|Z(3f)| at the die {z3:.0f} ohm: final_stage_drive.py reads it from results/output_network_printed.json.")
     print(f"\nWhole run: {time.time()-t_run:.0f} s.")
-    design_ok = ok and fits and not bad
-    print("\nRESULT: " + ("PASS: conditions met, no clearance violation, inside the outline" if design_ok else "FAIL: see the lines above"))
+    design_ok = ok and fits and not bad and all(q["within_rating"] for q in cor)
+    print("\nRESULT: " + ("PASS: conditions met, no clearance violation, inside the outline, +28.0 dBm within the gate rating at every limit case" if design_ok else "FAIL: see the lines above"))
     json.dump(dict(values=dict(zip(NAMES, [float(v) for v in x])), values_drawn=vd, inductors=sol, calibration=np.asarray(CAL["v"]).tolist(), loss_db=loss, conditions_met=ok,
+                   objective="power from the cell for +28.0 dBm at the load, typical part, 8.28 V, board 25 C, mean of 902, 915, 928 MHz (drain_hb.py)",
+                   cell_mw=float(np.mean([q["cell_mw"] for q in eff])), efficiency=eff, start_point=dict(values=dict(zip(NAMES, X0)), efficiency=start_eff, limit_cases=start_cor),
+                   limit_cases=cor, active_conditions=active, drive_max_mw=(np.asarray(DRIVE["max"]) * 1e3).tolist(), eta_d_min=ETA_D_MIN, conditions={n: float(q) for n, q in zip(COND_NAMES, m)},
                    stage_outline_mm=[bx[2] - bx[0], bx[3] - bx[1]], clearance_violations=[[a, b, d] for a, b, d in bad], tolerance=tol, iterations=hist,
                    optimiser_seconds=LIMIT_S - BUDGET["left"], optimiser_calls=BUDGET["calls"], reflection=refl, z2_ohm=z2, z3_ohm=z3, r_load_ohm=R_L,
                    limits_dbc={f"{k}f": lim for k, r, lim in LIMITS}, mask_dbc={f"{k}f": v for k, v in MASK.items()}, harmonics_dbc={str(sc): [float(h) for h in harmonics(x, sc)] for sc in C_SCALES},

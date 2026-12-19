@@ -1,0 +1,154 @@
+"""Harmonic balance of the EPC2038 class F final into a given network, in JAX: the one implementation of the stage's operating point.
+
+Device: the static I-V surface of epc2038_iv.py (the datasheet's typical curves; its tables, fitted once there, interpolated here with jnp.interp),
+the 25 C and 125 C surfaces interpolated linearly in the junction temperature, the process corners of final_stage_drive.py.
+Network: at f0 ... 7f0 the complex impedance Z_k at the intrinsic drain (C_OUT and the die inductance included) and the power at the 50 ohm
+load per ampere squared of drain current at that harmonic, PL_k. Nothing about the network is assumed: loss, detuning, the 2f short and the
+3f open act through Z_k and PL_k.
+  v_GS(t) = V_B + A cos(wt)                                V_B from the quiescent current I_DQ at 25 C, RF off (final_stage_drive.bias_for)
+  v_DS(t) = V_PA - sum_k Re(Z_k I_k exp(jkwt)),            I_k the harmonics of i_D(v_GS, v_DS, T_J), k = 1 ... 7, 720 time samples
+  T_J     = T_BOARD + R_thJB (P_DC - sum_k |I_k|^2 Re Z_k / 2)
+  |I_1|^2 PL_1 = P_LOAD                                     the gate swing A is the one that gives this power at the load,
+                                                           or A is given (params(amp=...)) and the power at the load is a result
+Sixteen unknowns (the real and imaginary parts of I_1 ... I_7, T_J, A) solved together by Newton's method inside JAX. The derivative of
+the solution with respect to the network, the supply and the target power follows from the implicit function theorem (jax.lax.custom_root):
+exact and cheap, no differentiation through the iterations, no finite differences.
+Drive (what the driver delivers), as in final_stage_drive.py: P_RG = (w Q1)^2 R_G / 2, P_LS = w L_S |I_1| w Q1 / 2, P_BIAS = A^2 / (2 R_BIAS),
+times the input match loss; Q1 the fundamental of the gate charge.
+Power from the cell: P_DC / eta_VRM (3.7 V cell) plus the driver for that drive and the rest of the transmitter (efficiency_budget.py).
+Used by output_network_printed.py (design objective), stage05_end_to_end.py (field-solved network) and src/em/stage05/ngsolve/lengths.py
+(field step). Test: timeout 45 python3 test_drain_hb.py
+"""
+import numpy as np
+import jax
+import jax.numpy as jnp
+import epc2038_iv as iv
+import final_stage_drive as fd
+from epc2038_sizing import P_ANT_MIN, V_PA_NOM
+from efficiency_budget import ETA_VRM_READ, overhead_at_drive_mw
+
+jax.config.update("jax_enable_x64", True)
+KS = np.arange(1, 8)
+N_T = 240                                                          # time samples of a period: against 720, the efficiency moves by 0.003 point and a harmonic by 0.03 dB (measured on the field-solved network), at half the time
+TH = 2 * np.pi * np.arange(N_T) / N_T
+E = jnp.asarray(np.exp(1j * np.outer(KS, TH)))                      # (7, N_T): exp(j k w t) on the time samples
+COS1 = jnp.asarray(np.cos(TH))
+VG = jnp.asarray(iv.VG)
+T25, T125 = tuple(jnp.asarray(q) for q in iv._T25), tuple(jnp.asarray(q) for q in iv._T125)
+VD, QGD = jnp.asarray(fd._vd), jnp.asarray(fd._qgd)
+ETA_VRM = ETA_VRM_READ[3.7]                                        # TPS63070 at the nominal 3.7 V cell, as the efficiency budget reads it
+T_BOARD, F0 = 25.0, fd.F0                                          # design point: board 25 C, V_PA_NOM, typical part, I_DQ
+TOL_A = 1e-9                                                       # A: largest harmonic-balance residual accepted
+N_NEWTON = 40
+_BIAS = {}
+
+
+def _h(x):
+    return x / (1.0 + x ** iv.N_KNEE) ** (1.0 / iv.N_KNEE)
+
+
+def _surface(tab, vgs, vds):
+    s, k = jnp.interp(vgs, VG, tab[0], left=0.0), jnp.interp(vgs, VG, tab[1], left=0.2)
+    return s * _h(jnp.maximum(vds, 0.0) / k)
+
+
+def i_d(vgs, vds, tj, ron_scale=1.0, gm_scale=1.0):
+    """Drain current [A] of epc2038_iv.i_d in JAX: reverse conduction mirrored with the gate-drain voltage as the control."""
+    vds = vds / ron_scale
+    w = jnp.clip((tj - 25.0) / 100.0, -0.25, 1.25)
+    fwd = lambda a, b: (1 - w) * _surface(T25, a, b) + w * _surface(T125, a, b)
+    return gm_scale * jnp.where(vds >= 0, fwd(vgs, vds), -fwd(vgs - vds * ron_scale, -vds))
+
+
+def gate_charge(vgs, vds, c_scale):
+    """final_stage_drive.gate_charge in JAX: gate-source charge (two slopes) less the charge on C_GD pulled by the drain."""
+    qgs = jnp.where(vgs < fd.V_PLATEAU, fd.C_LO * vgs, fd.C_LO * fd.V_PLATEAU + fd.C_HI * (vgs - fd.V_PLATEAU))
+    return c_scale * (qgs - jnp.interp(jnp.clip(vds, 0.0, VD[-1]), VD, QGD))
+
+
+def bias(ron_scale=1.0, gm_scale=1.0):
+    """Gate bias V_B for I_DQ at 25 C with RF off (a constant of the part, computed once outside JAX)."""
+    key = (float(ron_scale), float(gm_scale))
+    if key not in _BIAS:
+        dev = {k: v for k, v in (("ron_scale", key[0]), ("gm_scale", key[1])) if v != 1.0}
+        _BIAS[key] = fd.bias_for(fd.I_DQ, 25.0, dev)
+    return _BIAS[key]
+
+
+def _waves(u, zr, zi, p):
+    """Gate and drain voltage, drain current for the unknowns u = [Re I_1..7, Im I_1..7, T_J, A]."""
+    c = (u[:7] + 1j * u[7:14])
+    vgs = p["vb"] + u[15] * COS1
+    vds = p["v_pa"] - jnp.real(((zr + 1j * zi) * c) @ E)
+    return c, vgs, vds, i_d(vgs, vds, u[14], p["ron"], p["gm"])
+
+
+def _residual(u, zr, zi, pl, p):
+    c, vgs, vds, i = _waves(u, zr, zi, p)
+    cc = 2 * jnp.conj(E) @ i / N_T
+    p_dc, p_out = p["v_pa"] * jnp.mean(i), 0.5 * jnp.sum(jnp.abs(c) ** 2 * zr)
+    return jnp.concatenate([cc.real - u[:7], cc.imag - u[7:14],
+                            jnp.stack([(p["t_board"] + fd.R_TH_JB * (p_dc - p_out) - u[14]) * 1e-3,   # 1 mK -> 1 uA: comparable sizes for Newton
+                                       jnp.where(p["amp_fix"] > 0, u[15] - p["amp_fix"], (jnp.abs(c[0]) ** 2 * pl[0] - p["p_load"]) / p["p_load"] * 0.1)])])
+
+
+STEP_MAX = jnp.asarray([0.05] * 14 + [20.0, 0.3])                  # largest Newton step: 50 mA per harmonic part, 20 K, 0.3 V of gate swing
+
+
+def _newton(f, u0):
+    """Newton's method, each step shortened as a whole so that no unknown moves by more than STEP_MAX: far from the solution the
+    piecewise-linear tables would otherwise send it into the region where the transistor is off."""
+    def body(state):
+        i, u, _ = state
+        d = jnp.linalg.solve(jax.jacfwd(f)(u), f(u))
+        return i + 1, u - d / jnp.maximum(1.0, jnp.max(jnp.abs(d) / STEP_MAX)), jnp.max(jnp.abs(d))
+    return jax.lax.while_loop(lambda st: (st[0] < N_NEWTON) & (st[2] > 1e-12), body, (0, u0, jnp.asarray(1.0)))[1]
+
+
+def _solve(zr, zi, pl, p, u0):
+    f = lambda u: _residual(u, zr, zi, pl, p)
+    return jax.lax.custom_root(f, u0, _newton, lambda g, y: jnp.linalg.solve(jax.jacfwd(g)(y), y))
+
+
+def _point(z, pl, p, u0):
+    """Operating point for Z (7 complex), PL (7), parameters p; u0 the start of Newton's method (no derivative flows through it)."""
+    zr, zi = jnp.real(z), jnp.imag(z)
+    u0 = jnp.where(jnp.arange(16) == 15, jnp.where(p["amp_fix"] > 0, p["amp_fix"], u0[15]), u0)
+    u = _solve(zr, zi, pl, p, jax.lax.stop_gradient(u0))
+    c, vgs, vds, i = _waves(u, zr, zi, p)
+    w = 2 * jnp.pi * p["f0"]
+    q1 = jnp.abs(2 * jnp.mean(gate_charge(vgs, vds, p["c_scale"]) * jnp.conj(E[0])))
+    drive = (0.5 * (w * q1) ** 2 * fd.R_G + 0.5 * w * fd.L_S * jnp.abs(c[0]) * w * q1 + u[15] ** 2 / (2 * fd.R_BIAS)) * 10 ** (fd.IN_MATCH_LOSS_DB / 10)
+    p_dc, pk = p["v_pa"] * jnp.mean(i), jnp.abs(c) ** 2 * pl
+    return dict(amp=u[15], tj=u[14], p_dc=p_dc, i_dc=jnp.mean(i), p_drain=0.5 * jnp.abs(c[0]) ** 2 * zr[0], eta_d=0.5 * jnp.abs(c[0]) ** 2 * zr[0] / p_dc,
+                p_load=pk[0], eta_load=pk[0] / p_dc, drive=drive, hd=10 * jnp.log10(pk[1:] / pk[0]), ratio=jnp.abs(c) / jnp.abs(c[0]),
+                vds_pk=vds.max(), vds_min=vds.min(), i_pk=i.max(), vgs_pk=vgs.max(), u=u,
+                residual=jnp.abs(_residual(u, zr, zi, pl, p)[:14]).max(), cell_mw=p_dc * 1e3 / ETA_VRM + overhead_at_drive_mw(drive * 1e3))
+
+
+def params(f0=F0, v_pa=V_PA_NOM, t_board=T_BOARD, dev=None, c_scale=1.0, p_load=P_ANT_MIN, vgs_peak=None):
+    """Parameters of one operating point: channel frequency, supply, board temperature, process corner (final_stage_drive.CORNERS), and either the
+    power at the load (the gate swing is solved for it) or the peak gate voltage (the gate swing is fixed, the power at the load is a result)."""
+    dev = dev or {}
+    ron, gm = dev.get("ron_scale", 1.0), dev.get("gm_scale", 1.0)
+    vb = bias(ron, gm)
+    return {k: jnp.asarray(float(v)) for k, v in dict(f0=f0, v_pa=v_pa, t_board=t_board, ron=ron, gm=gm, c_scale=c_scale, p_load=p_load, vb=vb,
+                                                       amp_fix=0.0 if vgs_peak is None else vgs_peak - vb).items()}
+
+
+U0 = jnp.asarray(np.r_[0.17, np.zeros(13), 45.0, 1.45])            # start of Newton's method: about the design point (I_1 0.17 A, T_J 45 C, A 1.45 V)
+point = jax.jit(_point)
+
+
+def check(r, what):
+    """Stop the run if the harmonic balance has not converged (no silent fallback)."""
+    res = float(np.max(np.asarray(r["residual"])))
+    if not res < TOL_A or not np.all(np.isfinite(np.asarray(r["cell_mw"]))):
+        raise SystemExit(f"harmonic balance not converged for {what}: residual {res:.2e} A")
+    return r
+
+
+def operate(z, pl, what="", **kw):
+    """Operating point as floats and lists, for reports. z, pl: 7 values each, f0 ... 7f0."""
+    r = check(point(jnp.asarray(z, complex), jnp.asarray(pl, float), params(**kw), U0), what)
+    return {k: (np.asarray(v).tolist() if np.ndim(v) else float(v)) for k, v in r.items() if k != "u"}

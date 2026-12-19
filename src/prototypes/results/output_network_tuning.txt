@@ -1,14 +1,14 @@
-Network: CH 3, lH 2.24, l1 5.04, C2 2.2, l2 0.30, C3 2.4, l3 0.90, CB 47, LF 4.16, L2 5.33, L3 5.90, C4 1.8, l4 5.36, wF 0.63, w2 0.20, w3 0.26, w1 0.30
+Network: CH 3, lH 2.33, l1 5.40, C2 1.8, l2 0.43, C3 2.4, l3 0.94, CB 47, LF 4.03, L2 5.43, L3 5.94, C4 1.8, l4 5.13, wF 0.56, w2 0.20, w3 0.21, w1 0.30
 Tuning conditions: reflection <= 0.1, |Z(2f)| <= 4.8 ohm, |Z(3f)| >= 144 ohm, harmonics within 3 dB of the limits.
-Length bounds [mm]: CH trace -1.94 ... +2.00, T1 -0.50 ... +2.00, C2 trace +0.00 ... +2.00, C3 trace -0.60 ... +2.00, C4 trace -5.06 ... +2.00
-  design values (3.84 pF, 0.15 nH)                 as built: reflection 0.03 (0.00 dB), |Z(2f)|  4.8 ohm, |Z(3f)|  534 ohm, worst 2f -40.0 dBc (-0.0 dB)     tuned: none needed
-  die inductance 0 nH                              as built: reflection 0.05 (0.01 dB), |Z(2f)|  5.8 ohm, |Z(3f)|   63 ohm, worst 2f -40.3 dBc (-0.3 dB)     tuned: CH trace +0.33 mm, T1 +0.06 mm, C2 trace +0.10 mm
-  die inductance 0.3 nH                            as built: reflection 0.01 (0.00 dB), |Z(2f)|  3.7 ohm, |Z(3f)|  116 ohm, worst 2f -39.7 dBc (+0.3 dB)     tuned: CH trace -0.10 mm, T1 -0.01 mm
-  output capacitance +10 % (4.22 pF)               as built: reflection 0.06 (0.01 dB), |Z(2f)|  4.7 ohm, |Z(3f)|  192 ohm, worst 2f -40.3 dBc (-0.3 dB)     tuned: none needed
-  output capacitance -10 % (3.46 pF)               as built: reflection 0.06 (0.02 dB), |Z(2f)|  4.9 ohm, |Z(3f)|  122 ohm, worst 2f -39.7 dBc (+0.3 dB)     tuned: CH trace +0.06 mm, T1 +0.01 mm, C2 trace +0.01 mm
-  output capacitance at the upper bound (4.98 pF)  as built: reflection 0.15 (0.10 dB), |Z(2f)|  4.5 ohm, |Z(3f)|   55 ohm, worst 2f -40.4 dBc (-0.4 dB)     tuned: CH trace -0.67 mm, T1 +1.36 mm, C2 trace +0.52 mm, C3 trace +0.98 mm, C4 trace +0.38 mm
-  output capacitance at the lower bound (2.70 pF)  as built: reflection 0.15 (0.11 dB), |Z(2f)|  5.1 ohm, |Z(3f)|   47 ohm, worst 5f -68.2 dBc (+1.8 dB)     tuned: CH trace +1.31 mm, T1 -0.50 mm, C2 trace +0.25 mm, C3 trace -0.22 mm, C4 trace -1.44 mm
-  4.98 pF with 0.3 nH                              as built: reflection 0.15 (0.10 dB), |Z(2f)|  3.5 ohm, |Z(3f)|   35 ohm, worst 2f -40.0 dBc (+0.0 dB)     tuned: CH trace -0.79 mm, T1 +1.19 mm, C2 trace +0.22 mm, C3 trace +1.08 mm, C4 trace +0.24 mm
-  2.70 pF with 0 nH                                as built: reflection 0.16 (0.11 dB), |Z(2f)|  6.3 ohm, |Z(3f)|   28 ohm, worst 5f -66.6 dBc (+3.4 dB)     tuned: C3 2.4 -> 1.5 pF, then CH trace +1.35 mm, T1 +0.37 mm, C2 trace +1.13 mm, C3 trace -0.27 mm, C4 trace -0.03 mm
-The five lengths alone restore the conditions for an output capacitance of 2.70 ... 4.98 pF (-30 ... +29.6 %) and a die inductance of 0.00 ... 0.30 nH.
-Whole run: 4 s.
+Length bounds [mm]: CH trace -2.03 ... +2.00, T1 -0.50 ... +2.00, C2 trace -0.13 ... +2.00, C3 trace -0.64 ... +2.00, C4 trace -4.83 ... +2.00
+  design values (3.84 pF, 0.15 nH)                 as built: reflection 0.07 (0.02 dB), |Z(2f)|  4.8 ohm, |Z(3f)|  790 ohm, worst 2f -40.0 dBc (-0.0 dB)     tuned: none needed
+  die inductance 0 nH                              as built: reflection 0.07 (0.02 dB), |Z(2f)|  5.8 ohm, |Z(3f)|   68 ohm, worst 2f -40.3 dBc (-0.3 dB)     tuned: CH trace +0.30 mm, T1 +0.07 mm, C2 trace +0.12 mm
+  die inductance 0.3 nH                            as built: reflection 0.07 (0.02 dB), |Z(2f)|  3.7 ohm, |Z(3f)|  109 ohm, worst 2f -39.7 dBc (+0.3 dB)     tuned: CH trace -0.15 mm, T1 -0.02 mm, C2 trace -0.03 mm
+  output capacitance +10 % (4.22 pF)               as built: reflection 0.02 (0.00 dB), |Z(2f)|  4.7 ohm, |Z(3f)|  166 ohm, worst 2f -40.4 dBc (-0.4 dB)     tuned: none needed
+  output capacitance -10 % (3.46 pF)               as built: reflection 0.12 (0.06 dB), |Z(2f)|  4.9 ohm, |Z(3f)|  135 ohm, worst 2f -39.6 dBc (+0.4 dB)     tuned: CH trace +0.44 mm, T1 -0.30 mm, C2 trace +0.10 mm, C3 trace -0.03 mm, C4 trace -0.13 mm
+  output capacitance at the upper bound (4.98 pF)  as built: reflection 0.09 (0.04 dB), |Z(2f)|  4.5 ohm, |Z(3f)|   53 ohm, worst 2f -40.7 dBc (-0.7 dB)     tuned: C2 1.8 -> 2.2 pF, then CH trace -0.54 mm, T1 +0.47 mm, C2 trace +0.37 mm, C3 trace +0.61 mm, C4 trace +0.16 mm
+  output capacitance at the lower bound (2.70 pF)  as built: reflection 0.22 (0.22 dB), |Z(2f)|  5.1 ohm, |Z(3f)|   49 ohm, worst 2f -38.5 dBc (+1.5 dB)     tuned: CH 3 -> 3.9 pF, then CH trace +0.20 mm, T1 +0.68 mm, C2 trace +0.77 mm, C3 trace -0.31 mm, C4 trace -0.02 mm
+  4.98 pF with 0.3 nH                              as built: reflection 0.11 (0.05 dB), |Z(2f)|  3.5 ohm, |Z(3f)|   35 ohm, worst 2f -40.3 dBc (-0.3 dB)     tuned: C2 1.8 -> 2.2 pF, then CH trace -0.88 mm, T1 +0.28 mm, C2 trace +0.48 mm, C3 trace +0.56 mm, C4 trace +0.08 mm
+  2.70 pF with 0 nH                                as built: reflection 0.22 (0.22 dB), |Z(2f)|  6.3 ohm, |Z(3f)|   29 ohm, worst 2f -38.7 dBc (+1.3 dB)     tuned: C2 1.8 -> 2.7 pF, then CH trace +1.48 mm, T1 -0.45 mm, C2 trace +0.28 mm, C3 trace -0.64 mm, C4 trace +0.69 mm
+The five lengths alone restore the conditions for an output capacitance of 3.03 ... 4.47 pF (-21 ... +16.6 %) and a die inductance of 0.00 ... 0.30 nH.
+Whole run: 8 s.

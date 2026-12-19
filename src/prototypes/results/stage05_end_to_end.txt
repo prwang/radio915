@@ -2,11 +2,11 @@ Network (field solution) at the intrinsic drain: 1f 45.5+0.7j, 2f 0.4-3.0j, 3f 4
 
 case                                         gate swing  drain eff  DC to load  I_DC    V_DS peak  T_J    drive     harmonics at the load 2f..7f (dBc)
 typical part                   8.28 V  25 C  +/-1.44 V    73.8 %     69.8 %  109.2 mA   15.1 V    46 C   25.5 mW    -44.1  -77.9  -89.9  -90.2  -75.7  -71.9
-typical part                   8.05 V  60 C  +/-1.71 V    75.0 %     71.0 %  110.4 mA   15.0 V    80 C   33.1 mW    -44.5  -75.2  -93.3  -82.3  -72.4  -71.3
-RDS(on) max, same current (R o 8.28 V  25 C  +/-1.74 V    72.9 %     69.0 %  110.5 mA   15.3 V    47 C   44.8 mW    -44.5  -74.6  -93.9  -80.5  -71.5  -70.9
-RDS(on) max, less current (R a 8.28 V  25 C  +/-1.90 V    72.8 %     68.9 %  110.5 mA   15.3 V    47 C   51.5 mW    -44.6  -74.6  -93.9  -80.5  -71.7  -71.5
-typical part, channel 902 MHz  8.28 V  25 C  +/-1.43 V    73.2 %     69.3 %  110.0 mA   15.0 V    47 C   25.2 mW    -40.5  -78.3  -92.5  -95.7  -78.1  -75.0
-typical part, channel 928 MHz  8.28 V  25 C  +/-1.46 V    73.9 %     69.9 %  109.0 mA   15.2 V    46 C   26.1 mW    -48.3  -77.7  -87.1  -84.5  -73.7  -68.9
+typical part                   8.05 V  60 C  +/-1.71 V    75.0 %     71.0 %  110.4 mA   15.0 V    80 C   33.1 mW    -44.5  -75.2  -93.3  -82.3  -72.4  -71.4
+RDS(on) max, same current (R o 8.28 V  25 C  +/-1.75 V    72.9 %     69.0 %  110.5 mA   15.3 V    47 C   44.9 mW    -44.5  -74.6  -93.9  -80.5  -71.5  -70.9
+RDS(on) max, less current (R a 8.28 V  25 C  +/-1.90 V    72.8 %     68.9 %  110.5 mA   15.3 V    47 C   51.6 mW    -44.6  -74.6  -94.0  -80.5  -71.7  -71.5
+typical part, channel 902 MHz  8.28 V  25 C  +/-1.43 V    73.2 %     69.3 %  110.0 mA   15.0 V    47 C   24.5 mW    -40.5  -78.3  -92.5  -95.7  -78.1  -75.0
+typical part, channel 928 MHz  8.28 V  25 C  +/-1.46 V    73.9 %     69.9 %  109.0 mA   15.2 V    46 C   26.8 mW    -48.3  -77.7  -87.1  -84.5  -73.7  -68.9
 
 Harmonic currents of the drain over the fundamental, 2f..7f: 0.421 0.026 0.099 0.021 0.063 0.043   (the mask conditions assume 0.424 0.1 0.085 0.1 0.036 0.1)
 Whole transmitter at the first case: 904 mW into the drain, VRM 88.2 %, everything else 235 mW: 1260 mW from the cell for 631 mW, 50.1 %

@@ -68,8 +68,8 @@ def quantities(m, f):
 def metrics(q):
     """q: {harmonic number: quantities}. Conditions of the design: name -> (value, limit, unit)."""
     vi = {k: v[1] for k, v in q.items()}
-    out = {"reflection": (abs((vi[1] - R_L) / (vi[1] + R_L)), net.G_DESIGN, ""), "Z2f": (abs(vi[2]), net.Z2_MAX * R_L, "ohm, at most"),
-           "Z3f": (abs(vi[3]), net.Z3_DESIGN * R_L, "ohm, at least"), "loss": (q[1][2], net.LOSS_DB, "dB")}
+    out = {"reflection": (abs((vi[1] - R_L) / (vi[1] + R_L)), net.G_MAX, ""), "Z2f": (abs(vi[2]), net.Z2_MAX * R_L, "ohm, at most"),
+           "Z3f": (abs(vi[3]), net.Z3_MIN * R_L, "ohm, at least"), "loss": (q[1][2], net.LOSS_DB, "dB")}
     for k, r, lim in net.LIMITS:
         clamp = min(1.0, abs(vi[1]) / 3 / (r * abs(vi[k])))
         out[f"{k}f"] = (20 * math.log10(r * clamp) + 10 * math.log10(q[k][3] / q[1][3]), lim, "dBc")
