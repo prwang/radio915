@@ -9,31 +9,28 @@ result, what is left) in the same commit as its work, and deletes it when the ta
 
 ## Now
 
-2. **Copper field solve of the current geometry:** `nice -n 19 python3 field.py` in `src/em/stage05/ngsolve` (layered: key = geometry + solver code; about 45–55 min, peak 40–45 GB), then `analyse.py` (post-processing, 45 s rule). Last solve (809771a, the
-   corrected geometry, old coupled solver): 2f −38.4 dBc, 3f −58.0 dBc (|Z(3f)| 122 Ω against 204 Ω in the circuit model, probably the T1 fold),
-   battery-to-RF 49.4 / 50.0 / 50.3 % at 902 / 915 / 928 MHz, |Γ| at RF_OUT 0.32–0.39 (limit 0.10); 4f–7f, drive margin, stability, layout met.
 3. **Field steps** of stage 05 and the input stage until every judged row holds in the field: mask, battery-to-RF ≥ 50 % per channel, |Γ| ≤ 0.10 at
-   RF_OUT, drive margin, 6 V gate rating, stability, 15 × 15 mm and the layout rules (PRD 05).
+   RF_OUT, drive margin, 6 V gate rating, stability, 15 × 15 mm and the layout rules (PRD 05). State: field at geometry d80f09a1 (3.25 M
+   unknowns, adaption not converged, gradient check 2.7e-5): 2f −38.4, 3f −58.0 dBc, battery-to-RF 49.8 / 49.1 / 50.1 %, |Γ| 0.36 / 0.32 / 0.39.
+   Step 1 adopted (`lengths.py`, 42 s): predicts every judged row met, |Γ| 0.016 / 0.095 / 0.092, battery-to-RF 52.1 / 51.2 / 52.1 %, 2f −40.3,
+   3f −70.3 dBc; match loss (information) rises to 1.0–1.2 dB; C_BLK 39 pF and C_BYP 33 pF need stock checks. Next: `field.py` at geometry
+   a7f41e9b (about 45–55 min), then `lengths.py` (check of the step) and `analyse.py`.
 5. **Mesh refinement stops at its unknowns cap** before its two-pass criterion (remaining error 0.8–1.3 tolerances at 3.3–3.6 M unknowns; the
    port-level goals of `field.py` behave the same, 0.95 at 3.34 M). Resolve before acceptance.
-6. **Front-end KiCad layout: narrower floorplan, then the between-stage routing** (branch `frontend-layout`, worktree
-   /home/ubuntu/tx915_frontend, `src/pcb/`). Owner (19 December 2026, `src/pcb/floorplan_owner.webp`): board as narrow as the blue box,
-   VCO can and PLL turned into the left column, U2 stays top right, V_PA converter bottom middle, PA block left with J1 brought to it.
-   **Done (19 Dec):** board 52.0 x 53.0 mm (2756 mm², was 4770); placement legal and committed: can turned a quarter clockwise with the
-   LO line along its bottom (C218, R213, RJ1 now 1206) into the mixer; PLL turned a quarter anticlockwise below it; MCU, U2, mixer, SAWs,
-   IF modulator in place; PA block at (43.0, 37.4) with its DC pads moved to its top edge and V_PA to its bottom edge, J1 below its
-   output; the cell pads J3 moved to the free top-right corner; the V_PA converter, filter, shunt, sense and VP LDO in the bottom band.
-   RJ2, RJ4, RJ7 removed; RJ3 and RJ5 became 1206 crossings (RJ3 over the SAW-to-SAW line, RJ5 over the cell line). MCU pins
-   re-assigned for the new crossing directions (README table). Router reworked for the geometry (edge lanes for V_CELL and the +3.3 V
-   trunk round the can, can feed, rotated tank keep-out, channel under the can reserved for the PLL lines). Placement picture and the
-   routed top copper posted. **State:** 34 open connections (11 inside stages, mostly the crowded bottom band), DRC 3 clearance errors
-   (drawn +2V8_SYN loop next to RJ5, VG_BUF at R622), parity 0, ERC 0, L2 without tracks, no dangling copper. U9 is 0.5 mm from the
-   PLL parts and 13.7 mm from the can: the 20 mm of PRD 01 §3.2 / PRD 06 §5 is not met in this floor plan (owner to note).
-   **Left:** draw the MCU-PLL lines (pins 2-4 through RJ1 to U1 11-13), REF/MUXOUT and the converter control and sense lines through the
-   mixer body; draw the bottom-band power path (V_PA_RAW bus, V_PA_F, V_PA to the block's bottom pad); bridges still needed (README
-   "Open connections"): V_CELL over VRM_EN/PG/TRIM at U9, one in each DAC line (VG_TRIM, DRV_TRIM) over STREAM / U10 supply / VPA_SENSE,
-   +5V0_VP over the PLL lines to R102; each a stocked 1206/0603 (RC1206JR-070RL, RC0603JR-070RL checked), parts-log row and screenshot.
-   DRV_TRIM / VG_FINAL wait for the PA block. Then report board size and open connections by stage pair, post, commit, update this item.
+6. **Front-end KiCad layout: blocks moved as rigid routed units, then only the links between them** (branch `frontend-layout`, worktree
+   /home/ubuntu/tx915_frontend, `src/pcb/`). State c5cd99e: owner's narrow floorplan (`src/pcb/floorplan_owner.webp`) placed at 52.0 × 53.0 mm,
+   34 open connections (11 inside stages), 3 DRC clearance errors. Cause (owner, 19 December 2026: "the route of the rotated and moved block, why
+   isn't that preserved? the routing should be easy"): `gen_board.py` / `routing.py` rebuild every track from the placement on each build, so moving
+   a block threw away its finished internal routing. Fix the method: (1) each stage block (01 PLL, 02 VCO with its can, 03 IF modulator and mixer,
+   04 SAWs, 06 converters and bias, 07 MCU) is a rigid unit: its footprints, tracks, vias and keep-outs in a local frame, taken from the last build
+   in which that stage had 0 open connections inside it (git history: before f9e5e4e) or routed once in its own frame; the build places each unit
+   with one rotation and one translation applied to all of it; a test checks that a unit's internal nets stay connected after the transform. (2) The
+   router then routes only the nets between units (and to the PA block's pads), with bridges as before (1206 or 0603/0805 zero-ohm, each stocked with
+   a parts-log row and screenshot, `src/CLAUDE.md` rule 11); L2 without tracks; dangling items are errors. (3) Floorplan as the owner drew it;
+   cell pads at the top right and the edge lanes as built. Open for the owner, do not decide: U9's 20 mm from the PLL and VCO (PRD 01 §3.2, PRD 06
+   §5); report its distance. Goal: 0 open inside units, the fewest between units, DRC 0, ERC 0, parity 0. Post the top-copper picture on the
+   desktop (`DISPLAY=:10`, `src/env/post.py`, detached), commit on the branch, update this item.
+
 ## Decisions (owner)
 
 7. **SYS-5** in PRD 00 reads ≤ −69 dBc for 2f–7f; the design mask is 2f −40, 3f–6f −70, 7f −55 dBc. Rewrite SYS-5 to the mask?
@@ -79,3 +76,35 @@ result, what is left) in the same commit as its work, and deletes it when the ta
 22. **Part-model layer:** `cap0402/sheet.json` holds one entry per site at its stored part, and `network.z_cap` keeps that offset when a value moves;
    a value change should be a lookup in a table per (sheet, body) (`src/em/cap0402_sheet.py` solves keyed by sheet and body). Until then a changed
    capacitor value needs `cap0402_sheet.py` before `analyse.py`.
+24. **V_PA converter survey for efficiency** (owner, 19 December 2026). Today: TPS63070 buck-boost in forced PWM, 85.5–86.4 % at 3.0–4.2 V in, 9 V
+   out (SLVSC58B Figure 14), about 140 mW of loss at about 0.86 W out (8.643 V, about 100 mA; PRD 06 §2). V_PA is always above the cell, so a
+   synchronous boost suffices. Goal: a converter that gives V_PA at ≥ 93 % in the conditions below, or the best that exists, with numbers.
+   Conditions: input 3.0–4.2 V (Li-ion; starts at 3.0 V), output 8.643 V (feedback divider allowed), 90–110 mA load, fixed-frequency (forced-PWM)
+   operation at that load, set-point accuracy ±1 % or better over temperature (the reference's spec), output ≤ 9 V within tolerance, ripple and
+   switching frequency stated (spurs on the drain: 06-SIM-3), no output disconnect needed. Candidates: TI first (small synchronous boosts with a
+   forced-PWM option, also TPS610891 and the TPS63070's siblings), then ADI/Maxim, ST, onsemi, Richtek, Diodes, Monolithic Power, Renesas. Method:
+   the maker's datasheet (fetch it; note revision and date); read the efficiency at 3.0 / 3.7 / 4.2 V in, ~9 V out, 100 mA from the curve's
+   vector data where possible (as done for the TPS63070: overlay the trace on the curve image and keep the picture), stating the inductor and
+   mode of that curve; where no curve exists at this point, say so, do not extrapolate. For the best two: a loss estimate from datasheet R_DS(on),
+   quiescent current and switching frequency with a stocked inductor (DCR), stock check with screenshot (`src/CLAUDE.md` rule 11), and the
+   battery-to-RF it gives (`efficiency_budget.py` with its curve, run under `timeout 45`; scratch only, the design is not changed). Deliver: a
+   table (part, topology, mode, efficiency at the three inputs, accuracy, f_sw, package, stock), the recommendation, pictures of the read curves;
+   write the result into this item (no design change, no PRD change before the owner decides); commit on a branch `vpa-survey`, no merge.
+25. **Field step aimed at the cause of the input mismatch** (owner, 19 December 2026: "start the re-planned field solve, fix the real cause of
+   the mismatch"). Work in the main tree on `drain-connection` (the runs cache with the solved field lives there; no other agent works in it). Cause,
+   from `input_diagnosis.py` on the solved geometry d80f09a1 (915 MHz): Z_in at RF_OUT field 26.7 − j15.7 Ω (|Γ| 0.36), circuit 43.9 − j2.5 Ω.
+   (a) Passive network: the field's L_D is +0.37 nH and the gate path +0.31 nH over the line models (R part 32 against 52 Ω); (b) the die's
+   feedback: the board's common source inductance is 0.089 nH in the field against 0.175 nH in the circuit model (`drain_hb.L_S`, input_stage's
+   gate model), and zgd −0.85 − j0.16 Ω against +j1.0 Ω, so the drain current cancels +j5 Ω instead of +j18 Ω. Each alone gives |Γ| 0.21 / 0.24.
+   Step 1 (`lengths.py`, stored but not solved, geometry a7f41e9b) cancelled it mostly with C_BLK 56→39 pF and C_BYP 68→33 pF, match loss 1.0–1.2
+   dB, the gate trace stuck at a clearance bound. Do: (1) calibrate the circuit models to the field where the field measures the copper: the board's
+   source inductance and drain-to-gate transfer from the field result into `drain_hb` and `input_stage.py` (read from a result file written by
+   `input_diagnosis.py`, rule 5), and the drive of the field step from the field's input network (`network.input_j`), not from the 0.3 dB assumption;
+   say what that does to item 4's shortfall. (2) Give the gate trace room where its clearance bound binds (layout change in `final_stage.py`,
+   layout check PASS) so the step can change the gate path. (3) Re-plan the step from the solved field (stored design back to geometry d80f09a1),
+   and show what it cancels: Z_in at RF_OUT and its decomposition (passive part, feedback part) before and after, and which unknowns carry it;
+   the match loss stays an information row, the judged limits are unchanged (`src/CLAUDE.md` rule 4). (4) Post the step picture on the desktop
+   (`DISPLAY=:10`, `src/env/post.py`, detached), then run `field.py` at the step's geometry (nice 19, one field solve at a time, about 45–55 min,
+   in the background), then `lengths.py` (check of the step) and `analyse.py`. (5) Repeat steps while the judged rows are not all met in the field
+   and the steps improve them, at most three field solves, posting each step picture before its solve. Commit each step; update this item and
+   items 3 and 4 with the field results; report the acceptance table, Z_in at RF_OUT per step, and what is left.

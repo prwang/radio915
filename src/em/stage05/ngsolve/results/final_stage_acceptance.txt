@@ -1,4 +1,4 @@
-Mesh: 176116 tetrahedra, 3340485 unknowns, order 3, adaption NOT converged; largest reciprocity error 2.2e-14
+Field result of the geometry d80f09a1640828671a0f. Mesh: 171455 tetrahedra, 3252570 unknowns, order 3, adaption NOT converged; largest reciprocity error 3.4e-14
 Series inductance attached to each capacitor's port sheet, 1.83 GHz (nH): CH 0.137, C2 0.105, C3 0.137, C4 0.124, CB 0.059, CBY 0.143, C_BLK 0.137, C_BYP 0.120, C_DEC 0.120, C_IN 0.114
 
 Stage 05, circuit model (G terminated by the die's gate, RF_OUT by 50 ohm)
@@ -59,91 +59,91 @@ Stage 05, circuit model (G terminated by the die's gate, RF_OUT by 50 ohm)
 
 Stage 05, EM (G terminated by the die's gate, RF_OUT by 50 ohm)
   f GHz    Z at P1 (ohm)          Z at RP_05_INTR (ohm)       loss dB   |S11| dB  |S21| dB
-   0.100      3.87    -9.54j         3.70    -9.27j       3.997     -1.30     -9.87
-   0.200      0.82    -1.33j         0.81    -1.14j      10.505     -0.28    -22.50
-   0.300      0.72    +4.53j         0.78    +4.98j       3.179     -0.25    -15.71
+   0.100      3.89    -9.54j         3.72    -9.27j       4.014     -1.31     -9.87
+   0.200      0.82    -1.33j         0.81    -1.14j      10.520     -0.28    -22.50
+   0.300      0.73    +4.53j         0.78    +4.98j       3.185     -0.25    -15.71
    0.400      2.27    +9.41j         2.77   +10.74j       0.605     -0.76     -8.53
-   0.500      5.04   +13.07j         7.17   +15.66j       0.304     -1.64     -5.32
-   0.550      6.59   +14.34j        10.11   +17.41j       0.284     -2.12     -4.41
-   0.606      8.06   +15.50j        13.44   +18.93j       0.255     -2.57     -3.76
-   0.667      9.56   +16.75j        17.61   +20.36j       0.245     -3.01     -3.26
-   0.734     11.15   +18.40j        23.36   +21.88j       0.253     -3.44     -2.87
-   0.808     13.32   +20.85j        33.08   +22.50j       0.271     -3.97     -2.49
-   0.889     17.21   +24.40j        49.64   +15.09j       0.299     -4.86     -2.02
-   0.902     18.08   +25.04j        52.32   +12.15j       0.304     -5.05     -1.93
-   0.915     19.06   +25.68j        54.69    +8.55j       0.309     -5.26     -1.84
-   0.928     20.16   +26.33j        56.55    +4.36j       0.314     -5.50     -1.75
-   0.979     25.80   +28.66j        55.86   -14.68j       0.334     -6.69     -1.38
-   1.077     45.45   +25.73j        30.57   -30.60j       0.373    -11.56     -0.69
-   1.186     52.18    -8.14j        14.23   -23.53j       0.412    -21.70     -0.44
-   1.305     24.65   -15.09j         9.25   -14.65j       0.451     -8.24     -1.16
-   1.437     18.25    -0.13j        13.86    -7.87j       0.585     -6.65     -1.64
-   1.581     35.94   -42.79j         4.23   -18.29j       1.689     -6.57     -2.77
-   1.740      1.17   -12.49j         0.55    -7.47j       7.045     -0.38    -17.79
-   1.804      0.70    -7.85j         0.43    -4.87j      10.471     -0.24    -23.23
-   1.830      0.60    -6.40j         0.41    -3.89j      11.987     -0.21    -25.33
-   1.856      0.53    -5.11j         0.40    -2.93j      13.549     -0.18    -27.39
-   1.916      0.43    -2.61j         0.40    -0.78j      17.243     -0.15    -31.95
-   2.108      0.31    +3.20j         0.57    +7.04j      29.165     -0.11    -45.30
-   2.321      0.31    +7.96j         1.66   +23.44j      34.341     -0.10    -50.57
-   2.554      0.32   +11.25j        12.52   +84.40j      45.428     -0.11    -61.60
-   2.706      0.29   +13.98j        44.50  -199.59j      36.411     -0.09    -53.12
-   2.745      0.30   +14.62j        15.08  -121.56j      35.705     -0.10    -52.34
-   2.784      0.31   +15.26j         7.64   -88.43j      35.241     -0.10    -51.73
-   2.812      0.32   +15.71j         5.38   -74.59j      35.058     -0.10    -51.37
-   3.095      0.35   +19.94j         0.70   -32.38j      32.862     -0.11    -49.08
-   3.406      0.42   +24.85j         0.25   -21.50j      33.290     -0.12    -49.06
-   3.608      0.51   +28.20j         0.17   -18.06j      34.612     -0.13    -49.76
-   3.660      0.54   +29.10j         0.15   -17.38j      35.069     -0.14    -50.02
-   3.712      0.58   +30.03j         0.14   -16.75j      35.578     -0.15    -50.32
-   3.749      0.61   +30.71j         0.14   -16.33j      35.977     -0.15    -50.56
-   4.127      1.24   +38.52j         0.12   -13.17j      41.995     -0.27    -54.18
-   4.510      4.12   +46.53j         0.20   -11.21j      53.491     -0.77    -61.40
-   4.543      3.77   +47.24j         0.17   -11.08j      53.438     -0.69    -61.76
-   4.575      3.45   +48.21j         0.15   -10.94j      52.888     -0.62    -61.65
-   4.640      3.18   +50.66j         0.12   -10.66j      51.250     -0.54    -60.54
-   5.000      8.05   +69.13j         0.13    -9.33j      44.926     -0.96    -51.97
-   5.412     48.20   +98.58j         0.25    -8.15j      40.948     -2.99    -43.98
-   5.490     65.76   +97.01j         0.28    -7.96j      40.097     -3.73    -42.49
-   5.503     68.95   +95.97j         0.29    -7.93j      39.944     -3.88    -42.23
-   5.568     83.36   +87.38j         0.33    -7.78j      39.197     -4.63    -41.03
-   6.058     68.35   +12.03j         0.67    -6.95j      33.191    -14.68    -33.34
-   6.314     52.74    +7.56j         0.80    -6.67j      30.320    -22.15    -30.35
-   6.405     46.92    +5.70j         0.88    -6.57j      29.449    -23.52    -29.47
-   6.496     40.43    +5.92j         0.99    -6.52j      28.465    -18.12    -28.53
-   6.668     31.08    +9.82j         1.13    -6.58j      26.253    -11.67    -26.56
+   0.500      5.05   +13.07j         7.17   +15.67j       0.304     -1.65     -5.32
+   0.550      6.60   +14.34j        10.12   +17.41j       0.285     -2.13     -4.41
+   0.606      8.06   +15.50j        13.45   +18.93j       0.254     -2.57     -3.76
+   0.667      9.56   +16.75j        17.62   +20.36j       0.245     -3.01     -3.26
+   0.734     11.16   +18.40j        23.37   +21.87j       0.253     -3.44     -2.87
+   0.808     13.33   +20.84j        33.09   +22.47j       0.272     -3.98     -2.49
+   0.889     17.22   +24.40j        49.63   +15.06j       0.299     -4.86     -2.02
+   0.902     18.10   +25.03j        52.30   +12.12j       0.304     -5.05     -1.93
+   0.915     19.08   +25.68j        54.67    +8.52j       0.309     -5.27     -1.84
+   0.928     20.17   +26.33j        56.52    +4.33j       0.314     -5.50     -1.75
+   0.979     25.82   +28.65j        55.82   -14.68j       0.334     -6.70     -1.38
+   1.077     45.45   +25.71j        30.56   -30.58j       0.373    -11.57     -0.69
+   1.186     52.16    -8.16j        14.23   -23.52j       0.412    -21.69     -0.44
+   1.305     24.64   -15.10j         9.25   -14.64j       0.451     -8.23     -1.16
+   1.437     18.24    -0.14j        13.85    -7.87j       0.586     -6.64     -1.65
+   1.581     36.00   -42.75j         4.23   -18.29j       1.688     -6.59     -2.76
+   1.740      1.17   -12.48j         0.55    -7.47j       7.040     -0.38    -17.79
+   1.804      0.70    -7.85j         0.43    -4.86j      10.466     -0.24    -23.23
+   1.830      0.60    -6.40j         0.41    -3.88j      11.983     -0.21    -25.33
+   1.856      0.53    -5.11j         0.40    -2.93j      13.544     -0.18    -27.39
+   1.916      0.43    -2.61j         0.40    -0.78j      17.239     -0.15    -31.95
+   2.108      0.31    +3.20j         0.57    +7.04j      29.159     -0.11    -45.29
+   2.321      0.31    +7.97j         1.66   +23.45j      34.325     -0.10    -50.55
+   2.554      0.32   +11.23j        12.49   +83.82j      45.616     -0.11    -61.75
+   2.706      0.29   +13.97j        45.12  -200.60j      36.434     -0.09    -53.13
+   2.745      0.30   +14.62j        15.21  -121.90j      35.721     -0.10    -52.35
+   2.784      0.31   +15.25j         7.69   -88.60j      35.252     -0.10    -51.73
+   2.812      0.32   +15.70j         5.41   -74.70j      35.067     -0.10    -51.38
+   3.095      0.35   +19.93j         0.71   -32.39j      32.862     -0.11    -49.07
+   3.406      0.42   +24.84j         0.25   -21.51j      33.287     -0.12    -49.06
+   3.608      0.51   +28.19j         0.17   -18.07j      34.608     -0.13    -49.76
+   3.660      0.54   +29.10j         0.16   -17.38j      35.066     -0.14    -50.02
+   3.712      0.58   +30.02j         0.15   -16.76j      35.574     -0.15    -50.32
+   3.749      0.61   +30.70j         0.14   -16.34j      35.973     -0.15    -50.55
+   4.127      1.24   +38.51j         0.12   -13.17j      41.994     -0.27    -54.19
+   4.510      4.12   +46.51j         0.20   -11.21j      53.479     -0.77    -61.39
+   4.543      3.77   +47.22j         0.17   -11.08j      53.419     -0.69    -61.74
+   4.575      3.45   +48.19j         0.15   -10.95j      52.864     -0.62    -61.62
+   4.640      3.18   +50.65j         0.12   -10.66j      51.225     -0.55    -60.51
+   5.000      8.07   +69.11j         0.13    -9.33j      44.915     -0.96    -51.95
+   5.412     48.27   +98.24j         0.25    -8.15j      40.913     -3.01    -43.92
+   5.490     65.65   +96.51j         0.28    -7.96j      40.056     -3.75    -42.43
+   5.503     68.79   +95.45j         0.29    -7.93j      39.902     -3.90    -42.18
+   5.568     82.92   +86.85j         0.33    -7.78j      39.150     -4.66    -40.97
+   6.058     68.51   +12.73j         0.67    -6.96j      33.140    -14.50    -33.30
+   6.314     53.23    +7.82j         0.80    -6.68j      30.284    -21.75    -30.31
+   6.405     47.42    +5.79j         0.87    -6.57j      29.421    -23.74    -29.44
+   6.496     40.89    +5.89j         0.98    -6.52j      28.448    -18.48    -28.51
+   6.668     31.40    +9.64j         1.12    -6.57j      26.262    -11.85    -26.55
 
-Quasi-static extension below 0.5 GHz (through 0.1, 0.2, 0.3 GHz): largest error at 0.4 GHz, against the solved Z, 1.2e-03 of the largest entry
+Quasi-static extension below 0.5 GHz (through 0.1, 0.2, 0.3 GHz): largest error at 0.4 GHz, against the solved Z, 1.1e-03 of the largest entry
 
 Acceptance of the final stage (harmonics: the worst of the 902, 915 and 928 MHz channels)
                                                                                   limit     circuit       field
   stage 05     reflection (information)                                           0.100       0.054       0.078   
-  stage 05     Z2f (information)                                                  5.647       6.358       3.907   
-  stage 05     Z3f (information)                                                169.419     203.820     122.489   
+  stage 05     Z2f (information)                                                  5.647       6.358       3.906   
+  stage 05     Z3f (information)                                                169.419     203.820     122.849   
   stage 05     loss (information)                                                 0.250       0.270       0.309   
-  stage 05     2f (worst channel)                                               -40.000     -42.428     -38.435   MISSED
-  stage 05     3f (worst channel)                                               -70.000     -70.836     -57.966   MISSED
-  stage 05     4f (worst channel)                                               -70.000     -78.686     -80.676   met
-  stage 05     5f (worst channel)                                               -70.000     -88.132     -97.371   met
-  stage 05     6f (worst channel)                                               -70.000     -80.298     -90.155   met
-  stage 05     7f (worst channel)                                               -55.000     -59.589     -65.725   met
-  final stage  battery-to-RF (SYS-3), 915 MHz                                     0.500       0.519       0.500   met
-  final stage  battery-to-RF (SYS-3), 902 MHz                                     0.500       0.508       0.494   MISSED
-  final stage  battery-to-RF (SYS-3), 928 MHz                                     0.500       0.523       0.503   met
-  stage 05     drain efficiency against its break-even (information), 915 MHz     0.768       0.808       0.779   
-  stage 05     drain efficiency against its break-even (information), 902 MHz     0.768       0.786       0.765   
-  stage 05     drain efficiency against its break-even (information), 928 MHz     0.768       0.816       0.786   
+  stage 05     2f (worst channel)                                               -40.000     -42.428     -38.431   MISSED
+  stage 05     3f (worst channel)                                               -70.000     -70.836     -57.978   MISSED
+  stage 05     4f (worst channel)                                               -70.000     -78.686     -80.669   met
+  stage 05     5f (worst channel)                                               -70.000     -88.132     -97.354   met
+  stage 05     6f (worst channel)                                               -70.000     -80.298     -90.079   met
+  stage 05     7f (worst channel)                                               -55.000     -59.589     -65.751   met
+  final stage  battery-to-RF (SYS-3), 915 MHz                                     0.500       0.516       0.498   MISSED
+  final stage  battery-to-RF (SYS-3), 902 MHz                                     0.500       0.506       0.491   MISSED
+  final stage  battery-to-RF (SYS-3), 928 MHz                                     0.500       0.520       0.501   met
+  stage 05     drain efficiency against its break-even (information), 915 MHz     0.773       0.808       0.779   
+  stage 05     drain efficiency against its break-even (information), 902 MHz     0.773       0.786       0.765   
+  stage 05     drain efficiency against its break-even (information), 928 MHz     0.773       0.816       0.785   
   input stage  |Gamma| at RF_OUT, 915 MHz                                         0.100       0.070       0.359   MISSED
   input stage  match loss, 915 MHz                                                0.300       0.146       0.599   
   input stage  |Gamma| at RF_OUT, 902 MHz                                         0.100       0.046       0.324   MISSED
-  input stage  match loss, 902 MHz                                                0.300       0.151       0.600   
+  input stage  match loss, 902 MHz                                                0.300       0.151       0.599   
   input stage  |Gamma| at RF_OUT, 928 MHz                                         0.100       0.100       0.391   MISSED
   input stage  match loss, 928 MHz                                                0.300       0.142       0.599   
-  input stage  drive margin, design point 8.64 V, 25 C (24 mA)                    0.000       0.768       2.186   met
-  input stage  drive margin, board 60 C, V_PA 8.54 V (40 mA)                      0.000       1.384       2.682   met
-  stability    loop GRF2013 output - final input |S22 S11|, bias point (g_m 75 mS), 10 MHz - 6.7 GHz     1.000         nan       0.701   met
+  input stage  drive margin, design point 8.64 V, 25 C (24 mA)                    0.000       0.768       2.185   met
+  input stage  drive margin, board 60 C, V_PA 8.54 V (40 mA)                      0.000       1.384       2.681   met
+  stability    loop GRF2013 output - final input |S22 S11|, bias point (g_m 75 mS), 10 MHz - 6.7 GHz     1.000         nan       0.700   met
   stability    GRF2013 |Gamma_in| with the final as its load, largest             1.000       0.943       0.946   met
-  stability    information: least mu at the bias point (at 0.011 GHz)             1.000         nan      -1.054   
+  stability    information: least mu at the bias point (at 0.011 GHz)             1.000         nan      -1.053   
   stability    information: least mu at the largest g_m of the load line, 373 mS (at 0.011 GHz)     1.000         nan      -1.034   
   layout       both stages, larger side [mm]                                     15.000      14.650      14.650   met
   layout       stage 05, larger side [mm]                                        12.000      11.684      11.684   met
@@ -151,13 +151,14 @@ Acceptance of the final stage (harmonics: the worst of the 902, 915 and 928 MHz 
 
 RESULT: FAIL: see the rows marked MISSED
 
-Convergence over the passes. Remaining error: estimate for the worst of the goals, in units of its tolerance
+Convergence over the passes (the field's adaption, for its reference-terminated goals), read with the design's parts. Remaining error: the
+adaption's estimate for the worst of its goals, in units of its tolerance
     unknowns   remaining      Z intrinsic, 915 MHz (ohm)   loss dB   |Z| 2f (ohm)   |Z| 3f (ohm)
      400560         nan          49.37  +12.38j              0.364         4.59        157.5
-     440700         nan          51.14  +11.45j              0.346         4.32        143.0
-     546228       36.07          52.68  +10.38j              0.330         4.14        133.0
-     724254        3.17          53.52   +9.68j              0.322         4.04        128.3
-    1017429        3.12          54.06   +9.17j              0.317         3.98        125.8
-    1470459        1.25          54.36   +8.88j              0.314         3.95        124.2
-    2184540        1.22          54.56   +8.68j              0.311         3.92        123.2
-    3340485        0.80          54.69   +8.55j              0.309         3.91        122.5
+     437661         nan          51.02  +11.31j              0.346         4.32        145.6
+     537978       35.45          52.56  +10.21j              0.330         4.13        135.7
+     708126        2.83          53.39   +9.56j              0.323         4.04        130.0
+     985368        3.32          53.97   +9.09j              0.318         3.98        127.0
+    1429845        1.38          54.32   +8.80j              0.314         3.94        125.0
+    2122320        0.93          54.52   +8.64j              0.311         3.92        123.7
+    3252570        1.58          54.67   +8.52j              0.309         3.91        122.8
