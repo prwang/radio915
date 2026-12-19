@@ -1,92 +1,69 @@
-Start point (mm, against the layout programs; the stored field trims): CH +0.000, T1 +0.000, C2 +0.000, C3 +0.000, C4 +0.000, LF height +0.000, L2 height +0.000, L3 height +0.000, L_D height +0.000, gate trace +0.000
-Mesh adapted at the start point: 159536 tetrahedra, 3030228 unknowns, order 3; frequencies 0.915, 1.830, 2.745, 3.660, 4.575, 5.490, 6.405, 0.902, 1.804, 2.706, 3.608, 4.510, 5.412, 6.314, 0.928, 1.856, 2.784, 3.712, 4.640, 5.568, 6.496 GHz
-Solution, 21 ports at 2 frequencies (assembly, ordering, 2 factorisations): 47 s
-Adjoint gradient, dZ of 21 x 21 ports at 2 frequencies: one unknown 2.4 s, all 10 28.1 s (2.8 s an unknown, no solution; one more solution would cost 47 s)
-
-Gradient check at 1.83 GHz, the mesh moved by +0.0002 and -0.0002 mm for each unknown: largest error of dZ against its size
-  CH: 2.1e-05
-  T1: 4.5e-05
-  C2: 1.5e-05
-  C3: 1.2e-05
-  C4: 1.2e-05
-  LF height: 1.6e-05
-  L2 height: 1.6e-05
-  L3 height: 1.7e-05
-  L_D height: 4.1e-05
-  gate trace: 3.9e-06
-GRADIENT CHECK PASS
+Start point (mm, against the layout programs; the stored field trims): CH +0.000, T1 +0.000, C2 +0.000, C3 +0.000, C4 +0.000, LF height +0.000, L2 height +0.000, L3 height +0.000, L_D height +0.000, gate trace +0.000, T1 fold +0.000
+Field result of its geometry d80f09a1640828671a0f: 171455 tetrahedra, 3252570 unknowns, order 3, adaption NOT converged; gradient check at 1.830 GHz, largest error 2.7e-05
 
 Effect of +0.1 mm on each unknown alone, from the gradient
-  CH: reflection -0.00271  Z2f -0.603  Z3f -11.2  loss +0.000312  2f -0.333  3f -3.36  4f +0.647  5f +0.151  6f +0.117  7f +0.108  cell mW +0.569
-  T1: reflection +0.00168  Z2f -0.00326  Z3f -2.65  loss +0.000243  2f +0.0505  3f +0.096  4f -0.0255  5f -0.0664  6f -0.0638  7f -0.0466  cell mW +0.576
-  C2: reflection -0.000341  Z2f -0.0334  Z3f -2.8  loss -3.45e-05  2f +0.0474  3f -2.4  4f +3.59  5f +0.987  6f +0.749  7f +0.711  cell mW +0.496
-  C3: reflection +0.00108  Z2f -0.0869  Z3f -0.0916  loss +2.71e-05  2f -0.326  3f +4.5  4f -0.193  5f +0.386  6f +0.494  7f +0.681  cell mW +0.962
-  C4: reflection +0.000602  Z2f -0.0109  Z3f -2.67e-05  loss +0.00067  2f -0.604  3f -0.417  4f +0.0069  5f +0.00239  6f -0.0232  7f -0.0473  cell mW -0.686
-  LF height: reflection -0.0187  Z2f -0.015  Z3f -1.26  loss -0.00276  2f -0.0778  3f -0.166  4f -0.177  5f -0.0642  6f -0.0479  7f +0.0102  cell mW -3.27
-  L2 height: reflection -2.54e-06  Z2f -0.123  Z3f -0.247  loss +0.0031  2f -0.275  3f +0.626  4f +0.0156  5f -0.0158  6f +0.0854  7f +0.337  cell mW -6.81
-  L3 height: reflection -0.00815  Z2f -0.032  Z3f -0.00064  loss +0.000548  2f -0.408  3f +0.711  4f -0.0349  5f +0.0584  6f +0.115  7f +0.292  cell mW -3.01
-  L_D height: reflection -2.61e-05  Z2f -0.000191  Z3f -0.00241  loss +4.56e-05  2f +0.000111  3f +0.00109  4f -0.000865  5f +1.05e-05  6f +0.00114  7f -0.000924  cell mW +0.0184
-  gate trace: reflection -5.17e-05  Z2f -0.000803  Z3f +0.0135  loss +0.00034  2f +0.000585  3f -0.0139  4f +0.000435  5f -0.0036  6f -0.0205  7f +0.00618  cell mW +0.0948
+  CH: reflection -0.00244  Z2f -0.508  Z3f -14.1  loss +0.000239  2f -0.21  3f -1.1  4f -0.346  5f +1.14  6f +0.255  7f +0.124  cell mW +0.538
+  T1: reflection +0.00124  Z2f -0.00638  Z3f -5.62  loss +0.000411  2f +0.0355  3f +0.175  4f -0.0189  5f +0.0542  6f -0.163  7f -0.0389  cell mW -0.225
+  C2: reflection -0.000187  Z2f -0.0301  Z3f -5.93  loss +6.37e-06  2f +0.0262  3f -0.718  4f -1.59  5f +6.47  6f +1.58  7f +0.684  cell mW +0.351
+  C3: reflection +0.00126  Z2f -0.0683  Z3f -0.36  loss +2.21e-05  2f -0.319  3f +2.05  4f +0.674  5f +0.728  6f +0.75  7f +0.742  cell mW +0.959
+  C4: reflection +0.0003  Z2f -0.00441  Z3f +8.32e-05  loss +0.00104  2f -0.485  3f -0.101  4f +0.124  5f +0.0391  6f -0.0143  7f -0.0516  cell mW -1.28
+  LF height: reflection -0.0166  Z2f -0.0192  Z3f -1.31  loss -0.00205  2f -0.0666  3f +0.0129  4f +0.0518  5f +0.202  6f +0.192  7f +0.706  cell mW -1.51
+  L2 height: reflection -0.000664  Z2f -0.11  Z3f -0.979  loss +0.00328  2f -0.272  3f +0.32  4f -0.0605  5f -0.0489  6f +0.115  7f +0.289  cell mW -6.7
+  L3 height: reflection -0.00945  Z2f -0.0167  Z3f -0.000935  loss -0.000126  2f -0.326  3f +0.262  4f +0.0563  5f +0.0002  6f +0.224  7f +0.358  cell mW -0.893
+  L_D height: reflection -1.7e-05  Z2f -0.000165  Z3f -0.00787  loss +1.78e-05  2f +4.75e-05  3f -0.000164  4f -5.35e-05  5f +0.0118  6f +0.0147  7f -0.0205  cell mW +0.0077
+  gate trace: reflection -0.000106  Z2f -0.000434  Z3f +0.0203  loss +0.000648  2f +0.00126  3f -0.00291  4f -0.000137  5f -0.388  6f -0.581  7f +0.31  cell mW +0.158
+  T1 fold: reflection -0.00454  Z2f +0.0715  Z3f +19.4  loss -0.00181  2f +0.0119  3f +0.249  4f +1.13  5f +1.44  6f -0.922  7f -0.508  cell mW +1.74
 
-Range of each unknown (mm, change from the start point), and what ends it
-  CH: -1.425 (clearance or outline) to +1.439 (clearance or outline)
-  T1: -0.500 (tuning bound) to +2.000 (tuning bound)
-  C2: -0.130 (tuning bound) to +2.000 (tuning bound)
-  C3: -0.638 (tuning bound) to +2.000 (tuning bound)
-  C4: -4.833 (tuning bound) to +1.439 (clearance or outline)
-  LF height: -0.563 (tuning bound) to +2.445 (clearance or outline)
-  L2 height: -1.260 (tuning bound) to +1.808 (clearance or outline)
-  L3 height: -1.478 (tuning bound) to +1.571 (clearance or outline)
-  L_D height: -3.500 (tuning bound) to +3.782 (clearance or outline)
-  gate trace: -0.002 (clearance or outline) to +0.101 (clearance or outline)
-
-Step without bounds (inside +-2.0 mm): CH -0.411, T1 +1.043, C2 -0.826, C3 -0.544, C4 +0.512, LF height -0.664, L2 height -0.462, L3 height +2.000, L_D height -2.000, gate trace +0.634; predicted 1260.1 mW from the cell (start 1268.6 mW), violation 8.052 (linear model, far from the design an extrapolation)
-Step taken, inside the ranges (mm): CH -0.074, T1 -0.151, C2 -0.045, C3 -0.058, C4 +0.737, LF height -0.288, L2 height -0.323, L3 height +0.718, L_D height -0.495, gate trace +0.051; at the end of its range: none
-Geometry at the step: clearance at 0.1524 mm no violation; stage 05 11.89 x 11.88 mm, both stages 14.95 x 11.88 mm inside 12 x 12 and 15 x 15 mm
+Range of each length (mm, change from the start point), and what ends it
+  CH: -1.157 (clearance or outline) to +1.508 (clearance or outline)
+  T1: -2.661 (tuning bound) to +2.000 (tuning bound)
+  C2: -0.000 (tuning bound) to +2.000 (tuning bound)
+  C3: -0.339 (tuning bound) to +2.000 (tuning bound)
+  C4: -3.228 (tuning bound) to +2.000 (tuning bound)
+  LF height: -0.889 (tuning bound) to +1.507 (clearance or outline)
+  L2 height: -1.495 (tuning bound) to +1.761 (clearance or outline)
+  L3 height: -1.720 (tuning bound) to +1.507 (clearance or outline)
+  L_D height: -3.008 (tuning bound) to +4.000 (tuning bound)
+  gate trace: -0.002 (clearance or outline) to +2.000 (tuning bound)
+  T1 fold: -0.158 (clearance or outline) to +0.283 (clearance or outline)
+Capacitors (pF): CH 2.7 (2.7 to 5.1; stock 2.7, 3, 3.3, 3.9, 4.3, 4.7, 5.1), C2 1.5 (1.5 to 3.3; stock 1.5, 1.8, 2.2, 2.4, 2.7, 3, 3.3), C3 2.7 (1.2 to 2.7; stock 1.2, 1.5, 1.8, 2.2, 2.4, 2.7), C4 2.2 (1.8 to 4.7; stock 1.8, 2.2, 2.4, 2.7, 3, 3.3, 3.9, 4.3, 4.7), CB 47 (12 to 47; stock 47), C_BLK 56 (22 to 100; stock 22, 24, 27, 30, 33, 36, 39, 43, 47, 51, 56, 62, 68, 75, 82, 91, 100), C_BYP 68 (33 to 68; stock 33, 36, 39, 43, 47, 51, 56, 62, 68)
+Step inside the ranges, capacitors continuous: CH -0.436, T1 -1.398, C2 +0.088, C3 -0.234, C4 +1.143, LF height +0.301, L2 height +1.187, L3 height -0.206, L_D height -0.785, gate trace -0.002, T1 fold -0.031; CH 2.700, C2 1.517, C3 2.606, C4 1.919, CB 47.000, C_BLK 38.556, C_BYP 33.751 pF
+Standard capacitors, one at a time: CH 2.700 -> 2.7 pF; C2 1.517 -> 1.5 pF; C_BLK 38.525 -> 39 pF; C_BYP 33.606 -> 33 pF; C3 2.617 -> 2.7 pF; C4 1.963 -> 2.2 pF
+Step taken: CH -0.393, T1 -1.398, C2 +0.088, C3 -0.271, C4 +0.203, LF height +0.329, L2 height +0.728, L3 height -0.098, L_D height -0.739, gate trace -0.002, T1 fold -0.069; CH 2.700, C2 1.500, C3 2.700, C4 2.200, CB 47.000, C_BLK 39.000, C_BYP 33.000 pF; length at the end of its range: gate trace
+Geometry at the step: clearance at 0.1524 mm no violation; stage 05 11.82 x 11.30 mm, both stages 14.79 x 11.30 mm inside 12 x 12 and 15 x 15 mm
 Picture: results/lengths_step.png
 
-Same mesh moved by 0.00 of the step (the most it can follow with every element keeping half its volume; smallest ratio 1.00)
-Mesh built and adapted after the step (em.py's adaption):
-  162238 tetrahedra, 3080859 unknowns
+Capacitors (pF): CH, C2, C3, C4, CB, C_BLK, C_BYP
+  start point (field)                    2.7     1.5     2.7     2.2      47      56      68
+  step, predicted                        2.7     1.5     2.7     2.2      47      39      33
+  step, capacitors continuous, predicted     2.7    1.52    2.61    1.92      47    38.6    33.8
 
-Conditions (reflection at the die, |Z| at 2f and 3f in ohm, loss dB, harmonics at the load dBc; harmonics the worst channel, assumed currents) and the sum of squared violations
+Stage 05, information rows (not conditions): reflection at the die, |Z| at 2f and 3f in ohm, loss dB at 915 MHz; the mask (conditions): harmonics at the load dBc, the worst channel, assumed currents; and the sum of squared violations of the conditions
                                      reflection        Z2f        Z3f       loss         2f         3f         4f         5f         6f         7f  violation
-  start point                           0.09907       2.05      104.7     0.2859     -35.34     -69.09     -88.37     -74.98     -78.82     -62.87     36.280
-  0.00 of the step, predicted           0.09907       2.05      104.7     0.2859     -35.34     -69.09     -88.37     -74.98     -78.82     -62.87     36.280
-  0.00 of the step, moved mesh          0.09907       2.05      104.7     0.2859     -35.34     -69.09     -88.37     -74.98     -78.82     -62.87     36.280
-  step, predicted                        0.1024      2.792      130.5     0.2919     -41.59     -70.09     -91.99     -74.91     -78.28     -61.99     24.709
-  step, mesh built and adapted          0.09984      2.797      129.9     0.2944     -41.66     -72.15     -90.86     -75.02     -78.46     -62.35     24.554
-  step without bounds, predicted         0.1202      5.725      415.8     0.3081     -40.21     -70.15      -76.2     -88.34     -86.37     -66.97      8.052
-  limit                                     0.1      4.802      144.1       0.25        -40        -70        -70        -70        -70        -55
+  start point (field)                   0.07812      3.906      122.8     0.3087     -38.43     -57.98     -80.67     -97.35     -90.08     -65.75     64.254
+  step, predicted                       0.05627      5.107      306.4     0.3232      -40.3      -70.3     -83.88     -87.91     -86.29     -60.82      0.000
+  step, capacitors continuous, predicted    0.05406       4.96      276.5     0.3187      -40.3      -70.3     -82.55     -89.39     -82.85     -56.06      0.000
+  limit                                     0.1      5.647      169.4       0.25        -40        -70        -70        -70        -70        -55
 
-Efficiency (drain_hb.py, typical part, 8.28 V, 25 C, +28.0 dBm at the load; floor 73.73 %, drive limit 25.31, 24.90, 26.34 mW), channels 915 MHz, 902 MHz, 928 MHz
-                                      from the cell   drain efficiency %       drive mW               load power at 6 V gate, sizing case, dB over +28.0 dBm
-  start point                           1268.6 mW    74.29  73.05  75.19    26.39  25.44  27.64    +0.39  +0.48  +0.30
-  0.00 of the step, predicted           1268.6 mW    74.29  73.05  75.19    26.39  25.44  27.64    +0.39  +0.48  +0.30
-  0.00 of the step, moved mesh          1268.6 mW    74.29  73.05  75.19    26.39  25.44  27.64    +0.39  +0.48  +0.30
-  step, predicted                       1269.1 mW    74.33  73.08  75.17    26.19  25.34  27.37    +0.41  +0.49  +0.33
-  step, mesh built and adapted          1266.7 mW    74.56  73.33  75.38    26.23  25.35  27.44    +0.39  +0.48  +0.32
-  step without bounds, predicted        1260.1 mW    75.32  73.67  76.28    25.88  25.52  26.90    +0.38  +0.45  +0.32
+Efficiency (drain_hb.py, typical part, 8.64 V, 25 C, +28.0 dBm at the load), channels 915 MHz, 902 MHz, 928 MHz; condition: battery-to-RF at least 50 % (SYS-3). Information: drain efficiency break-even 77.25 %, drain_hb's drive (0.3 dB match loss assumed) against DRIVE_MAX_MW 25.31, 24.90, 26.34 mW
+                                      from the cell   battery-to-RF %          drain efficiency %       drive mW (field)       drive mW (drain_hb)    load power at 6 V gate, sizing case, dB over +28.0 dBm
+  start point (field)                   1270.6 mW    49.77  49.14  50.08    77.86  76.54  78.55    17.50  16.36  19.05    24.83  23.42  26.77    +0.41  +0.52  +0.30
+  step, predicted                       1218.3 mW    52.08  51.22  52.09    82.70  80.89  82.84    19.78  18.69  22.94    26.99  25.30  31.07    +0.12  +0.24  +0.00
+  step, capacitors continuous, predicted    1216.5 mW    52.13  51.41  52.07    82.72  81.18  82.71    19.77  18.55  22.87    27.15  25.39  31.13    +0.12  +0.23  -0.00
 
-Input stage (network.input_j; limits |Gamma| 0.1, match loss 0.3 dB, drive margin >= 0 dB, loop |S22 S11| < 1), channels 915 MHz, 902 MHz, 928 MHz
+Input stage (network.input_j; conditions |Gamma| 0.1 (the GRF2013's data are into 50 ohm), drive margin >= 0 dB, loop |S22 S11| < 1; information: match loss, 0.3 dB assumed by drain_hb's drive), channels 915 MHz, 902 MHz, 928 MHz
                                       |Gamma| at RF_OUT        match loss dB           drive margin dB (design, hot)   largest loop
-  start point                          0.340  0.306  0.372     0.490  0.500  0.480     +1.88  +1.61             0.715
-  0.00 of the step, predicted          0.340  0.306  0.372     0.490  0.500  0.480     +1.88  +1.61             0.715
-  0.00 of the step, moved mesh         0.340  0.306  0.372     0.490  0.500  0.480     +1.88  +1.61             0.715
-  step, predicted                      0.301  0.262  0.337     0.493  0.503  0.483     +1.92  +1.64             0.721
-  step, mesh built and adapted         0.301  0.262  0.337     0.494  0.503  0.484     +1.92  +1.64             0.721
-  step without bounds, predicted       0.235  0.191  0.279     0.370  0.376  0.363     +2.02  +1.74             0.772
+  start point (field)                  0.359  0.324  0.391     0.599  0.599  0.599     +2.18  +2.68             0.692
+  step, predicted                      0.016  0.095  0.092     1.056  1.169  0.984     +2.17  +2.61             0.703
+  step, capacitors continuous, predicted   0.020  0.072  0.100     1.001  1.087  0.945     +2.20  +2.65             0.703
 
-Squared violations by condition (1 = clearly wrong: reflection 0.1 over, |Z(2f)| 10 % over, |Z(3f)| a factor 2 short, a harmonic 3 dB over, the load power at 6 V gate
-or the drive 0.3 dB off, the drain efficiency 1 point under its floor; |Gamma| at RF_OUT 0.1 over, the match loss 0.1 dB over, the drive margin 0.3 dB short, the loop 0.2 over 1)
-                                      reflection         Z2f         Z3f          2f          3f          4f          5f          6f          7f  2f balance  3f balance  4f balance  5f balance  6f balance  7f balance gate rating       drive efficiency  RF_OUT Gamm  match loss drive margi        loop
-  start point                              0.093       0.000       0.212       2.927       0.092       0.000       0.000       0.000       0.000       3.346       0.000       0.000       0.000       0.000       0.000       0.000       0.949       0.455      17.366      10.840       0.000       0.000
-  0.00 of the step, predicted              0.093       0.000       0.212       2.927       0.092       0.000       0.000       0.000       0.000       3.346       0.000       0.000       0.000       0.000       0.000       0.000       0.949       0.455      17.366      10.840       0.000       0.000
-  0.00 of the step, moved mesh             0.093       0.000       0.212       2.927       0.092       0.000       0.000       0.000       0.000       3.346       0.000       0.000       0.000       0.000       0.000       0.000       0.949       0.455      17.366      10.840       0.000       0.000
-  step, predicted                          0.128       0.000       0.020       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.616       0.411      12.315      11.217       0.000       0.000
-  step, mesh built and adapted             0.112       0.000       0.022       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.686       0.154      12.305      11.275       0.000       0.000
-  step without bounds, predicted           0.382       0.037       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.323       0.003       5.847       1.460       0.000       0.000
+Squared violations by condition (1 = clearly wrong: a harmonic 3 dB over, the load power at 6 V gate 0.3 dB short, battery-to-RF 1 point under
+SYS-3; |Gamma| at RF_OUT 0.1 over, the drive margin 0.3 dB short, the loop 0.2 over 1)
+                                              2f          3f          4f          5f          6f          7f  2f balance  3f balance  4f balance  5f balance  6f balance  7f balance gate rating battery-to- RF_OUT Gamm drive margi        loop
+  start point (field)                      0.274      29.667       0.000       0.000       0.000       0.000       0.322      13.006       0.000       0.000       0.000       0.000       0.000       0.788      20.197       0.000       0.000
+  step, predicted                          0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000
+  step, capacitors continuous, predicted       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000
 
-ADOPTED: the step is the stored design now (data/stage05_field_trim.json, data/input_stage_field_trim.json)
+The step is the stored design now (data/stage05_field_trim.json, data/input_stage_field_trim.json, data/final_stage_field_parts.json), geometry a7f41e9bd23d06f170ba: solve its field (field.py), then run this program again: the field there checks the step and starts the next one
 
-Whole run 2539 s
+Whole run 42 s

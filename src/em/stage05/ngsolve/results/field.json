@@ -1,0 +1,115 @@
+{
+ "geometry": "d80f09a1640828671a0f",
+ "tets": 171455,
+ "unknowns": 3252570,
+ "order": 3,
+ "converged": false,
+ "reciprocity": 3.441936996074325e-14,
+ "f_adapt_ghz": [
+  0.915,
+  1.83,
+  2.745
+ ],
+ "reference": {
+  "drain_l": 1.5e-10,
+  "drain_c": 3.8e-12,
+  "gate_r": 4.8,
+  "gate_l": 7.5e-11,
+  "gate_c": 8.9e-12,
+  "rf_ohm": 50.0,
+  "rf_cap": 2.2e-12,
+  "block_cap": 4.7e-11,
+  "decoupling_cap": 1e-07,
+  "cap_ohm": 0.1,
+  "resistor_ohm": 470.0
+ },
+ "tolerances": {
+  "drain": {
+   "1": 0.01,
+   "2": 0.05,
+   "3": 0.05
+  },
+  "input": 0.01,
+  "drain_to_gate": 0.05,
+  "floors_ohm": {
+   "drain_2f": 0.5,
+   "drain_to_gate": 0.05
+  }
+ },
+ "passes": [
+  {
+   "tets": 19763,
+   "unknowns": 400560,
+   "change": NaN,
+   "remaining": NaN,
+   "reciprocity": 9.974132940763916e-16
+  },
+  {
+   "tets": 21759,
+   "unknowns": 437661,
+   "change": 3.9739950001392677,
+   "remaining": NaN,
+   "reciprocity": 5.608197461512146e-15
+  },
+  {
+   "tets": 27115,
+   "unknowns": 537978,
+   "change": 3.93861911517407,
+   "remaining": 35.44757203656663,
+   "reciprocity": 4.03161532347314e-15
+  },
+  {
+   "tets": 36167,
+   "unknowns": 708126,
+   "change": 2.2119797503132186,
+   "remaining": 2.8337442753658286,
+   "reciprocity": 9.184012041524102e-16
+  },
+  {
+   "tets": 50896,
+   "unknowns": 985368,
+   "change": 1.4955530413989506,
+   "remaining": 3.3235655714795813,
+   "reciprocity": 1.135739677036663e-14
+  },
+  {
+   "tets": 74514,
+   "unknowns": 1429845,
+   "change": 0.9032600295137244,
+   "remaining": 1.3774916545448523,
+   "reciprocity": 8.940825601089605e-16
+  },
+  {
+   "tets": 111319,
+   "unknowns": 2122320,
+   "change": 0.5609110979419086,
+   "remaining": 0.9255767802071302,
+   "reciprocity": 1.0622424656037642e-15
+  },
+  {
+   "tets": 171455,
+   "unknowns": 3252570,
+   "change": 0.3859287649561789,
+   "remaining": 1.5847628723240748,
+   "reciprocity": 1.2969693499927985e-15
+  }
+ ],
+ "gradient_check": {
+  "CH": 8.116246314890388e-06,
+  "T1": 2.66261172860833e-05,
+  "C2": 6.637041999540469e-06,
+  "C3": 9.387152499945465e-06,
+  "C4": 1.6659471016843015e-06,
+  "LF height": 1.1013824959430421e-05,
+  "L2 height": 1.2274008240241258e-05,
+  "L3 height": 6.363111329208264e-06,
+  "L_D height": 2.361542408975949e-05,
+  "gate trace": 5.204104153309878e-06,
+  "T1 fold": 9.243495369228335e-06
+ },
+ "seconds": 2813.3953111171722,
+ "step_seconds": {
+  "solve": 57.09655165672302,
+  "gradient": 37.36596155166626
+ }
+}
