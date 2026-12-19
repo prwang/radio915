@@ -2,44 +2,44 @@
  "f_ghz": 1.83,
  "sites": {
   "CH": {
-   "part": "GJM1555C1H3R0WB01",
+   "part": "GJM1555C1H2R7WB01",
    "sheet_mm": [
     0.4,
     0.4
    ],
-   "murata_nh": 0.3225825203122273,
-   "series_nh": 0.1250493058993868,
-   "series_on_murata_fixture_nh": 0.20126619547833374
+   "murata_nh": 0.33415321310150314,
+   "series_nh": 0.1369603192086436,
+   "series_on_murata_fixture_nh": 0.21283688826762523
   },
   "C2": {
-   "part": "GJM1555C1H1R8WB01",
+   "part": "GJM1555C1H1R5WB01",
    "sheet_mm": [
     0.4,
     0.4
    ],
-   "murata_nh": 0.34250403026662873,
-   "series_nh": 0.1445500541303063,
-   "series_on_murata_fixture_nh": 0.2211877054327352
+   "murata_nh": 0.30114680025698465,
+   "series_nh": 0.10498384358274271,
+   "series_on_murata_fixture_nh": 0.17983047542310673
   },
   "C3": {
-   "part": "GJM1555C1H2R4WB01",
+   "part": "GJM1555C1H2R7WB01",
    "sheet_mm": [
     0.4,
     0.4
    ],
-   "murata_nh": 0.3470275243249945,
-   "series_nh": 0.1494150671747051,
-   "series_on_murata_fixture_nh": 0.22571119949110097
+   "murata_nh": 0.33415321310150314,
+   "series_nh": 0.1369603192086436,
+   "series_on_murata_fixture_nh": 0.21283688826762523
   },
   "C4": {
-   "part": "GJM1555C1H1R8WB01",
+   "part": "GJM1555C1H2R2WB01",
    "sheet_mm": [
     0.4,
     0.4
    ],
-   "murata_nh": 0.34250403026662873,
-   "series_nh": 0.1445500541303063,
-   "series_on_murata_fixture_nh": 0.2211877054327352
+   "murata_nh": 0.3208730680388109,
+   "series_nh": 0.12377309437648731,
+   "series_on_murata_fixture_nh": 0.19955674320493297
   },
   "CB": {
    "part": "GJM1555C1H470FB01",
@@ -48,8 +48,8 @@
     0.3
    ],
    "murata_nh": 0.29611749313972197,
-   "series_nh": 0.058608915078097956,
-   "series_on_murata_fixture_nh": 0.10111465531293112
+   "series_nh": 0.05860891507784938,
+   "series_on_murata_fixture_nh": 0.10111465531293698
   },
   "CBY": {
    "part": "GJM1555C1H470FB01",
@@ -58,8 +58,8 @@
     0.25
    ],
    "murata_nh": 0.29611749313972197,
-   "series_nh": 0.14330884785941755,
-   "series_on_murata_fixture_nh": 0.19637483375005452
+   "series_nh": 0.1433088478597352,
+   "series_on_murata_fixture_nh": 0.1963748337500571
   },
   "C_BLK": {
    "part": "GJM1555C1H470FB01",
@@ -68,8 +68,8 @@
     0.3
    ],
    "murata_nh": 0.29611749313972197,
-   "series_nh": 0.13742752168017025,
-   "series_on_murata_fixture_nh": 0.19637483375005452
+   "series_nh": 0.13742752167980588,
+   "series_on_murata_fixture_nh": 0.1963748337500571
   },
   "C_BYP": {
    "part": "GJM1555C1H470FB01",
@@ -78,8 +78,8 @@
     0.45
    ],
    "murata_nh": 0.29611749313972197,
-   "series_nh": 0.11981261805323562,
-   "series_on_murata_fixture_nh": 0.19637483375005452
+   "series_nh": 0.11981261805353893,
+   "series_on_murata_fixture_nh": 0.1963748337500571
   },
   "C_DEC": {
    "part": "GJM1555C1H470FB01",
@@ -88,8 +88,8 @@
     0.45
    ],
    "murata_nh": 0.29611749313972197,
-   "series_nh": 0.11981261805323562,
-   "series_on_murata_fixture_nh": 0.19637483375005452
+   "series_nh": 0.11981261805353893,
+   "series_on_murata_fixture_nh": 0.1963748337500571
   },
   "C_IN": {
    "part": "GJM1555C1H470FB01",
@@ -98,8 +98,8 @@
     0.5
    ],
    "murata_nh": 0.29611749313972197,
-   "series_nh": 0.113606487971323,
-   "series_on_murata_fixture_nh": 0.19637483375005452
+   "series_nh": 0.11360648797107653,
+   "series_on_murata_fixture_nh": 0.1963748337500571
   }
  }
 }
