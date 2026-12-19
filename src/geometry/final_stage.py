@@ -12,7 +12,8 @@ Ports, all from the descriptors of the layout programs (output_network_printed.p
   CH C2 C3 C4 CB CBY C_BLK C_BYP C_DEC C_IN   the gap under each capacitor;   R_BIAS R_EN   the gap under each resistor
   VPA VDD VG SAW TRIM   vertical sheets on the edge of the board region at the end of each DC feed, ground plane (-) to the feed (+): V_PA (up),
           +3.0 V RF (left), VG_FINAL, from SAW, DRV_TRIM (down; DRV_TRIM continues from the far land of R_EN as a 0.2 mm trace, the width of VENABLE's)
-Every port stays open in the field solution; parts and terminations are attached afterwards (src/em/stage05/ngsolve/network.py).
+Every port stays open in the field solution; parts and terminations are attached afterwards (src/em/stage05/ngsolve/network.py), the capacitor values
+from field_parts() (data/final_stage_field_parts.json, chosen by the field step src/em/stage05/ngsolve/lengths.py).
 Units mm; origin at the die centre, +x toward the antenna; z = 0 is the top of the laminate. The board region covers both stages (copper without the
 continued feeds) with the margins of params/stage05.yaml on -x and +-y; on +x it ends at the end of the 50 ohm line, with air beyond.
 """
@@ -48,6 +49,15 @@ def trim():
     """The stored field trims [mm]: stage 05 (data/stage05_field_trim.json) and input stage (data/input_stage_field_trim.json), one dict."""
     d = os.path.join(ROOT, "prototypes/data")
     return {**json.load(open(os.path.join(d, "stage05_field_trim.json"))), **json.load(open(inp.TRIM_B))}
+
+
+FIELD_PARTS = os.path.join(ROOT, "prototypes/data/final_stage_field_parts.json")
+
+
+def field_parts():
+    """The capacitor values [pF] of the field model at the stored design (data/final_stage_field_parts.json, written by the field step lengths.py):
+    CH C2 C3 C4 CB of stage 05, C_BLK C_BYP of the input stage."""
+    return json.load(open(FIELD_PARTS))
 
 
 def sheet(poly, u):

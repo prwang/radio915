@@ -1,36 +1,47 @@
-"""Final stage: one step of the printed lengths of both stages toward the least power from the cell, from exact shape gradients of the field solution.
+"""Final stage: one step of the printed lengths and the capacitor values of both stages toward the least power from the cell, from exact shape gradients of
+the field solution.
 
-Unknowns: the five tuning lengths of PRD 05 section 4.6 (CH, T1, C2, C3, C4), the heights of the three loops LF, L2, L3 away from the axis (a loop
-keeps its side along the axis and becomes a rectangle), and two of the input stage: the height of L_D and the length of the gate trace. For each, a
+Unknowns. Lengths: the five tuning lengths of PRD 05 section 4.6 (CH, T1, C2, C3, C4), the heights of the three loops LF, L2, L3 away from the axis (a
+loop keeps its side along the axis and becomes a rectangle), and two of the input stage: the height of L_D and the length of the gate trace. For each, a
 velocity field moves the mesh (motion()): the end of a tuning trace with its ground land and vias; for T1 the bottom of its hairpin by half the change,
 the legs stretching; for a loop height the far side of the loop and everything beyond it; for L_D its top bar, cold lead and the +3.0 V RF island with
 its bypasses, ground vias and feed (the left bar stretches); for the gate trace the die and the whole of stage 05 to +x (the input stage stays: the same
-relative change as input_stage.drawn_b, which moves the input stage to -x).
+relative change as input_stage.drawn_b, which moves the input stage to -x). Capacitors (CAPS): CH C2 C3 C4 CB of stage 05 and C_BLK C_BYP of the input
+stage, the capacitor design variables of output_network_printed.py and input_stage.py, inside their bounds there. A capacitor is a termination on top of
+the field's Z (network.z_cap, continuous and differentiable in the value), so its derivative is exact and costs no field solution.
 Frequencies: f0 to 7f0 of the 902, 915 and 928 MHz channels; the harmonics are judged at their worst channel.
-Start point: the stored design, that is the layout programs plus the field trims (src/prototypes/data/stage05_field_trim.json, input_stage_field_trim.json);
-each run makes one step from there. The step:
+Start point: the stored design, that is the layout programs plus the field trims (src/prototypes/data/stage05_field_trim.json, input_stage_field_trim.json)
+and the capacitor values of src/prototypes/data/final_stage_field_parts.json; each run makes one step from there. The step:
 1. Build and adapt the mesh at the start point as em.py does; solve the 21-port field problem at the 21 frequencies on it, keeping the fields.
-2. dZ/dp of all 21 ports at all 21 frequencies for all unknowns by the adjoint method (fem.shape_gradient): the port solutions are their own adjoints,
+2. dZ/dp of all 21 ports at all 21 frequencies for all lengths by the adjoint method (fem.shape_gradient): the port solutions are their own adjoints,
    so the gradient needs no solution beyond step 1, whatever the number of unknowns. Checked against a moved mesh at 1.83 GHz, +-0.0002 mm.
-3. Range of each unknown: the tuning bounds of PRD 05 section 4.6 for the lengths, an opening of at least 0.7 mm for a loop (section 4.3) and for
+3. Range of each length: the tuning bounds of PRD 05 section 4.6 for the lengths, an opening of at least 0.7 mm for a loop (section 4.3) and for
    L_D (input_stage.OPEN_MIN), narrowed to what the layout allows (final_stage.check: clearances of both stages, stage 05 inside 12 x 12 mm, both
    stages inside 15 x 15 mm).
-4. Step: Z linear in the unknowns, the circuit on top exact (network.two_port), the drain on top of that by drain_hb.py: the least power from the cell
-   for +28.0 dBm at the load (typical part, 8.28 V, 25 C board, mean of the three channels), the objective of output_network_printed.py, subject to
-   its conditions: reflection <= 0.10 on each channel, |Z(2f)| <= 0.1 R_L and |Z(3f)| >= 3 R_L (PRD 05, 05-4 and 05-5), 2f to 7f against the mask with
-   0.3 dB of margin both with the assumed harmonic currents and with the balance's own, the RDS(on)-maximum part at the lowest V_PA and a 60 C board
-   inside the 6 V gate rating, the drive at or below the design program's limit, the drain efficiency at or above the budget's break-even; and the input
-   stage (network.input_j): |Gamma| <= 0.10 at RF_OUT and match loss <= 0.3 dB on each channel, drive margin >= 0 at the design point and hot with
-   V_PA low, and the loop of the GRF2013's output and the final's input below 1 at the 21 frequencies (network.stability_j at the bias point; the whole
-   sweep is analyse.py's). SLSQP with the exact gradient
-   and Jacobian (JAX through the 21 x 21 inversion, the circuit, the input stage and the harmonic balance). Computed inside +-2 mm only (where the
-   optimum lies) and inside the ranges (the step taken: a length that wants to go further stops at the end of its range; if all unknowns together fail
-   the clearance check or the outline, the ranges are drawn in and the step made again). Geometry checked again at the step, picture results/lengths_step.png.
-   The step logic is tested without a field solution on a synthetic 21-port built from the circuit models of both stages: test_step.py.
+4. Step (plan()): Z linear in the lengths, the parts exact on top, the circuit on top exact (network.two_port), the drain on top of that by drain_hb.py:
+   the least power from the cell for +28.0 dBm at the load (typical part, 8.28 V, 25 C board, mean of the three channels), the objective of
+   output_network_printed.py, subject to its conditions: reflection <= 0.10 on each channel, |Z(2f)| <= 0.1 R_L and |Z(3f)| >= 3 R_L (PRD 05, 05-4 and
+   05-5), the network loss at 915 MHz <= epc2038_sizing.LOSS_DB (0.25 dB, the row analyse.py judges), 2f to 7f against the mask with 0.3 dB of margin
+   both with the assumed harmonic currents and with the balance's own, the RDS(on)-maximum part at the lowest V_PA and a 60 C board inside the 6 V
+   gate rating, the drive at or below the design program's limit (drain_hb's drive model: its L_S and the assumed 0.3 dB match loss), the drain
+   efficiency at or above the budget's break-even; and the input stage (network.input_j): |Gamma| <= 0.10 at RF_OUT and match loss <= 0.3 dB on each
+   channel, drive margin >= 0 at the design point and hot with V_PA low, and the loop of the GRF2013's output and the final's input below 1 at the 21
+   frequencies (network.stability_j at the bias point; the whole sweep is analyse.py's). SLSQP with the exact gradient and Jacobian (JAX through the
+   parts, the 21 x 21 inversion, the circuit, the input stage and the harmonic balance). First with the capacitors continuous: the lengths inside
+   +-2 mm only (where the optimum lies), then inside the ranges (a length that wants to go further stops at the end of its range; if all lengths
+   together fail the clearance check or the outline, the ranges are drawn in and the step made again). If no point meets every condition, the step
+   is the least shortfall, then the least power from there. Then standard values one capacitor at a time (snap(): nearest to a stocked value first,
+   at its nearest stocked value, every other unknown re-optimised, Z still linear in the lengths; the other neighbour too if the conditions are not
+   met). Stock: stage 05's small capacitors the values with
+   Murata data (src/em/cap0402/fit.json), CB 47 pF (the only stocked value inside its bounds), C_BLK and C_BYP the E24 list of input_stage.py.
+   Geometry checked again at the step, picture results/lengths_step.png. The step logic is tested without a field solution on a synthetic 21-port
+   built from the circuit models of both stages: test_step.py.
 5. Solve again, twice. (a) The same mesh moved along the step as far as every element keeps half of its volume: prediction against result on one
-   mesh, a test of the gradient. (b) A mesh built and adapted at the full step as em.py does: the conditions there are the result of the step.
+   mesh, a test of the gradient. (b) A mesh built and adapted at the full step as em.py does: the conditions there, with the step's capacitors, are
+   the result of the step. A capacitor whose value changed keeps the series inductance of sheet.json at its old value (network.py); its site is
+   solved again by cap0402_sheet.py before the next field run.
 If the solved step has less violation than the start point, or both have none and the step needs less power from the cell, it becomes the stored
-design: both field trims are rewritten. Run: python3 lengths.py   (FEM: outside the 45 s limit of src/CLAUDE.md rule 1)
+design: both field trims and the capacitor values are rewritten. Run: python3 lengths.py   (FEM: outside the 45 s limit of src/CLAUDE.md rule 1)
 Every computation longer than a pass of the solver is a checkpoint (runs.py, src/CLAUDE.md rule 10): a run that stopped resumes after its last
 good step. Writes results/lengths.json and results/lengths.txt."""
 import json, math, os, sys, time
@@ -149,14 +160,19 @@ def velocities(m, lay, info):
     return out
 
 
-def met(z):
-    q = [nw.quantities(nw.two_port(zz, f * 1e9), f * 1e9) for zz, f in zip(z, FREQ)]
-    return nw.band_metrics({c: dict(zip(KS, q[7 * i:7 * i + 7])) for i, c in enumerate(nw.CHANNELS)})
-
-
-# ---------------------------------------------------------------- the step's model, in JAX: Z linear in the unknowns, the circuit on top exact, the drain by drain_hb
+# ---------------------------------------------------------------- the step's model, in JAX: Z linear in the lengths, the parts exact, the circuit on top exact, the drain by drain_hb
 FJ = jnp.asarray(FREQ) * 1e9
-ZC = jnp.asarray([nw.terms(f * 1e9) for f in FREQ])                                       # the parts and terminations attached, at the 21 frequencies
+CAPS = ["CH", "C2", "C3", "C4", "CB", "C_BLK", "C_BYP"]                                  # capacitor unknowns [pF]: the design variables of both design programs
+NC = len(CAPS)
+C_START = np.array([nw.SITES[n] for n in CAPS])                                         # the stored design's values (final_stage.field_parts)
+_BOUND = [(net.LO, net.HI, net.NAMES.index(n + "_pF")) for n in CAPS[:5]] + [(inp.LOB, inp.HIB, inp.NB.index(k)) for k in ("Cblk_pF", "Cbyp_pF")]
+C_LO, C_HI = np.array([a[i] for a, b, i in _BOUND]), np.array([b[i] for a, b, i in _BOUND])  # the design programs' bounds [pF]
+# what can be bought: stage 05's small capacitors the fitted Murata values (src/em/cap0402/fit.json, the stocked list output_network_printed.E24S), CB that
+# list too (inside its bounds only 47 pF), the input stage's two the E24 list of input_stage.py; all inside the bounds
+STOCK = {n: [v for v in (nw.FITTED if nw.SITES[n] <= nw.FITTED[-1] else net.E24S if n == "CB" else inp.E24) if lo - 1e-9 <= v <= hi + 1e-9]
+         for n, lo, hi in zip(CAPS, C_LO, C_HI)}
+_CI = [nw.PORTS[2:].index(n) for n in CAPS]
+ZC0 = np.array([nw.terms(f * 1e9) for f in FREQ])                                       # the terminations at the stored design, at the 21 frequencies
 I0 = [7 * i for i in range(3)]                                                           # f0 of each channel in FREQ
 GM, GDS = nw.bias_point()
 CASE_D, CASE_H = nw.CASES[0][1], nw.CASES[-1][1]                                         # drive cases: design point, hot with V_PA low (input_stage.I_DRV_MA)
@@ -165,38 +181,59 @@ S22_GRF = jnp.asarray(nw.grf_s22_max(np.array(FREQ) * 1e9))                     
 LIMS, IK = jnp.asarray([lim for k, r, lim in net.LIMITS]), jnp.asarray([r for k, r, lim in net.LIMITS])
 DRIVE_MAX = jnp.asarray(nw.RES["drive_max_mw"]) * 1e-3                             # the design program's drive limit [W], 915, 902, 928 MHz
 CH = [f"{c / 1e6:.0f} MHz" for c in nw.CHANNELS]
-COND = (["reflection " + c for c in CH] + ["Z2f", "Z3f"] + [f"{k}f {c}" for c in CH for k in KS[1:]] + [f"{k}f balance {c}" for c in CH for k in KS[1:]]
+COND = (["reflection " + c for c in CH] + ["Z2f", "Z3f", "loss"] + [f"{k}f {c}" for c in CH for k in KS[1:]] + [f"{k}f balance {c}" for c in CH for k in KS[1:]]
         + ["gate rating " + c for c in CH] + ["drive " + c for c in CH] + ["efficiency floor " + c for c in CH]
         + ["RF_OUT Gamma " + c for c in CH] + ["match loss " + c for c in CH] + ["drive margin design point", "drive margin hot case"] + [f"loop {f:.3f}" for f in FREQ])
-GROUPS = (["reflection", "Z2f", "Z3f"] + [f"{k}f" for k in KS[1:]] + [f"{k}f balance" for k in KS[1:]] + ["gate rating", "drive", "efficiency floor"]
+GROUPS = (["reflection", "Z2f", "Z3f", "loss"] + [f"{k}f" for k in KS[1:]] + [f"{k}f balance" for k in KS[1:]] + ["gate rating", "drive", "efficiency floor"]
           + ["RF_OUT Gamma", "match loss", "drive margin", "loop"])
 TRUST = 2.0                                                                       # mm: the step without bounds is still held inside +-2 mm, the largest tuning increase
 
 
-def view(zz):
-    """From the 21-port Z at the 21 frequencies: Z at the intrinsic drain and power at the load per A^2 (channels x f0..7f0), loss at f0 per channel."""
-    m = jax.vmap(nw.two_port)(zz, FJ, ZC)
+def caps(x):
+    """Capacitor values [pF] of the unknowns x (the lengths [mm], then the logarithm of each value over its stored value)."""
+    return C_START * jnp.exp(x[N:])
+
+
+def zc_of(c):
+    """The terminations of PORTS[2:] at the 21 frequencies with the capacitor values c [pF] (CAPS order) in place of the stored ones (JAX)."""
+    col = jnp.stack([jnp.stack([nw.z_cap(n, f * 1e9, c[i]) for f in FREQ]) for i, n in enumerate(CAPS)], axis=1)
+    return jnp.asarray(ZC0).at[:, jnp.asarray(_CI)].set(col)
+
+
+def met(z, c=C_START):
+    zc = np.asarray(zc_of(jnp.asarray(c)))
+    q = [nw.quantities(nw.two_port(zz, f * 1e9, t), f * 1e9) for zz, f, t in zip(z, FREQ, zc)]
+    return nw.band_metrics({ch: dict(zip(KS, q[7 * i:7 * i + 7])) for i, ch in enumerate(nw.CHANNELS)})
+
+
+def view(zz, zc):
+    """From the 21-port Z and the terminations at the 21 frequencies: Z at the intrinsic drain and power at the load per A^2 (channels x f0..7f0), loss
+    at f0 per channel."""
+    m = jax.vmap(nw.two_port)(zz, FJ, zc)
     zp, vi, loss, pl = jax.vmap(nw.quantities_j)(m, FJ)
     return vi.reshape(3, 7), pl.reshape(3, 7), loss.reshape(3, 7)[:, 0]
 
 
-def input_view(zz):
-    """Input stage from the 21-port Z at the 21 frequencies: |Gamma| at RF_OUT and match loss at f0 of each channel (design case), the drive [W] at
-    915 MHz for the design and the hot case, and at every frequency the loop of the GRF2013's output and the final's input, |S22_GRF| |S11| (bias point)."""
-    gam, _, loss, _, _ = jax.vmap(nw.input_j, in_axes=(0, 0, 0, None, None, None))(zz[jnp.array(I0)], FJ[jnp.array(I0)], ZC[jnp.array(I0)], CASE_D["c_in"], CASE_D["q1"], CASE_D["i1"])
-    drive = jnp.stack([nw.input_j(zz[0], FJ[0], ZC[0], **c)[3] for c in (CASE_D, CASE_H)])
-    loop = jnp.abs(jax.vmap(nw.stability_j, in_axes=(0, 0, 0, None, None))(zz, FJ, ZC, GM, GDS)[4]) * S22_GRF
+def input_view(zz, zc):
+    """Input stage from the 21-port Z and the terminations at the 21 frequencies: |Gamma| at RF_OUT and match loss at f0 of each channel (design case),
+    the drive [W] at 915 MHz for the design and the hot case, and at every frequency the loop of the GRF2013's output and the final's input,
+    |S22_GRF| |S11| (bias point)."""
+    i0 = jnp.array(I0)
+    gam, _, loss, _, _ = jax.vmap(nw.input_j, in_axes=(0, 0, 0, None, None, None))(zz[i0], FJ[i0], zc[i0], CASE_D["c_in"], CASE_D["q1"], CASE_D["i1"])
+    drive = jnp.stack([nw.input_j(zz[0], FJ[0], zc[0], **c)[3] for c in (CASE_D, CASE_H)])
+    loop = jnp.abs(jax.vmap(nw.stability_j, in_axes=(0, 0, 0, None, None))(zz, FJ, zc, GM, GDS)[4]) * S22_GRF
     return gam, loss, drive, loop
 
 
-def evaluate(zz, margin):
+def evaluate(zz, zc, margin):
     """Conditions as margins (>= 0 when met; 1 = clearly wrong, as in the violation measure), the objective [mW] and the drain's operating points.
     The conditions are those of output_network_printed.py: guard rails (reflection 0.10 on each channel, |Z(2f)| 0.1 R_L and |Z(3f)| 3 R_L at 915 MHz),
     the mask with the assumed harmonic currents and with the balance's own, the sizing case inside the 6 V gate rating, the drive at or below the
-    design program's limit, the drain efficiency at or above the budget's break-even; and the input stage (input_view): |Gamma| at RF_OUT, match loss,
-    drive margin, the loop of the driver's output and the final's input below 1. margin [dB] is asked of every harmonic."""
-    vi, pl, loss = view(zz)
-    gam, mloss, drive, loop = input_view(zz)
+    design program's limit, the drain efficiency at or above the budget's break-even; the network loss at 915 MHz at or below the budget's
+    (epc2038_sizing.LOSS_DB, the row analyse.py judges); and the input stage (input_view): |Gamma| at RF_OUT, match loss, drive margin, the loop of
+    the driver's output and the final's input below 1. margin [dB] is asked of every harmonic."""
+    vi, pl, loss = view(zz, zc)
+    gam, mloss, drive, loop = input_view(zz, zc)
     op = jax.vmap(hb._point, in_axes=(0, 0, 0, None))(vi, pl, net._HB_P, hb.U0)
     n = len(net.SIZING_CASES)
     rail = jax.vmap(hb._point, in_axes=(0, 0, 0, None))(jnp.tile(vi, (n, 1)), jnp.tile(pl, (n, 1)), net._RAIL_P, hb.U0)
@@ -204,7 +241,7 @@ def evaluate(zz, margin):
     clamp = jnp.minimum(1.0, (jnp.abs(vi[:, :1]) / 3) / (IK * jnp.abs(vi[:, 1:])))
     hd = 20 * jnp.log10(IK * clamp) + 10 * jnp.log10(pl[:, 1:] / pl[:, :1])
     z2, z3 = net.Z2_MAX * net.R_L, net.Z3_MIN * net.R_L
-    m = jnp.concatenate([(net.G_MAX - refl) / 0.1, jnp.stack([(z2 - jnp.abs(vi[0, 1])) / z2, jnp.log2(jnp.abs(vi[0, 2]) / z3)]),
+    m = jnp.concatenate([(net.G_MAX - refl) / 0.1, jnp.stack([(z2 - jnp.abs(vi[0, 1])) / z2, jnp.log2(jnp.abs(vi[0, 2]) / z3), (net.LOSS_DB - loss[0]) / 0.1]),
                          ((LIMS - margin - hd) / 3).ravel(), ((LIMS - margin - op["hd"]) / 3).ravel(), 10 * jnp.log10(rail["p_load"] / net.P_ANT_MIN) / 0.3,
                          10 * jnp.log10(DRIVE_MAX / op["drive"]) / 0.3, (op["eta_d"] - net.ETA_D_MIN) / 0.01,
                          (inp.GAMMA_MAX - gam) / 0.1, (inp.LOSS_LIMIT_DB - mloss) / 0.1, (OP1 - 10 * jnp.log10(drive * 1e3)) / 0.3, (1 - loop) / 0.2])
@@ -213,71 +250,129 @@ def evaluate(zz, margin):
 
 _evaluate = jax.jit(evaluate)
 lin = lambda z, dz, p: z + jnp.einsum("p,kpij->kij", p, dz)
-_obj = jax.jit(jax.value_and_grad(lambda p, z, dz: evaluate(lin(z, dz, p), MARGIN)[1]))
-_con = jax.jit(lambda p, z, dz: evaluate(lin(z, dz, p), MARGIN)[0])
-_conj = jax.jit(jax.jacfwd(lambda p, z, dz: evaluate(lin(z, dz, p), MARGIN)[0]))
+model = lambda x, z, dz: evaluate(lin(z, dz, x[:N]), zc_of(caps(x)), MARGIN)
+_fgc = jax.jit(lambda x, z, dz: (lambda r: (r[0][0], r[1], r[0][1]))(jax.value_and_grad(lambda x_: model(x_, z, dz)[1::-1], has_aux=True)(x)))   # objective [mW], its gradient, conditions: one balance
+_conj = jax.jit(jax.jacfwd(lambda x, z, dz: model(x, z, dz)[0]))
+_short = jax.jit(jax.value_and_grad(lambda x, z, dz: jnp.sum(jnp.minimum(model(x, z, dz)[0], 0.0) ** 2)))
 
 
 ADOPT_TOL = 1e-4                                                                  # violation counted as none: 0.003 dB of drive or of load power, 0.01 point of efficiency
 
 
-def conditions(z, margin=0.0):
-    """Margins, power from the cell [mW] and operating points for the 21-port Z (21 frequencies); None if the harmonic balance has no solution there
-    (+28.0 dBm out of reach of the network: a linear model far from its start can give such a Z)."""
-    m, cell, op, res = _evaluate(jnp.asarray(z), margin)
+def conditions(z, c=C_START, margin=0.0):
+    """Margins, power from the cell [mW] and operating points for the 21-port Z (21 frequencies) with the capacitor values c [pF]; None if the harmonic
+    balance has no solution there (+28.0 dBm out of reach of the network: a linear model far from its start can give such a Z)."""
+    m, cell, op, res = _evaluate(jnp.asarray(z), zc_of(jnp.asarray(c)), margin)
     if not float(res) < hb.TOL_A:
         return None
     return np.asarray(m), float(cell), jax.tree_util.tree_map(np.asarray, op)
 
 
-def violation(z):
+def violation(z, c=C_START):
     """Sum of squared violations of the conditions (no margin), and by group; nan if the balance has no solution there."""
-    c = conditions(z)
-    if c is None:
+    q = conditions(z, c)
+    if q is None:
         return float("nan"), {gr: float("nan") for gr in GROUPS}
-    v = np.minimum(c[0], 0.0) ** 2
-    return float(v.sum()), {gr: float(sum(q for c_, q in zip(COND, v) if c_.rsplit(" ", 2)[0] == gr or c_ == gr)) for gr in GROUPS}
+    v = np.minimum(q[0], 0.0) ** 2
+    return float(v.sum()), {gr: float(sum(s for c_, s in zip(COND, v) if c_.rsplit(" ", 2)[0] == gr or c_ == gr)) for gr in GROUPS}
 
 
-def step(z, dz, lo=None, hi=None, start=None):
-    """The step: least power from the cell (the design program's objective), Z linear in the unknowns, subject to the conditions with MARGIN on every
-    harmonic; SLSQP with the exact gradient and Jacobian through the circuit and the harmonic balance (JAX). Without lo, hi: inside +-TRUST only
-    (where the optimum lies). With them: inside the ranges, and with all unknowns together inside the clearance check and the outline; the ranges hold
-    for one unknown alone, so if the step fails that check the ranges on the side it moved are drawn in to 0.8 of it and the step is made again.
-    start: the start of the optimiser (the step without bounds moved into the ranges)."""
+def step(z, dz, lo=None, hi=None, start=None, fixed=None):
+    """The step: least power from the cell (the design program's objective), Z linear in the lengths, the parts exact, subject to the conditions with
+    MARGIN on every harmonic; SLSQP with the exact gradient and Jacobian through the parts, the circuit and the harmonic balance (JAX). Unknowns x: the
+    lengths [mm], then ln(c / C_START) of each capacitor, inside the design programs' bounds. Without lo, hi (ranges of the lengths): the lengths inside
+    +-TRUST only (where the optimum lies). With them: inside the ranges, and with all lengths together inside the clearance check and the outline; the
+    ranges hold for one unknown alone, so if the step fails that check the ranges of the lengths on the side they moved are drawn in to 0.8 of it and the
+    step is made again. Each try: L-BFGS-B to the least squared shortfall of the conditions (it stays at the start if that meets them), then SLSQP to
+    the least power from there; SLSQP's point is kept unless it falls short of the conditions by more than the first. fixed: {capacitor index: value [pF]} held. start: the start of the optimiser (default the stored design).
+    Returns the unknowns and the ranges of the lengths as drawn in (lo, hi unchanged if the first step passed the layout check)."""
     z, dz = jnp.asarray(z), jnp.asarray(dz)
     bounded = lo is not None
-    lo_, hi_ = (np.array(lo, float), np.array(hi, float)) if bounded else (np.full(N, -TRUST), np.full(N, TRUST))
-    x0 = np.zeros(N) if start is None else np.array(start, float)
+    lo_ = np.r_[np.array(lo, float) if bounded else np.full(N, -TRUST), np.log(C_LO / C_START)]
+    hi_ = np.r_[np.array(hi, float) if bounded else np.full(N, TRUST), np.log(C_HI / C_START)]
+    for i, v in (fixed or {}).items():
+        lo_[N + i] = hi_[N + i] = math.log(v / C_START[i])
+    x0 = np.zeros(N + NC) if start is None else np.array(start, float)
 
-    def f(p):
-        v, g = _obj(jnp.asarray(p), z, dz)
-        return float(v) * 1e-3, np.asarray(g) * 1e-3                     # in W: steps of the size of the conditions
-    con = lambda p: np.asarray(_con(jnp.asarray(p), z, dz))
-    conj = lambda p: np.asarray(_conj(jnp.asarray(p), z, dz))
+    memo = {}
 
-    def short(p):                                                         # squared shortfall of the conditions with MARGIN, and its exact gradient
-        c = np.minimum(con(p), 0.0)
-        return float(c @ c), 2 * c @ conj(p)
+    def fgc(x):                                                           # objective, gradient and conditions at x: one evaluation for SLSQP's f and con
+        k = x.tobytes()
+        if k not in memo:
+            memo.clear()
+            v, g, c = _fgc(jnp.asarray(x), z, dz)
+            memo[k] = (float(v) * 1e-3, np.asarray(g) * 1e-3, np.asarray(c))     # in W: steps of the size of the conditions
+        return memo[k]
+    f = lambda x: fgc(x)[:2]
+    con = lambda x: fgc(x)[2]
+    conj = lambda x: np.asarray(_conj(jnp.asarray(x), z, dz))
+
+    def short(x):                                                         # squared shortfall of the conditions with MARGIN, and its exact gradient
+        v, g = _short(jnp.asarray(x), z, dz)
+        return float(v), np.asarray(g)
+
+    def near_enough(intermediate_result):                                 # the squared shortfall vanishes slowly near zero: a hundredth of ADOPT_TOL is
+        if intermediate_result.fun < 0.01 * ADOPT_TOL:                     # close enough for SLSQP to start from
+            raise StopIteration
     for _ in range(8):
-        x0 = np.clip(x0, lo_ + 1e-9, hi_ - 1e-9)
-        r = minimize(f, x0, jac=True, method="SLSQP", bounds=list(zip(lo_, hi_)), options=dict(maxiter=300, ftol=1e-9),
+        x0 = np.where(lo_ == hi_, lo_, np.clip(x0, lo_ + 1e-9, hi_ - 1e-9))
+        # the least shortfall of the conditions inside the bounds (none if the start meets them), then the least power from there; if no point that meets
+        # every condition is found, the one with the least shortfall
+        q = minimize(short, x0, jac=True, method="L-BFGS-B", bounds=list(zip(lo_, hi_)), options=dict(maxiter=500), callback=near_enough).x
+        r = minimize(f, q, jac=True, method="SLSQP", bounds=list(zip(lo_, hi_)), options=dict(maxiter=300, ftol=1e-9),
                      constraints=[dict(type="ineq", fun=con, jac=conj)])
-        p = r.x
-        if not np.all(np.isfinite(con(p))) or short(p)[0] > ADOPT_TOL:
-            # no point that meets every condition was found: take the least shortfall inside the same bounds, then the least power from there
-            q = minimize(short, x0, jac=True, method="L-BFGS-B", bounds=list(zip(lo_, hi_)), options=dict(maxiter=500)).x
-            r2 = minimize(f, q, jac=True, method="SLSQP", bounds=list(zip(lo_, hi_)), options=dict(maxiter=300, ftol=1e-9),
-                          constraints=[dict(type="ineq", fun=con, jac=conj)])
-            p = r2.x if np.all(np.isfinite(con(r2.x))) and short(r2.x)[0] <= short(q)[0] else q
+        x = r.x if np.all(np.isfinite(con(r.x))) and short(r.x)[0] <= max(short(q)[0], ADOPT_TOL) else q
         if not bounded:
-            return p
-        _, bad, _, fits = geometry(p)
+            return x, lo_[:N], hi_[:N]
+        _, bad, _, fits = geometry(x[:N])
         if not bad and fits:
-            return p
-        hi_, lo_ = np.where(p > 0, np.minimum(hi_, 0.8 * p), hi_), np.where(p < 0, np.maximum(lo_, 0.8 * p), lo_)
-        x0 = 0.8 * p
-    return p
+            return x, lo_[:N], hi_[:N]
+        p = x[:N]
+        hi_[:N], lo_[:N] = np.where(p > 0, np.minimum(hi_[:N], 0.8 * p), hi_[:N]), np.where(p < 0, np.maximum(lo_[:N], 0.8 * p), lo_[:N])
+        x0 = np.r_[0.8 * p, x[N:]]
+    return x, lo_[:N], hi_[:N]
+
+
+def rank(x, z, dz):
+    """(shortfall of the conditions with MARGIN, counted as none below ADOPT_TOL; power from the cell [mW]) at x: the order of two steps."""
+    v, _, c = _fgc(jnp.asarray(x), jnp.asarray(z), jnp.asarray(dz))
+    s = float(np.sum(np.minimum(np.asarray(c), 0.0) ** 2))
+    return (s if s > ADOPT_TOL else 0.0, float(v))
+
+
+def snap(z, dz, x, lo, hi):
+    """Standard values, one capacitor at a time (the only list scan, src/CLAUDE.md rule 2; as input_stage.snap_caps): the capacitor nearest to a value
+    of its STOCK is fixed first, at its nearest stocked value, with every remaining unknown (the lengths inside their ranges, the capacitors not yet
+    fixed) re-optimised by step(), Z still linear in the lengths; if that does not meet every condition, the stocked value on the other side is tried
+    too and the better by rank() is kept. lo, hi: the ranges of the lengths as the step before drew them in, carried on from step to step.
+    Returns the unknowns and the choices [(name, continuous value, value taken)]."""
+    x, fixed, log = np.array(x, float), {}, []
+    while len(fixed) < NC:
+        c = np.asarray(caps(jnp.asarray(x)))
+        dist = lambda j: min(abs(math.log(v / c[j])) for v in STOCK[CAPS[j]])
+        i = min((j for j in range(NC) if j not in fixed), key=dist)
+        st = STOCK[CAPS[i]]
+        pair = {max([v for v in st if v <= c[i]], default=st[0]), min([v for v in st if v >= c[i]], default=st[-1])}
+        best = None
+        for v in sorted(pair, key=lambda v: abs(math.log(v / c[i]))):        # the nearest stocked value, else its other neighbour as well
+            trial, lo_, hi_ = step(z, dz, lo, hi, start=x, fixed={**fixed, i: v})
+            r = rank(trial, z, dz)
+            if best is None or r < best[0]:
+                best = (r, trial, v, lo_, hi_)
+            if r[0] == 0.0:
+                break
+        fixed[i], x, lo, hi = best[2], best[1], best[3], best[4]
+        log.append((CAPS[i], float(c[i]), best[2]))
+    return x, log
+
+
+def plan(z, dz, lo, hi):
+    """The whole step on a solved Z and its gradient: the step without bounds (capacitors continuous), the step inside the ranges (capacitors continuous,
+    from the first), and the step with standard capacitors (snap, from the second). Returns the three unknown vectors and snap's choices."""
+    xu = step(z, dz)[0]
+    xc, lo_, hi_ = step(z, dz, lo, hi, start=xu)
+    xs, log = snap(z, dz, xc, lo_, hi_)
+    return xu, xc, xs, log
 
 
 def ranges():
@@ -345,14 +440,14 @@ def picture(lay0, lay, p, bad, size, fname):
 
 
 def efficiency_rows(zs):
-    """The objective and the drain for each solved or predicted Z: power from the cell (mean of the channels), and per channel drain efficiency,
+    """The objective and the drain for each solved or predicted Z with its capacitor values (zs: name, Z, values): power from the cell (mean of the channels), and per channel drain efficiency,
     drive, power at the load at 6 V gate in the sizing case."""
     out = []
     say(f"\nEfficiency (drain_hb.py, typical part, 8.28 V, 25 C, +28.0 dBm at the load; floor {net.ETA_D_MIN*100:.2f} %, drive limit "
         + ", ".join(f"{float(q)*1e3:.2f}" for q in DRIVE_MAX) + " mW), channels " + ", ".join(CH))
     say(f"  {'':34s}  from the cell   drain efficiency %       drive mW               load power at 6 V gate, sizing case, dB over +28.0 dBm")
-    for name, q in zs:
-        c = conditions(q)
+    for name, q, cv in zs:
+        c = conditions(q, cv)
         if c is None:
             out.append(dict(row=name, cell_mw=float("nan")))
             say(f"  {name:34s}  no harmonic balance there (+28.0 dBm out of reach)")
@@ -366,12 +461,12 @@ def efficiency_rows(zs):
 
 
 def input_table(zs):
-    """The input stage for each solved or predicted Z: |Gamma| at RF_OUT and match loss per channel, drive margin, the largest loop of the driver's
+    """The input stage for each solved or predicted Z with its capacitor values (zs: name, Z, values): |Gamma| at RF_OUT and match loss per channel, drive margin, the largest loop of the driver's
     output and the final's input at the 21 frequencies."""
     say(f"\nInput stage (network.input_j; limits |Gamma| {inp.GAMMA_MAX}, match loss {inp.LOSS_LIMIT_DB} dB, drive margin >= 0 dB, loop |S22 S11| < 1), channels " + ", ".join(CH))
     say(f"  {'':34s}  |Gamma| at RF_OUT        match loss dB           drive margin dB (design, hot)   largest loop")
-    for name, q in zs:
-        gam, loss, drive, loop = (np.asarray(v) for v in input_view(jnp.asarray(q)))
+    for name, q, cv in zs:
+        gam, loss, drive, loop = (np.asarray(v) for v in input_view(jnp.asarray(q), zc_of(jnp.asarray(cv))))
         say(f"  {name:34s}  " + " ".join(f"{v:6.3f}" for v in gam) + "    " + " ".join(f"{v:6.3f}" for v in loss) + "    "
             + " ".join(f"{float(o) - 10 * math.log10(d * 1e3):+6.2f}" for o, d in zip(OP1, drive)) + f"            {loop.max():6.3f}")
 
@@ -391,6 +486,27 @@ def table(rows):
     for name, r, c in rows:
         say(f"  {name:34s}" + "".join(f"{r[k][0]:11.4g}" for k in keys) + f"{c:11.3f}")
     say(f"  {'limit':34s}" + "".join(f"{rows[0][1][k][1]:11.4g}" for k in keys))
+
+
+def report(zs):
+    """Every condition for each solved or predicted Z with its capacitor values (zs: name, Z, values [pF]): stage 05, efficiency, input stage, and
+    the squared violations by group. Returns the rows (name, metrics, violation) and the efficiency rows."""
+    say("\nCapacitors (pF): " + ", ".join(CAPS))
+    for name, q, cv in zs:
+        say(f"  {name:34s}" + "".join(f"{v:8.3g}" for v in cv))
+    rows = [(name, met(q, cv), violation(q, cv)[0]) for name, q, cv in zs]
+    say("\nConditions (reflection at the die, |Z| at 2f and 3f in ohm, loss dB at 915 MHz, harmonics at the load dBc; harmonics the worst channel, assumed currents) "
+        "and the sum of squared violations")
+    table(rows)
+    eff = efficiency_rows(zs)
+    input_table(zs)
+    say("\nSquared violations by condition (1 = clearly wrong: reflection 0.1 over, |Z(2f)| 10 % over, |Z(3f)| a factor 2 short, the loss 0.1 dB over, a harmonic\n"
+        "3 dB over, the load power at 6 V gate or the drive 0.3 dB off, the drain efficiency 1 point under its floor; |Gamma| at RF_OUT 0.1 over, the match loss\n"
+        "0.1 dB over, the drive margin 0.3 dB short, the loop 0.2 over 1)")
+    say(f"  {'':34s}" + "".join(f"{k[:11]:>12s}" for k in GROUPS))
+    for name, q, cv in zs:
+        say(f"  {name:34s}" + "".join(f"{v:12.3f}" for v in violation(q, cv)[1].values()))
+    return rows, eff
 
 
 def main():
@@ -451,19 +567,18 @@ def main():
         say(f"  {n}: " + "  ".join(f"{k} {v:+.3g}" for k, v in sens[n].items()))
 
     lo, hi, why = ranges()
-    say("\nRange of each unknown (mm, change from the start point), and what ends it")
+    say("\nRange of each length (mm, change from the start point), and what ends it")
     for n, a, b, (wa, wb) in zip(NAMES.values(), lo, hi, why):
         say(f"  {n}: {a:+.3f} ({wa}) to {b:+.3f} ({wb})")
-    lin_ = lambda p: np.asarray(lin(jnp.asarray(z), jnp.asarray(dz), jnp.asarray(p)))
-    pu = step(z, dz)
-    cu = conditions(lin_(pu))
-    say(f"\nStep without bounds (inside +-{TRUST} mm): " + ", ".join(f"{n} {v:+.3f}" for n, v in zip(NAMES.values(), pu))
-        + (f"; predicted {cu[1]:.1f} mW from the cell (start {cell0:.1f} mW), violation {violation(lin_(pu))[0]:.3f}" if cu else "; no harmonic balance there")
-        + " (linear model, far from the design an extrapolation)")
-    p = step(z, dz, lo, hi, start=pu)
-    zp = lin_(p)
+    say("Capacitors (pF): " + ", ".join(f"{n} {c:g} ({a:g} to {b:g}; stock {', '.join(f'{v:g}' for v in STOCK[n])})" for n, c, a, b in zip(CAPS, C_START, C_LO, C_HI)))
+    xu, xc, xs, log = plan(z, dz, lo, hi)
+    p, cs = xs[:N], np.asarray(caps(jnp.asarray(xs)))
+    lin_ = lambda q: np.asarray(lin(jnp.asarray(z), jnp.asarray(dz), jnp.asarray(q)))
+    say(f"\nStep without bounds (lengths inside +-{TRUST} mm, capacitors continuous): " + steps_line(xu) + " (linear model, far from the design an extrapolation)")
+    say("Step inside the ranges, capacitors continuous: " + steps_line(xc))
+    say("Standard capacitors, one at a time: " + "; ".join(f"{n} {a:.3f} -> {b:g} pF" for n, a, b in log))
     at = [n for n, v, a, b in zip(NAMES.values(), p, lo, hi) if min(v - a, b - v) < 2e-3]
-    say("Step taken, inside the ranges (mm): " + ", ".join(f"{n} {v:+.3f}" for n, v in zip(NAMES.values(), p)) + "; at the end of its range: " + (", ".join(at) or "none"))
+    say("Step taken: " + steps_line(xs) + "; length at the end of its range: " + (", ".join(at) or "none"))
     lay, bad, size, fits = geometry(p)
     say(f"Geometry at the step: clearance at {net.MIN} mm " + ("no violation" if not bad else "VIOLATION: " + "; ".join(f"{a} -- {b} {d:.3f} mm" for a, b, d in bad))
         + f"; stage 05 {size[0][0]:.2f} x {size[0][1]:.2f} mm, both stages {size[1][0]:.2f} x {size[1][1]:.2f} mm "
@@ -497,32 +612,35 @@ def main():
     em.adapt(m2, lay2, run, lengths)
     s2 = fem.stored_solve(run, "solution at the step, 21 frequencies", m2, FREQ, lengths, em.model_code(), order=em.ORDER)
     say(f"  {m2.mesh.ne} tetrahedra, {s2['ndof']} unknowns")
-    zs = [("start point", z), (f"{frac:.2f} of the step, predicted", lin_(frac * p)), (f"{frac:.2f} of the step, moved mesh", zm), ("step, predicted", zp),
-          ("step, mesh built and adapted", s2["z"]), ("step without bounds, predicted", lin_(pu))]
-    rows = [(name, met(q), violation(q)[0]) for name, q in zs]
-    say("\nConditions (reflection at the die, |Z| at 2f and 3f in ohm, loss dB, harmonics at the load dBc; harmonics the worst channel, assumed currents) and the sum of squared violations")
-    table(rows)
-    eff = efficiency_rows(zs)
-    input_table(zs)
-    say("\nSquared violations by condition (1 = clearly wrong: reflection 0.1 over, |Z(2f)| 10 % over, |Z(3f)| a factor 2 short, a harmonic 3 dB over, the load power at 6 V gate\n"
-        "or the drive 0.3 dB off, the drain efficiency 1 point under its floor; |Gamma| at RF_OUT 0.1 over, the match loss 0.1 dB over, the drive margin 0.3 dB short, the loop 0.2 over 1)")
-    say(f"  {'':34s}" + "".join(f"{k[:11]:>12s}" for k in GROUPS))
-    for name, q in zs:
-        say(f"  {name:34s}" + "".join(f"{v:12.3f}" for v in violation(q)[1].values()))
+    cu = np.asarray(caps(jnp.asarray(xu)))
+    zs = [("start point", z, C_START), (f"{frac:.2f} of the step, predicted", lin_(frac * p), cs), (f"{frac:.2f} of the step, moved mesh", zm, cs),
+          ("step, predicted", lin_(p), cs), ("step, mesh built and adapted", s2["z"], cs), ("step, capacitors continuous, predicted", lin_(xc[:N]), np.asarray(caps(jnp.asarray(xc)))),
+          ("step without bounds, predicted", lin_(xu[:N]), cu)]
+    rows, eff = report(zs)
     better = adopt((c0, cell0), (rows[4][2], eff[4]["cell_mw"]))
     if better:
         for path in set(TRIM.values()):
             json.dump({n: v for n, v in lengths.items() if TRIM[n] == path}, open(path, "w"), indent=1)
-    say("\n" + ("ADOPTED: the step is the stored design now (data/stage05_field_trim.json, data/input_stage_field_trim.json)" if better
-               else "NOT ADOPTED: the solved step is not better than the start point (violation first, then power from the cell)"))
+        json.dump({n: float(v) for n, v in zip(CAPS, cs)}, open(g.FIELD_PARTS, "w"), indent=1)
+    say("\n" + ("ADOPTED: the step is the stored design now (data/stage05_field_trim.json, data/input_stage_field_trim.json, data/final_stage_field_parts.json)"
+               if better else "NOT ADOPTED: the solved step is not better than the start point (violation first, then power from the cell)"))
     say(f"\nWhole run {time.time() - t0:.0f} s")
     run.finish()
     open(os.path.join(HERE, "results/lengths.txt"), "w").write("\n".join(LINES) + "\n")
     json.dump(dict(design_mm={n: BASE[k] for k, n in NAMES.items()}, start_mm=dict(zip(NAMES.values(), START.tolist())), point_mm=dict(zip(NAMES.values(), (START + p).tolist())),
                    range_mm={n: [a, b] for n, a, b in zip(NAMES.values(), lo.tolist(), hi.tolist())},
-                   step_without_bounds_mm=dict(zip(NAMES.values(), pu.tolist())), step_mm=dict(zip(NAMES.values(), p.tolist())), moved_fraction=frac, gradient_check=worst,
-                   effect_of_plus_0p1_mm=sens, metrics={nm: {k: v[0] for k, v in r.items()} for nm, r, c in rows}, violation={nm: c for nm, r, c in rows}, efficiency=eff,
-                   clearance_violations=bad, outline_mm=size, min_volume_ratio=ratio, seconds=T), open(os.path.join(HERE, "results/lengths.json"), "w"), indent=1)
+                   step_without_bounds_mm=dict(zip(NAMES.values(), xu[:N].tolist())), step_mm=dict(zip(NAMES.values(), p.tolist())),
+                   capacitors_pf=dict(start=dict(zip(CAPS, C_START.tolist())), without_bounds=dict(zip(CAPS, cu.tolist())),
+                                      continuous=dict(zip(CAPS, np.asarray(caps(jnp.asarray(xc))).tolist())), step=dict(zip(CAPS, cs.tolist())), order_of_rounding=log),
+                   moved_fraction=frac, gradient_check=worst, effect_of_plus_0p1_mm=sens, metrics={nm: {k: v[0] for k, v in r.items()} for nm, r, c in rows},
+                   violation={nm: c for nm, r, c in rows}, efficiency=eff, clearance_violations=bad, outline_mm=size, min_volume_ratio=ratio, seconds=T),
+              open(os.path.join(HERE, "results/lengths.json"), "w"), indent=1)
+
+
+def steps_line(x):
+    """The unknowns x as one line: the change of each length [mm], each capacitor's value [pF]."""
+    return (", ".join(f"{n} {v:+.3f}" for n, v in zip(NAMES.values(), x[:N])) + "; "
+            + ", ".join(f"{n} {v:.3f}" for n, v in zip(CAPS, np.asarray(caps(jnp.asarray(x))))) + " pF")
 
 
 if __name__ == "__main__":
