@@ -150,8 +150,11 @@ result, what is left) in the same commit as its work, and deletes it when the ta
    with J1 17.66 × 11.91 mm (stage 05 11.85 × 11.91): 2.66 mm over the width. `lengths.py` now counts the width over 15 mm as a shortfall
    (0.3 mm = 1) that the step reduces; only the T1 fold (−2 per mm, range to +0.28 mm at d80f09a1) and the gate trace (+1 per mm) move it,
    about 0.6 mm at most, so the width will stay over 15 mm after the step: the owner decides how the rest is found. Pictures posted (layout,
-   3D); field.py at geometry ff03deac started 19 December 2026 (nice 19, background). Left: lengths.py (check of the step, next step) and
-   analyse.py on that field, input_diagnosis.py and final_stage_drive.py after them, the next solves (≤ 2 more), stock checks and
+   3D). Solve 1 (geometry ff03deac, 40.8 min, 38 GB peak): adaption not converged (remaining error 27.5) and GRADIENT CHECK FAIL (up to
+   9.3 %): its P2 sheets were slanted across the pad gap and fem's port voltage was wrong for them (Z(P2,P2) −j4749 Ω on the start mesh against
+   −j205 Ω for a vertical sheet); P2 is now two rectangles across the 0.1 mm where the pads face each other (−j205 Ω, as the vertical sheet).
+   Solve 2 at geometry 40d83d41 started 19 December 2026 (nice 19, background). Left: lengths.py (check of the step, next step) and
+   analyse.py on that field, input_diagnosis.py and final_stage_drive.py after them, the next solve (≤ 1 more), stock checks and
    cap0402_sheet.py for C3 2.2 / C4 1.8 / 47 pF sites, `input_stage.py` with the calibrated gate model (redesigns copper) and its figures
    (INPUT_STAGE.md drive table, PRD 07 hot margin +1.38 dB, input_stage.json), `test_step.py` / `test_snap.py` over 45 s with the stored step.
 
