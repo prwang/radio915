@@ -15,9 +15,9 @@
 | Frequency accuracy | Stratum 4 or better (±32 ppm); ≈ ±8 ppm after 10 years (26 MHz TCXO ±2.5 ppm) | requirement |
 | Modulation | O-QPSK, half-sine pulses (constant envelope = MSK), 1 Mchip/s default, 2 Mchip/s option | requirement |
 | Payload | Packets from a separate video MCU over SPI (PRD 07 §1.1). Video capture, codec and the video MCU are outside this package | requirement |
-| Supply | One Li-ion cell, 3.0–4.2 V. A TI TPS63070 buck-boost VRM set to 8.28 V (8.05–8.68 V with tolerance; its output range ends at 9 V) feeds the final | requirement; `epc2038_sizing.py`, `vrm_spec.py` |
-| Output | +28.0 dBm at the design drive, set per unit (stage 07); the final saturates near +29.0 dBm at 8.28 V and +29.4 dBm at 8.68 V if fully driven | `final_stage_drive.py`, `epc2038_sizing.py` |
-| Efficiency target | Battery-to-RF ≥ 50 %, MCU excluded. Design point (EPC2038 typical curves, board 25 °C, output-network allowance 0.25 dB): 50.9 % at a 3.7 V cell and 50.1 % at 3.0 V, with overhead 236 mW, drain efficiency 75.5 % and the VRM at 88.2 / 86.5 % (read from TI's curve). It needs η_d × η_VRM ≥ 65.1 %. At a 60 °C board: 49.0–50.3 %. With the output network's computed loss of 0.21 dB: 51.3 % and 50.5 % | `efficiency_budget.py`, `final_stage_drive.py` |
+| Supply | One Li-ion cell, 3.0–4.2 V. A TI TPS63070 buck-boost in forced PWM, set to 8.643 V by a 100 kΩ / 10.2 kΩ 0.1 % divider (8.541–8.745 V with tolerance, 255 mV below the 9 V end of its output range), feeds the final (V_PA). A second TPS63070 in power-save mode makes +3.3 V RF (3.328 V) for the driver, the LO stage and the three 2.8 V LDOs | requirement; `epc2038_sizing.py`, `vrm_spec.py` |
+| Output | +28.0 dBm at the design drive, set per unit (stage 07). The load (R_L = 56.5 Ω) gives +28.0 dBm at 8.54 V with the maximum RDS(on). At 8.64 V the harmonic balance gives +28.88 dBm at ±2.8 V of gate swing; the output across the V_PA window with the driver at its highest current is task 06-SIM-4 | `epc2038_sizing.py`, `final_stage_drive.py` |
+| Efficiency target | Battery-to-RF ≥ 50 % (SYS-3), MCU excluded: the judged figure of the design. The output network design holds it on each channel: 51.90 / 50.81 / 52.28 % at 915 / 902 / 928 MHz (typical part, 8.64 V, board 25 °C; `output_network_printed.py`). Budget at the design point (EPC2038 typical curves into an idealised network, output-network allowance 0.25 dB): 50.6 % at a 3.7 V cell and 50.4 % at 3.0 V, with overhead 250 mW (driver at 24.1 mA), drain efficiency 77.9 % and the V_PA converter at 86.0 / 85.5 % (forced PWM, read from TI's curve); it needs η_d × η_VRM ≥ 66.0 %. At a 60 °C board with the driver at 24.1 mA: 50.0–50.4 %. The output network's loss (0.270 dB computed) is a reported result: with it the design point is 50.4 % and 50.2 % | `efficiency_budget.py`, `final_stage_drive.py`, `output_network_printed.py` |
 | Regulatory | FCC 15.247 (DTS): 6 dB BW ≥ 500 kHz, ≤ +30 dBm, PSD ≤ 8 dBm/3 kHz; harmonics ≤ −41 dBm EIRP | `fcc_psd.py` |
 
 ### Signal chain and level plan (dBm)
@@ -25,14 +25,14 @@
 | Stage | PRD | In | Out | Rail |
 |---|---|---|---|---|
 | TCXO + ADF4106 PLL + loop filter | 01 | — | — | +2.8 V SYN; charge pump on +5.0 V VP (LDO from V_PA) |
-| Colpitts VCO + cascode buffer + LO stage (Mini-Circuits SAV-541+ ×4; varactor MACOM MAVR-001350) | 02 | — | +13 (LO), −7 (PLL tap) | +2.8 V VCO, +3.0 V RF |
+| Colpitts VCO + cascode buffer + LO stage (Mini-Circuits SAV-541+ ×4; varactor MACOM MAVR-001350) | 02 | — | +13 (LO), −7 (PLL tap) | +2.8 V VCO, +3.3 V RF |
 | 90° hybrid + 2 × level-10 diode mixers + Wilkinson | 03 | +12.8 LO | −1.5 | passive |
-| SAW → driver (one Guerrilla RF GRF2013 gain block, no pre-driver) | 04 | −1.5 | +14.1 (+13.4 to +15.4 over temperature) | +3.0 V RF |
-| Final: one EPC2038 eGaN FET die (0.9 mm), class F; output network of three printed loops, one printed trace and five C0G 0402 capacitors (no wound or chip inductor), inside 12 × 12 mm | 05 | +14.1 (+13.4 to +15.4) | +28.0 at antenna (set by the drive) | V_PA (VRM) |
-| TPS63070 VRM, buck, LDOs, bias | 06 | — | — | — |
+| SAW → driver (one Guerrilla RF GRF2013 gain block at 24.1 mA, no pre-driver) | 04 | −1.5 | +14.0 at 915 MHz (+13.9 to +14.3 over the channels); up to +15.6 at a 60 °C board and the lowest V_PA | +3.3 V RF |
+| Final: one EPC2038 eGaN FET die (0.9 mm), class F; output network of three printed loops, one folded printed trace and five C0G 0402 capacitors (no wound or chip inductor), inside 12 × 12 mm | 05 | +14.0 (+13.9 to +15.6) | +28.0 at antenna (set by the drive) | V_PA |
+| Two TPS63070 converters (V_PA in forced PWM, +3.3 V RF in power save), LDOs, bias | 06 | — | — | — |
 | STM32G431C6T6 firmware: packet input from the video MCU, I/Q DAC, scrambler, PLL, sequencing | 07 | — | — | +2.8 V DIG |
 
-Efficiency is the priority. Every decision in stage 05 is judged by drain efficiency at the intrinsic device, and the VRM carries only the final's drain current (plus 0.5 mA for the charge-pump supply).
+Efficiency is the priority. Every decision in stages 04 and 05 is judged by the power drawn from the cell for +28.0 dBm (battery-to-RF efficiency, SYS-3), and the V_PA converter carries only the final's drain current (plus about 1 mA for the charge-pump supply).
 
 ---
 
@@ -160,8 +160,8 @@ Mesh and physics defaults:
 
 | ID | Criterion | Target |
 |---|---|---|
-| SYS-1 | Output at the antenna port, V_PA at its minimum, 915 MHz | ≥ +28.0 dBm |
-| SYS-2 | Output at V_PA maximum (8.68 V), typical curves, driver at its 40 mA limit | ≤ +29.4 dBm |
+| SYS-1 | Output at the antenna port, V_PA at its minimum (8.54 V), 915 MHz | ≥ +28.0 dBm |
+| SYS-2 | Output at V_PA maximum (8.75 V), typical curves, driver at 40 mA (its hot setting) | Open: the figure and its limit come from task 06-SIM-4 |
 | SYS-3 | Battery-to-RF efficiency, all converters included, cell 3.0–4.2 V | ≥ 50 % |
 | SYS-4 | Carrier accuracy at 25 °C | ≤ ±3 ppm |
 | SYS-5 | Harmonics 2f–7f conducted | ≤ −69 dBc |
