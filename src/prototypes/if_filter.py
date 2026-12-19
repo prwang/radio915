@@ -9,9 +9,11 @@ Inductors, from the Coilcraft data sheets:
   (Coilcraft product page 0603CS-R10, read 18 December 2026).
 Model of each: loss resistance from the minimum Q at its test frequency, scaled with the square root of frequency (skin effect) and never
 below the DC resistance, in series with L; across both, the capacitance that sets the self-resonance. Capacitors C0G, lossless.
-Buffer, 74LVC1G34 on the +3.3 V RF rail (rated 1.65-5.5 V). Its output resistance is the mean of the high and low side, from the Nexperia
-data sheet Rev. 7, Table 7, row VCC 3.0 V (the row nearest below 3.3 V; the table has none at 3.3 V, and the output resistance falls as VCC
-rises, so the 3.0 V row is the conservative one): VOH 2.62 V typical, 2.3 V minimum at -24 mA; VOL 0.33 V typical, 0.55 V maximum at 24 mA.
+Buffer, 74LVC1G34 on the +3.3 V RF rail. Its output resistance is the mean of the high and low side, from the Nexperia data sheet Rev. 7,
+Table 7, VCC 3.0 V row (as read for PRD 03): VOH 2.62 V typical, 2.3 V minimum at -24 mA; VOL 0.33 V typical, 0.55 V maximum at 24 mA. The
+Nexperia data sheet could not be opened from this machine to read its 3.3 V figures (PRD 03 task 03-DAT-3). TI's data sheet of the same
+function (SN74LVC1G34, SCES519O) gives 1.65-5.5 V of supply, output rows at 3 V and 4.5 V only, and a smaller drop per mA at 4.5 V than at
+3 V: the 3.0 V row is taken for 3.3 V.
 Its 15 MHz fundamental: the stored patterns at amplitude 1.0 held one bit at 78 Mbit/s, 3.3 V x 1/2 x sinc(15/78). No series resistor.
 Mixer IF port: 50 ohm here; diode_ring.py drives the real ring.
 Reported against the 4 MHz wide second-order Butterworth band-pass at 15 MHz (shape error from 6 to 30 MHz), with both resonances.

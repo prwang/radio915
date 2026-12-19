@@ -14,7 +14,7 @@
 | `RP_04_IN` | From stage 03 `RP_03_RF`, 50 Ω, to FL1 | −1.6 dBm typical; −2.3 dBm with the IF buffer at its data-sheet limits (PRD 03 §2.3) |
 | `RP_04_SAW_OUT` | FL2 output pad = driver input | −5.60 dBm typical (two SAWs at 2.0 dB; `results/digital_if_chain.json`, read by `efficiency_budget.py`); −8.30 dBm with the buffer at its limits and both SAWs at their 3.0 dB maximum (information, `src/CLAUDE.md` rule 4) |
 | `RP_04_OUT` | GRF2013 RF_OUT pin into the stage-05 input network (PRD 05 §4.1), |Γ| ≤ 0.10 against 50 Ω over 902–928 MHz | +13.96 / +13.93 / +14.29 dBm at 915 / 902 / 928 MHz at the design point (24.90 / 24.73 / 26.88 mW); 31.1–36.0 mW with the board at 60 °C and V_PA at 8.54 V (reported); set per unit, with a temperature term |
-| Rails | +3.3 V RF through L_D, the printed shunt loop of the stage-05 input network | quiescent current set by `DRV_TRIM`, range 20–56 mA; its value is task 04-SIM-2 |
+| Rails | +3.3 V RF through L_D, the printed shunt loop of the stage-05 input network | quiescent current set by `DRV_TRIM`, range 20–56 mA: 24.1 mA at the design point (`results/output_network_printed.json`) and 40 mA hot (`input_stage.py`); at these currents the gain needed is not reached (task 04-SIM-2) |
 | `PA_EN` | Enables U8 through its VENABLE pin (stage 06/07) | logic; below 0.2 V is off |
 | `DRV_TRIM` | MCU DAC (stage 07) → series resistor → U8 VENABLE: sets the quiescent current, and with it the gain and compression point of the driver and the output power of the transmitter | 20–56 mA |
 
@@ -78,7 +78,7 @@ What the chain costs the system (`results/efficiency_budget.txt`; driver at 24.1
 | Board 60 °C | 29.4 mW | −0.14 dB | 50.1 / 50.3 / 50.5 % |
 | Board 60 °C, V_PA 8.54 V | 31.0 mW | −0.38 dB | 50.4 / 50.6 / 50.8 % |
 
-Overhead against the driver's current: 233 / 251 / 268 / 304 / 361 mW at 20 / 25 / 30 / 40 / 56 mA (`efficiency_budget.txt` section 3); the hot cases need more current than 24.1 mA for their OP1dB margin, and their battery-to-RF figure is task 06-SIM-5.
+Overhead against the driver's current: 233 / 251 / 268 / 304 / 361 mW at 20 / 25 / 30 / 40 / 56 mA (`efficiency_budget.txt` section 3). The hot rows show the OP1dB margin at 24.1 mA; the firmware runs those cases at 40 mA (OP1dB 16.21 dBm, `input_stage.py` margin +1.38 dB), where the overhead is 304 mW, and their battery-to-RF figure is task 06-SIM-5.
 
 ## 4. Tasks
 
@@ -96,7 +96,7 @@ No harmonic-balance task: there is no nonlinear model for this part, and the sta
 |---|---|---|
 | 04-1 | Compressed gain at 902 / 915 / 928 MHz, 3.3 V, into 50 Ω (driver coupon), at the design drive, at the current of 04-SIM-2 | ≥ 19.53 / 19.56 / 19.89 dB (the gain needed from −5.60 dBm) |
 | 04-2 | OP1dB at 915 MHz, 3.3 V, into 50 Ω (driver coupon) | ≥ the drive (+14.29 dBm at 928 MHz) at the current of 04-SIM-2 |
-| 04-3 | +3.3 V RF current of U8 | the current of 04-SIM-2, inside 20–56 mA (`DRV_TRIM`) |
+| 04-3 | +3.3 V RF current of U8 | 24.1 mA at the design point, 40 mA hot, inside 20–56 mA (`DRV_TRIM`); both are set again by task 04-SIM-2 |
 | 04-4 | Stability with FL2 and the stage-05 input network, 10 MHz–10 GHz, 15–70 mA | \|Γ_in\| < 1 for any passive source (`input_stage.py`: largest 0.943); loop of the driver's output and the final's input below 1 |
 | 04-5 | Rejection of the two SAWs after layout, 1830 / 2745 MHz and 928–1240 MHz | within 5 dB of the product of the datasheet responses |
 | 04-6 | Parts | Active and in stock at two distributors on the release date (00 §4.3) |
