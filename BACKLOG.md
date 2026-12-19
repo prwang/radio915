@@ -17,19 +17,19 @@ result, what is left) in the same commit as its work, and deletes it when the ta
    a7f41e9b (about 45–55 min), then `lengths.py` (check of the step) and `analyse.py`.
 5. **Mesh refinement stops at its unknowns cap** before its two-pass criterion (remaining error 0.8–1.3 tolerances at 3.3–3.6 M unknowns; the
    port-level goals of `field.py` behave the same, 0.95 at 3.34 M). Resolve before acceptance.
-6. **Front-end KiCad layout: narrower floorplan, then the between-stage routing** (state, `frontend-layout` c5cd99e: placed at 52.0 × 53.0 mm,
-   34 open connections (11 inside stages), 3 DRC clearance errors; U9 within 20 mm of the PLL and VCO, against PRD 01 §3.2 / PRD 06 §5, owner decides;
-   details in `src/pcb/README.md` on that branch; branch `frontend-layout`, worktree
-   /home/ubuntu/tx915_frontend, `src/pcb/`). Owner (19 December 2026), marked on `src/pcb/floorplan_owner.webp` (the board picture with the new
-   outline in blue): the board becomes as narrow as the blue box, about 57 % of today's width, same height. Inside it, left column top to bottom:
-   the VCO block (stage 02 with its shield can) rotated −90°, then the PLL (stage 01, U1 and its loop filter) rotated −90°, with the PLL tap and
-   LO path running to the mixer MX1 (green stroke). Top right: the +3.3 V RF converter U2 and its parts stay where they are ("keep 3.3 here
-   only"). The V_PA converter U9 and its parts (today right of U2, crossed out) move to the bottom middle ("+8.6 supply"). The PA block moves
-   left into the bottom right of the box, J1 brought to it. U11/U13/U15 are gone (item 23). MCU, mixer, SAWs and the IF filter stay roughly where
-   they are. Then route: 0 open connections inside stages, as few between stages as reachable; bridges 1206 (several tracks in one pad gap) or
-   0603/0805, each a stocked part with a parts-log row and screenshot (`src/CLAUDE.md` rule 11); L2 without tracks; dangling items are errors;
-   DRC 0, ERC 0, parity 0. DRV_TRIM_G / VG_FINAL wait for the PA block. Report the board size and the open connections by stage pair; post the
-   top-copper picture on the desktop (`DISPLAY=:10`, `src/env/post.py`, detached: it stays open); commit on the branch; update this item.
+6. **Front-end KiCad layout: blocks moved as rigid routed units, then only the links between them** (branch `frontend-layout`, worktree
+   /home/ubuntu/tx915_frontend, `src/pcb/`). State c5cd99e: owner's narrow floorplan (`src/pcb/floorplan_owner.webp`) placed at 52.0 × 53.0 mm,
+   34 open connections (11 inside stages), 3 DRC clearance errors. Cause (owner, 19 December 2026: "the route of the rotated and moved block, why
+   isn't that preserved? the routing should be easy"): `gen_board.py` / `routing.py` rebuild every track from the placement on each build, so moving
+   a block threw away its finished internal routing. Fix the method: (1) each stage block (01 PLL, 02 VCO with its can, 03 IF modulator and mixer,
+   04 SAWs, 06 converters and bias, 07 MCU) is a rigid unit: its footprints, tracks, vias and keep-outs in a local frame, taken from the last build
+   in which that stage had 0 open connections inside it (git history: before f9e5e4e) or routed once in its own frame; the build places each unit
+   with one rotation and one translation applied to all of it; a test checks that a unit's internal nets stay connected after the transform. (2) The
+   router then routes only the nets between units (and to the PA block's pads), with bridges as before (1206 or 0603/0805 zero-ohm, each stocked with
+   a parts-log row and screenshot, `src/CLAUDE.md` rule 11); L2 without tracks; dangling items are errors. (3) Floorplan as the owner drew it;
+   cell pads at the top right and the edge lanes as built. Open for the owner, do not decide: U9's 20 mm from the PLL and VCO (PRD 01 §3.2, PRD 06
+   §5); report its distance. Goal: 0 open inside units, the fewest between units, DRC 0, ERC 0, parity 0. Post the top-copper picture on the
+   desktop (`DISPLAY=:10`, `src/env/post.py`, detached), commit on the branch, update this item.
 
 ## Decisions (owner)
 
