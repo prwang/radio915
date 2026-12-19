@@ -4,9 +4,9 @@ One board, all parts on the top side, signal copper on L1 only, L2 a solid groun
 KiCad 10.0.9. The project is generated: `design.py` (parts, pins and nets, named as in the PRDs) and `placement.py` are
 the sources; `build.sh` makes the schematic, the board and the checks from them.
 
-**Status: placement done, routing not closed. 65 connections (67 DRC unconnected items) have no L1 path.**
-Apart from those, DRC has no errors, and the schematic-parity check reports 0 issues. The open connections and their
-causes are listed below.
+**Status: the requirement of zero unconnected items is not met. Placement is done; 69 connections have no L1 path
+(DRC: 69 unconnected items).** Apart from those, DRC has no errors, and the schematic-parity check reports 0 issues.
+The open connections and their causes are listed below.
 
 ## Files
 
@@ -25,12 +25,16 @@ Build: `./build.sh` (about 3 minutes). It needs `~/opt/ngsolve-venv` for the foo
 
 ## Board
 
-- Outline 90.0 x 53.0 mm = **4770 mm²**. The outline is not minimised: the strip under the RF line and the corner
-  under the PLL are empty (about 900 mm²), so the occupied area is closer to 3900 mm².
+- Outline 90.0 x 53.0 mm = **4770 mm²**. This is a placement figure with the routing not closed: it is not a lower
+  bound, since closing needs more crossing parts. Part of it is empty (the strip under the RF line, the corner under
+  the PLL: about 900 mm²).
 - Stack-up as PRD 00: L1, 0.762 mm laminate (Dk 2.65), L2 ground; 0.832 mm thick.
 - Rules: 0.1524 mm (6 mil) minimum track and clearance; via 0.3 mm drill, 0.6 mm pad (PRD 00 §2); copper to edge 0.3 mm.
-  Net classes: Default 0.2 mm, PWR 0.4 mm, RF 2.08 mm (50 ohm: LO_M, LO_OUT, LO_MX, RF_MIX, SAW_MID, SAW_OUT, ANT,
-  RF_FB). Router widths per net in `routing.py` (V_CELL 0.8, V_PA 0.5, rails 0.3 to 0.4, 0.2 at the MCU and PLL pins).
+  Net classes: Default 0.2 mm, PWR 0.4 mm, RF 2.08 mm. Router widths per net in `routing.py` (V_CELL 0.8, V_PA 0.5,
+  rails 0.3 to 0.4, 0.2 at the MCU and PLL pins).
+- Drawn RF copper: 2.08 mm (50 ohm) on RF_MIX, SAW_OUT and ANT and on the LO run from L204 to the LO line;
+  1.2 mm between C218 and RJ1; 0.76 mm into the mixer's LO pin and out of its RF pin; 0.6 mm at the SAW pads;
+  RF_FB (PLL tap) 0.3 mm.
 - Antenna connector: **U.FL** (Hirose U.FL-R-SMT-1(10)), J1 at the right edge after the PA block.
 
 ### Area per stage (bounding box of the courtyards / sum of the courtyards)
@@ -59,35 +63,38 @@ right edge -> J1. On one copper layer this line, with the PA block and J1 at the
   at the PA block's left edge, where the DC pads are: V_PA top-left; +3.0 V RF, VG_FINAL, DRV_TRIM_G on the left edge
   above the RF input.
 
-A net crosses the LO line only between the pads of a part in the line (C218 1206, RJ1 0805) or under the mixer body
-(the 3.3 mm between its pad rows, reserved for the PLL lines and the IF). The +3.0 V RF trunk is drawn along the top and
-left board edges, round the VCO can, to U3 and U4. The VRM and the buck are more than 20 mm from the can and the PLL.
+A net crosses the LO line only between the pads of a part in the line (C218 1206, RJ1 0805) or under the mixer body:
+the 3.3 mm between its pad rows is reserved for the PLL lines, REF_MCU and the IF, but no track runs there yet (the
+mixer drawing has not been checked for copper under the body). The +3.0 V RF trunk is drawn along the top edge,
+round the VCO can. The VRM and the buck are more than 20 mm from the can and the PLL.
 The tank loop L1 has a 3 mm keep-out and no pour; the VCO can is drawn (silk, fab) with a via fence. The tank is 30 mm
-and the loop filter about 12 mm from the MCU; the 78 Mbit/s STREAM line leaves the MCU on the side away from both.
+and the loop filter about 12 mm from the MCU; STREAM leaves the MCU on the side away from both. REF_MCU (26 MHz), once
+routed, runs about 50 mm from the TCXO past the PLL, under the mixer and up to the MCU.
 
 ## Zero-ohm jumpers and crossing places
 
 | Part | Carries | Over | Why |
 |---|---|---|---|
-| RJ1, 0 ohm 0805 (Yageo RC0805JR-070RL) | LO line (LO_OUT -> LO_MX) | +5V0_VP | the 5 V VP supply (U7, right side) to the PLL's VP filter R102 (left side) |
-| C218, 100 pF 1206 (DC block) | LO line | (free) | crossing place kept for a second rail |
+| RJ1, 0 ohm 0805 (Yageo RC0805JR-070RL) | LO line (LO_OUT -> LO_MX) | +5V0_VP | the 5 V VP supply (U7, right side) to the PLL's VP filter R102 (left side); the +5V0_VP track under it reaches R102 but not yet U7 (U7.5, C613 unrouted) |
+| C218, 100 pF 1206 (DC block) | LO line | nothing yet | crossing place |
 | R108, 3.6 kohm 0603 (loop filter R3) | CP -> VTUNE | RF_FB | the PLL feedback reaches RFIN past the loop filter |
 | C605 1206, C617 0805 (router's choice) | their own nets | VRM_FB, BUCK_VSET | tracks between the pads of a capacitor |
 
-**1 zero-ohm jumper** so far. Closing the routing needs more (below).
+**1 zero-ohm jumper** on the board.
 
 ## Ground plane
 
 - No track on L2 (`report.py`: 0). L2 is one ground zone, 4628 mm² filled.
-- 535 vias, all ground: a via at every ground pad (4 pads have none: C115.2, L1.2, C704.2, C710.2; they reach ground
-  through the L1 pour), fences along the 50 ohm lines (19), the can fence (35), stitching every 2.5 mm (358).
+- 536 vias, all ground: a via at every ground pad (the tank's ground end L1.2 at a fixed place beside the loop; C115.2,
+  C704.2 and C710.2 by a short track to a neighbouring ground pad), fences along the 50 ohm lines, the can fence,
+  stitching every 2.5 mm. Every ground pad is connected.
 - L1 is poured with ground (clearance 0.25 mm), except at the tank and inside the PA block.
 
 ## Checks (`build/drc.rpt`, `build/erc.rpt`)
 
-- DRC with schematic parity: **0 errors except 67 unconnected items**; parity 0. Warnings: 156 silkscreen over copper
-  (reference texts; silk is not cleaned up), 11 connection width (diagonal track ends that meet a pad or a pour neck
-  narrower than 0.1524 mm), 1 dangling track (the end of the drawn +3.0 V RF trunk).
+- DRC with schematic parity: **0 errors except 69 unconnected items**; parity 0. Warnings: 156 silkscreen over copper
+  (reference texts; silk is not cleaned up), 10 connection width (diagonal track ends that meet a pad, or a pour neck,
+  narrower than 0.1524 mm).
 - ERC: 1 warning, U6 pin 44 (BOOT0, bidirectional) tied to ground, which has a power flag. BOOT0 is tied directly to
   ground (boot from flash); the PRD's 10 kohm pull-down was left out for routing room.
 
@@ -106,34 +113,19 @@ library `tx915.pretty`, made by `gen_footprints.py`:
 | PA_BLOCK_15x15 | PA keep-out | this layout: pads where the PA's interfaces cross its edge |
 | PADS_CELL_2x3mm, PADS_1x11_P1.27mm | cell pads J3, J5 | wire / pogo pads, no part |
 
-## Unrouted connections (65) and their causes
+## Unrouted connections (69)
 
-From `diagnose()` in `routing.py`: the first relaxation under which the A* finds a path.
+From `diagnose()` in `routing.py`: for each open connection, the first relaxation under which the A* finds a path
+(no detour limit; no reservations; other nets' tracks ignored, with the nets it would cross). `gen_board.py` prints
+the full list (`DIAG` lines).
 
-- **MCU fan-out against the rails (about 30).** The MCU sends nets out of all four sides (J5 up; PLL lines, REF_MCU
-  and MUXOUT left and down to the mixer passage; STREAM and the DACs down; VRM and sense lines right). +5V0_VP (U7 ->
-  RJ1 -> PLL) and +2V8_DIG cross that fan; the router lays the rails first in places and then the MCU lines have no
-  way through: PLL_LE/DATA/CLK, MUXOUT, REF_MCU, STREAM, VG_TRIM, DRV_TRIM, IDQ/VPA/VCELL_SENSE, VRM_EN/MODE/TRIM/PG,
-  PA_EN, VDD11, SMPS_LX, NRST, J5.2/J5.3.
-- **Inside the VCO can (10).** The cascode chain Q1 -> Q4 with L204 and the LO exit splits the can in two halves; the
-  +2V8_VCO bias resistors are on one side and the drain choke L202 and its capacitors on the other (+2V8_VCO x 9), and
-  VTUNE reaches R204 only across the chain. One jumper inside the can, or the chain placed so that both halves meet at
-  one end, is needed.
-- **Power region (15).** V_PA_F / V_PA (filter, sense resistor, U14 and U7 cross each other), +3V0_RF to U14 and the
-  PA block, the bias block (VG_FB, VG_FINAL, PA_EN_G against +5V0_VP), V_CELL to U2 MODE, VAUX.
-- **Local (8).** C115 (RFINB), R103 (REF_OSC), C110 (REF_SEL), C205 (VCO_T), C10 (IF_A): pockets one part wide, each
-  fixed by moving one part.
-
-What closing needs, from this work:
-
-1. Every net between the MCU and the left side, and every rail from the power region to the left side, crosses either
-   the LO line or the MCU's fan-out. Planned crossing places, not router luck: a column of 0603 jumpers where the
-   MCU's lines are spread out (about 6 to 10 jumpers), and the PLL lines laid as a drawn bus through the mixer passage.
-2. Better floor plan, found too late to build: the RF chain along the bottom edge (VCO can bottom left, mixer, SAWs,
-   PA, J1 in one row), everything else above it. Then only VTUNE, RF_FB and the VCO rail meet the chain, all from the
-   same side, and the mixer passage carries the IF; the MCU-to-power lines are then in one region.
-3. If the owner allows a few short L2 hops (a 2 mm track on L2 between two vias, under the RF line or the MCU fan),
-   the remaining crossings close at the cost of small slots in the plane.
+| Group | Open connections | Count | Blocked by |
+|---|---|---|---|
+| MCU lines | PLL_LE, PLL_DATA, PLL_CLK, MUXOUT (2), REF_MCU, STREAM, VG_TRIM, DRV_TRIM, IDQ_SENSE, VPA_SENSE, VCELL_SENSE, VRM_EN, VRM_MODE, VRM_TRIM, VRM_PG (U11), PA_EN, NRST, SMPS_LX, VDD11 (2), J5.2 VID_READY, J5.3 UART_RX | 23 | +5V0_VP, +2V8_DIG, +2V8_SYN tracks; the MCU's own fan-out (J5 lines) |
+| +2V8_DIG | C622, U5.5, U6.21, C706, C702, U6.36, C623 | 7 | VRM_PG, +5V0_VP; detour limit |
+| Power region, PA bias | +3V0_RF (U14.5, C611, PA1.4, U10.5, C301, C302), +5V0_VP (U7.5, C613), V_PA_F (4), V_PA_RAW, V_CELL (U2.3), VAUX, VG_FB (2), VG_FINAL, PA_EN_G (2) | 20 | V_PA, +5V0_VP, +3V0_BUCK, VRM nets; detour limit; VAUX: no path even with the other tracks removed |
+| VCO can | +2V8_VCO (9), VCO_S (5), VTUNE | 15 | the cascode chain Q1-Q4 and its nets (Q2A_D, Q2A_S, Q2B_D, VCO_G) |
+| PLL, reference, IF | RFINB (C115), REF_OSC (R103, no path even with the other tracks removed), REF_SEL (C110), IF_A (C10) | 4 | CP, RSET, RF_FB, REFIN, IF_DRV |
 
 ## Deviations from the PRDs made for the layout
 

@@ -359,6 +359,44 @@ def pad_xy(fps, ref, num):
     raise KeyError((ref, num))
 
 
+GND_VIA_AT = {"L1.2": (0.6, 0.46)}     # fixed via offsets from the pad: the tank's ground end, beside the loop
+
+
+def gnd_link(R, fp, pad, x, y):
+    """A ground pad with no room for a via: a short track to a ground pad within 1.5 mm that has one."""
+    best = None
+    for it in R.items:
+        if it.kind != "pad" or it.net != "GND" or (it.ref == fp.GetReference() and it.shape.GetNumber() == pad.GetNumber()):
+            continue
+        cx, cy = B(it.shape.GetPosition())
+        d = math.hypot(cx - x, cy - y)
+        if d > 1.5 or (best and d >= best[0]):
+            continue
+        w = 0.2
+        sc = Item("GND", "seg", (x, y, cx, cy, w)).cells(CLR + MARGIN)
+        if R.free("GND", sc, CLR + MARGIN):
+            best = (d, cx, cy)
+    if best is not None:
+        R.track("GND", x, y, best[1], best[2], 0.2)
+        return True
+    # else a short searched path (at most 3 mm) to a ground pad nearby
+    me = [it for it in R.items if it.kind == "pad" and it.ref == fp.GetReference()
+          and it.shape.GetNumber() == pad.GetNumber()][0]
+    near = [it for it in R.items if it.kind == "pad" and it.net == "GND" and it is not me
+            and math.hypot(B(it.shape.GetPosition())[0] - x, B(it.shape.GetPosition())[1] - y) < 2.0]
+    if not near:
+        return False
+    dst = np.unique(np.concatenate([it.cells(0) for it in near]))
+    path = search(R, "GND", 0.2, me.cells(0), dst, near)
+    if path is None:
+        return False
+    L = sum(math.hypot(b2[0] - a[0], b2[1] - a[1]) for a, b2 in zip(path[:-1], path[1:]))
+    if L > 3.0:
+        return False
+    emit(R, "GND", 0.2, path)
+    return True
+
+
 def gnd_vias(R):
     """A via next to every ground pad, outward from its footprint, joined by a short track."""
     n_ok, n_bad = 0, []
@@ -373,6 +411,13 @@ def gnd_vias(R):
             sx, sy = pcbnew.ToMM(pad.GetBoundingBox().GetWidth()), pcbnew.ToMM(pad.GetBoundingBox().GetHeight())
             if sx >= 1.4 and sy >= 1.4:          # large pad (exposed pad, cell pad): via in the pad
                 R.via("GND", x, y)
+                n_ok += 1
+                continue
+            key = f"{ref}.{pad.GetNumber()}"
+            if key in GND_VIA_AT:
+                vx, vy = x + GND_VIA_AT[key][0], y + GND_VIA_AT[key][1]
+                R.track("GND", x, y, vx, vy, 0.2)
+                R.via("GND", vx, vy)
                 n_ok += 1
                 continue
             ang0 = math.atan2(y - cy, x - cx) if (x, y) != (cx, cy) else 0.0
@@ -401,6 +446,8 @@ def gnd_vias(R):
                     break
                 if done:
                     break
+            if not done:
+                done = gnd_link(R, fp, pad, x, y)
             if done:
                 n_ok += 1
             else:
@@ -702,6 +749,38 @@ def trunks(R):
         R.track("+3V0_RF", x1, y1, x2, y2, w)
 
 
+def prune_trunk(R):
+    """Remove the drawn trunk's end segments that nothing joins (the router may have fed a load from elsewhere)."""
+    net = "+3V0_RF"
+    while True:
+        trs = R.tracks.get(net, [])
+        pre = [tr for tr in trs if not tr[7]]
+        removed = False
+        for tr in pre:
+            for ex, ey in ((tr[0], tr[1]), (tr[2], tr[3])):
+                touch = 0
+                for o in trs:
+                    if o is tr:
+                        continue
+                    _, _, d = project(ex, ey, o[0], o[1], o[2], o[3])
+                    if d <= o[4] / 2 + 1e-3:
+                        touch += 1
+                for it in R.items:
+                    if it.kind == "pad" and it.net == net and it.shape.HitTest(P(ex, ey)):
+                        touch += 1
+                if touch == 0:
+                    R.b.Remove(tr[5])
+                    if tr[6] is not None:
+                        R.add(tr[6], -1)
+                    trs.remove(tr)
+                    removed = True
+                    break
+            if removed:
+                break
+        if not removed:
+            return
+
+
 def fence(R, net_line, pts, w, pitch=2.5, off=None):
     """Ground vias along both sides of a polyline."""
     off = off if off is not None else w / 2 + RF_CLR + VIA_D / 2 + 0.05
@@ -914,6 +993,7 @@ def run(b, nets, fps, fill=True):
     seq = [n for sp, n in order if sp < 4.0 and n not in rails] + \
           [n for sp, n in order if sp >= 4.0 and n not in rails] + [n for n in rails if n in allnets]
     route_all(R, seq)
+    prune_trunk(R)
     nc = can(R)
     ns = stitch(R)
     zones(R)
