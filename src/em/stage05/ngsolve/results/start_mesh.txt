@@ -1,0 +1,27 @@
+Field model of the final stage (both stages, src/geometry/final_stage.py): start mesh and the estimate of the adapted mesh, memory and time.
+Built by em.start_model() only (no field solution, no factorisation), nice -n 19, 19 December 2026.
+
+Start mesh
+  18 263 tetrahedra (10 175 air, 8 088 laminate), 4 571 vertices; 373 536 unknowns at order 3 (Nedelec, type 1); 21 ports
+  board region x -14.46 ... 22.94 mm, y -15.01 ... 17.45 mm, z -0.762 ... 6.5 mm (laminate to x 12.54 mm, the board edge of P2)
+  port and laminate area checks PASS; built in 3.7 s, peak resident memory 0.87 GB
+  for comparison, stage 05 alone (results/adaption.json of its last em.py run): 14 263 tetrahedra, 287 979 unknowns at the start: x 1.30
+
+Measured points of the solver (stage 05 alone)
+  1.79 M unknowns: MUMPS estimate 18.0 GB, used 15.6 GB, 674 M factor entries, factorisation 8.7 s on 15 cores (src/em/profile/ANALYSIS.md)
+  em.py: adapted to 2.29 M unknowns in 8 passes, 539 s; lengths.py: 3.73 M unknowns, 7 frequencies 149 s, under MUMPS' 45 GB limit (fem.MEM_MB):
+  so the estimate grows at most as N^1.25 between these points; taken as N^1.2 below
+  the adaption grew the mesh by 1.09 to 1.53 times a pass
+
+Estimate for the model of both stages
+  adapted mesh: the drain goals refine stage 05 as before; the gate, RF_OUT and drain-to-gate goals at 915 MHz (1 %, 1 %, 5 %) refine the gate trace,
+  C_BLK, L_D and the GRF2013's pads as well. Expected at convergence 3.0 to 3.85 M unknowns (about 160 000 to 210 000 tetrahedra). em.MAX_UNKNOWNS
+  = 2.5 M: no pass is refined further above it, so the last mesh solved has at most 1.53 x 2.5 = 3.85 M unknowns, where MUMPS' own estimate
+  (18.0 GB x (3.85 / 1.79)^1.2 = 45 GB) reaches fem.MEM_MB; above it MUMPS stops the run with a message.
+  peak memory: MUMPS about 39 GB used at 3.85 M unknowns (15.6 / 18.0 of its estimate), the Python process beside it 5 to 8 GB (mesh, assembled
+  matrices; the port solutions of one pass, 3 frequencies x 21 ports x 3.85 M x 16 bytes = 3.9 GB, once MUMPS has finished): about 47 GB at the
+  peak, of the machine's 61 GB. It is shared: start when the other session is light.
+  time: adaption 12 to 15 minutes (8 to 9 passes, each 1.3 to 1.6 times the stage-05-only pass: more unknowns, 21 right-hand sides, 12 goals instead
+  of 6; the last passes about 2 minutes); frequency sweep, 53 frequencies at about 21 s each on 3.7 M unknowns, 3 to 5 a checkpoint: about 20
+  minutes. em.py about 35 minutes. lengths.py (adaption, 21 frequencies with the gradient of 10 unknowns, the gradient check of 10 unknowns at
+  1.83 GHz, the moved mesh, a second adaption and 21 frequencies at the step): about 75 to 90 minutes.

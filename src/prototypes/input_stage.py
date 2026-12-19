@@ -41,7 +41,9 @@ Start point A: PRD 05 section 4.1 (8.2 pF, 6.7 nH printed as an 11 mm, 0.3 mm tr
 Reports: loss, bandwidth, sensitivity to C_ISS (x1.2, datasheet maximum) and to R_G (+-30 %, assumed: no datasheet spread), stability of the
 GRF2013 (its measured 3.3 V S-parameters, data/grf2013_spars_3v3.json) with each network as its load 10 MHz-10 GHz, harmonic transfer to the
 gate, the layout of B with the stage-05 network: both stages in one picture with their outline and the 15 x 15 mm box (clearance 6 mil over
-both, picture results/input_stage_layout.png), the port sheets of a field model (ports_b), drive and driver DC power.
+both, picture results/input_stage_layout.png), the port sheets of a field model (ports_b), drive and driver DC power. The layout is drawn
+with the field trim of the 3D field solution of both stages (drawn_b, data/input_stage_field_trim.json: L_D height and gate-trace length), as
+output_network_printed.drawn draws stage 05 with its own; src/geometry/final_stage.py builds the field model from the same drawing.
 Ends with RESULT: PASS or RESULT: FAIL (exit code 2).
 
 Run: timeout 45 nice -n 19 ~/opt/ngsolve-venv/bin/python input_stage.py
@@ -92,6 +94,38 @@ def gate_of(r):
 
 
 GATE = gate_of(DRV["reference"])
+
+
+# ---------------------------------------------------------------- drive cases and the driver's compression point
+# GRF2013 output capability, Guerrilla RF tune notes (into 50 ohm): OP1dB 14.1 dBm at 3.3 V / 20 mA (941 MHz), 17.9 dBm at 3.3 V / 56 mA
+# (1000 MHz); 22.2-22.5 dBm at 5 V for 63, 85 and 90 mA alike (400-1000 MHz and 700-900 MHz tunes, standard tune): at 5 V the
+# compression point does not follow the current, so it is set by the voltage swing. ESTIMATE for 3.0 V: the 56 mA point is taken as
+# voltage-limited, P ~ (V_DD - V_k)^2; V_k = 0.72 V makes 22.3 dBm at 5 V and 17.9 dBm at 3.3 V consistent, and gives -1.07 dB at
+# 3.0 V. The 20 mA point (1.6 V peak into 50 ohm, 2.6 V of headroom) is taken as current-limited and kept. Interpolated linearly in
+# dBm against the quiescent current between the two. Not data at 3.0 V.
+V_K = (5.0 - 3.3 * 10 ** ((22.3 - 17.9) / 20)) / (1 - 10 ** ((22.3 - 17.9) / 20))
+P56 = 17.9 + 20 * math.log10((3.0 - V_K) / (3.3 - V_K))
+I_DRV_MA = (25.0, 40.0)            # GRF2013 quiescent current [mA] of the margin: design point, and hot with V_PA low (the last case of drive_cases)
+
+
+def op1(i_ma):
+    """GRF2013 OP1dB at 3.0 V [dBm] for the quiescent current i_ma (the estimate above)."""
+    return 14.1 + (i_ma - 20.0) * (P56 - 14.1) / (56.0 - 20.0)
+
+
+def i_for(p_dbm):
+    """Quiescent current [mA] at which the OP1dB estimate reaches p_dbm."""
+    return 20.0 + (p_dbm - 14.1) * (56.0 - 20.0) / (P56 - 14.1)
+
+
+def drive_cases():
+    """Operating points of the final (typical part, +28.0 dBm at the antenna) that the drive is judged at: the design point (8.28 V, 25 C)
+    and the hot cases (board 60 C) of results/final_stage_drive.json. The margin takes the first at I_DRV_MA[0] and the last at I_DRV_MA[1]."""
+    cases = [("design point 8.28 V, 25 C", DRV["reference"])]
+    for c in DRV["cases"]:
+        if c.get("case") == "typical part" and c.get("p_ant_dbm") == 28.0 and c.get("t_board") == 60.0:
+            cases.append((f"board 60 C, V_PA {c['v_pa']:.2f} V", c))
+    return cases
 
 # ---------------------------------------------------------------- per-length line data (JAX)
 _WG = np.linspace(0.15e-3, 2.3e-3, 60)
@@ -483,6 +517,31 @@ def build_b(v, sol):
     return s, pts
 
 
+TRIM_B = os.path.join(HERE, "data", "input_stage_field_trim.json")
+X_KEYS = ("x_cl", "xs", "xl", "xe", "xr", "xo", "xu", "xc", "xen")         # x positions of place(): moved by a change of the gate-trace length
+
+
+def drawn_b(v, sol, change=None):
+    """The input stage as drawn: build_b at the values v and the solved L_D sol, plus the field trim (data/input_stage_field_trim.json: changes [mm]
+    found on the 3D field solution of both stages, src/em/stage05/ngsolve/lengths.py), or plus 'change' in its place:
+      hD_mm  height of L_D: its top bar, cold lead, the +3.0 V RF island with C_BYP, C_DEC, their ground land and the feed move up; the left bar stretches
+      lg_mm  length of the gate trace: it stretches, and everything of the input stage left of it (C_BLK, R_BIAS, L_D, U8, ...) moves to -x rigidly.
+    Returns the shapes, the centre line of L_D and place() of the drawing."""
+    t = json.load(open(TRIM_B)) if change is None else change
+    dh, dl = t.get("hD_mm", 0.0), t.get("lg_mm", 0.0)
+    sol = dict(sol, p=sol["p"] + dh * 1e-3)
+    s, pts = build_b(v, sol)
+    q = place([v[n] for n in NB], sol["a"], sol["e"], sol["p"] * 1e3)
+    if dl:
+        from shapely import affinity
+        s = {n: (affinity.translate(g, -dl, 0.0), net) for n, (g, net) in s.items()}
+        b = s["gate trace"][0].bounds
+        s["gate trace"] = (box(b[0], b[1], -B45, b[3]), "G")
+        pts = [(x - dl, y) for x, y in pts]
+        q = {k: (val - dl if k in X_KEYS else val) for k, val in q.items()}
+    return s, pts, q
+
+
 OUTSIDE = ("from SAW", "+3.0 V RF feed", "VG_FINAL feed")      # feeds that leave the footprint: not counted in its outline
 TOUCH = {frozenset(p) for p in [("D", "C_BLK"), ("G", "C_BLK"), ("G", "R_BIAS"), ("VG", "R_BIAS"), ("D", "LD"), ("VDD", "LD"),
                                  ("VDD", "C_BYP"), ("GND", "C_BYP"), ("VDD", "C_DEC"), ("GND", "C_DEC"), ("IN", "C_IN"), ("SAW", "C_IN"),
@@ -519,14 +578,14 @@ def ports_b(s, q):
     return out, vias, None
 
 
-def stage05_reference():
-    """Shapes of the stage-05 output network as drawn (output_network_printed.drawn), without its gate trace (replaced here); sets GEO:
-    its outline (output_network_printed.stage_box) and the left edge of its V_PA feed riser."""
+def stage05_reference(change=None):
+    """Shapes of the stage-05 output network as drawn (output_network_printed.drawn, with its stored field trim or 'change' in its place), without its
+    gate trace (replaced here); sets GEO: its outline (output_network_printed.stage_box) and the left edge of its V_PA feed riser."""
     import output_network_printed as onp
     js = json.load(open("results/output_network_printed.json"))
     side = {k: js["inductors"][k]["side_mm"] for k in ("LF", "L2", "L3")}
     folded = {k: js["inductors"][k]["folded"] for k in ("LF", "L2", "L3")}
-    _, (s, touch, paths) = onp.drawn(js["values"], side, folded)
+    _, (s, touch, paths) = onp.drawn(js["values"], side, folded, change)
     GEO.update(box=tuple(onp.stage_box(s)), xv=s["V_PA feed"].bounds[0])
     out = {}
     for n, g in s.items():
@@ -574,7 +633,7 @@ def clearances(mine, theirs, ld_pts, wd):
     return bad
 
 
-def draw(mine, theirs, paths05, js05, ld_pts, v, sol, cbox, bad, fname):
+def draw(mine, theirs, paths05, js05, ld_pts, v, sol, q, cbox, bad, fname):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -598,7 +657,7 @@ def draw(mine, theirs, paths05, js05, ld_pts, v, sol, cbox, bad, fname):
     ax.add_patch(P(np.array(DIE.exterior.coords), fc="#f2f2f2", ec="k", lw=0.6, alpha=0.9, zorder=4))
     for bx, by in ((-B45, 0), (B45, 0), (0, B45), (0, -B45)):
         ax.add_patch(Circle((bx, by), 0.1, fc="#bbb", ec="k", lw=0.4, zorder=5))
-    _, vias, _ = ports_b(mine, place([v[n] for n in NB], sol["a"], sol["e"], sol["p"] * 1e3))
+    _, vias, _ = ports_b(mine, q)
     import output_network_printed as onp
     st = {n[len("stage 05 "):]: g for n, (g, net) in theirs.items()}
     vias += [(vx, vy) for vy in (onp.VIA_Y, -onp.VIA_Y, -onp.VIA_Y2) for vx in (-0.45, 0.05)]
@@ -829,12 +888,12 @@ if __name__ == "__main__":
 
     # ---------------- layout of B
     v = dict(zip(NB, xb))
-    mine, ld_pts = build_b(v, sol)
+    mine, ld_pts, q = drawn_b(v, sol)
     bad = clearances(mine, theirs, ld_pts, v["wD_mm"])
     outline = unary_union([gg for n, (gg, net) in mine.items() if n not in OUTSIDE] + [DIE]).bounds
     allb = combined_box(mine, theirs)
     fits = allb[2] - allb[0] <= OUTLINE + 1e-6 and allb[3] - allb[1] <= OUTLINE + 1e-6
-    ports, vias, edge = ports_b(mine, place(xb, sol["a"], sol["e"], sol["p"] * 1e3))
+    ports, vias, edge = ports_b(mine, q)
     print(f"\n6. Layout of B (die at the origin, gate bump at ({-B45:.3f}, 0)): clearance check at {MIN} mm against {len(mine)} new shapes and "
           f"{len(theirs)} shapes of the stage-05 network: " + ("no violation" if not bad else "CLEARANCE VIOLATION: " + "; ".join(f"{a} -- {b} {d:.3f} mm" for a, b, d in bad)))
     print(f"   input stage (GRF2013, C_IN, R_EN, L_D, bypasses, C_BLK, R_BIAS, gate trace, die; not the feeds that leave it): "
@@ -842,32 +901,18 @@ if __name__ == "__main__":
     print(f"   both stages together (stage 05 as output_network_printed.stage_box counts it): {allb[2]-allb[0]:.2f} x {allb[3]-allb[1]:.2f} mm, "
           f"x {allb[0]:.2f} .. {allb[2]:.2f}, y {allb[1]:.2f} .. {allb[3]:.2f}: " + (f"inside {OUTLINE:.0f} x {OUTLINE:.0f} mm" if fits else f"OUTSIDE {OUTLINE:.0f} x {OUTLINE:.0f} mm")
           + f" (model {' x '.join(f'{float(q):.2f}' for q in outline_wh(jnp.asarray(xb), jnp.asarray(cal_b)))} mm)")
-    q = place(xb, sol["a"], sol["e"], sol["p"] * 1e3)
     print(f"   GRF2013 centre ({q['xu']:.3f}, {q['yu']:.3f}), turned 90 deg, RF_OUT land top edge {v['lo_mm']:.3f} mm below the C_BLK land; "
           f"C_IN centre x {q['xc']:.3f}, top y {q['yt']:.3f}; R_EN centre x {q['xen']:.3f}, top y {q['ye']:.3f}")
     print(f"   L_D from x {q['xs']:.3f} on the axis: left to x {q['xl']:.3f}, up to y {q['p']:.3f}, right to x {q['xe']:.3f}, lead up to the +3.0 V RF island "
           f"(x {q['xr']-0.65:.3f} .. {q['xr']:.3f}, y {q['yi']-0.2:.3f} .. {q['yi']+0.65:.3f}); bypass ground land top y {q['yi']+2.0:.3f}")
     print(f"   port sheets of a field model (ports_b): {', '.join(ports)}; {len(vias)} ground vias")
-    draw(mine, theirs, paths05, js05, ld_pts, v, sol, allb, bad, "results/input_stage_layout.png")
+    draw(mine, theirs, paths05, js05, ld_pts, v, sol, q, allb, bad, "results/input_stage_layout.png")
     print("   picture: results/input_stage_layout.png")
 
     # ---------------- drive and driver power
     print("\n7. Drive at the GRF2013 output for +28.0 dBm at the antenna (typical part), and driver DC power")
     import efficiency_budget as eb
-    cases = [("design point 8.28 V, 25 C", DRV["reference"])]
-    for c in DRV["cases"]:
-        if c.get("case") == "typical part" and c.get("p_ant_dbm") == 28.0 and c.get("t_board") == 60.0:
-            cases.append((f"board 60 C, V_PA {c['v_pa']:.2f} V", c))
-    # GRF2013 output capability, Guerrilla RF tune notes (into 50 ohm): OP1dB 14.1 dBm at 3.3 V / 20 mA (941 MHz), 17.9 dBm at 3.3 V / 56 mA
-    # (1000 MHz); 22.2-22.5 dBm at 5 V for 63, 85 and 90 mA alike (400-1000 MHz and 700-900 MHz tunes, standard tune): at 5 V the
-    # compression point does not follow the current, so it is set by the voltage swing. ESTIMATE for 3.0 V: the 56 mA point is taken as
-    # voltage-limited, P ~ (V_DD - V_k)^2; V_k = 0.72 V makes 22.3 dBm at 5 V and 17.9 dBm at 3.3 V consistent, and gives -1.07 dB at
-    # 3.0 V. The 20 mA point (1.6 V peak into 50 ohm, 2.6 V of headroom) is taken as current-limited and kept. Interpolated linearly in
-    # dBm against the quiescent current between the two. Not data at 3.0 V.
-    V_K = (5.0 - 3.3 * 10 ** ((22.3 - 17.9) / 20)) / (1 - 10 ** ((22.3 - 17.9) / 20))
-    P56 = 17.9 + 20 * math.log10((3.0 - V_K) / (3.3 - V_K))
-    op1 = lambda i_ma: 14.1 + (i_ma - 20.0) * (P56 - 14.1) / (56.0 - 20.0)
-    i_for = lambda p_dbm: 20.0 + (p_dbm - 14.1) * (56.0 - 20.0) / (P56 - 14.1)
+    cases = drive_cases()
     print(f"   GRF2013 OP1dB at 3.0 V (estimate): knee {V_K:.2f} V from the 5 V and 3.3 V points; 56 mA point {P56:.2f} dBm (3.3 V: 17.9 dBm); 20 mA point 14.1 dBm")
     drive = []
     print("   case                             gate needs   B: driver out   A: driver out   PRD (0.3 dB)   GRF2013 OP1dB at 3.0 V (estimate) reached at")
@@ -882,8 +927,8 @@ if __name__ == "__main__":
         pb = 10 * math.log10(outs[0] * 1e3)
         print(f"   {label:32s} {p_need*1e3:5.1f} mW     {outs[0]*1e3:5.1f} mW {pb:5.2f} dBm  {outs[1]*1e3:5.1f} mW {10*math.log10(outs[1]*1e3):5.2f} dBm"
               f"   {r['p_drive']*1e3:5.1f} mW      B: {i_for(pb):4.1f} mA quiescent")
-    m_des = op1(25.0) - 10 * math.log10(drive[0][2] * 1e3)
-    m_hot = op1(40.0) - 10 * math.log10(drive[-1][2] * 1e3)
+    m_des = op1(I_DRV_MA[0]) - 10 * math.log10(drive[0][2] * 1e3)
+    m_hot = op1(I_DRV_MA[1]) - 10 * math.log10(drive[-1][2] * 1e3)
     print(f"   margin of B against OP1dB: {m_des:+.2f} dB at 25 mA (design point; OP1dB {op1(25):.1f} dBm), {m_hot:+.2f} dB at 40 mA (hot, V_PA low; OP1dB {op1(40):.1f} dBm)")
     print("   (OP1dB is the 1 dB compression point, not saturation; the constant-envelope signal allows compression. Current under compression is not published.)")
     print("\n   Driver DC power and battery-to-RF efficiency (efficiency_budget.py model: driver 34 % assumed, buck 90 %, VRM read from TI's curve):")

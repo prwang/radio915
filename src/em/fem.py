@@ -153,12 +153,19 @@ def mesh_arrays(mesh):
     return dict(points=t.pts, tets=t.tet, regions=t.reg, faces=t.tri, face_nr=t.fac, names=(t.mats, t.faces))
 
 
+def per_step(m, order=2):
+    """Frequencies one checkpoint may hold on the mesh of m, so that a step takes about 100 s, inside the 2 minutes of src/CLAUDE.md rule 10: 7 frequencies
+    took 80 s on 1.79 M unknowns (stage 05 alone, em.py) and 149 s on 3.73 M (lengths.py), about in proportion to the unknowns."""
+    n = ng.HCurl(m.mesh, order=order, complex=True, type1=True, autoupdate=False).ndof
+    return max(1, min(7, int(7 * 100 / (80 * n / 1.79e6))))
+
+
 def stored_solve(run, name, m, freqs, inputs, code, order=2):
-    """Impedances of solve(m, freqs) as checkpoints of run, at most 7 frequencies each (about 80 s on 1.8 M unknowns, inside the 2 minutes of
-    src/CLAUDE.md rule 10): a part is read back if the mesh, inputs and code are those of a stored step. Returns z, recip and ndof."""
-    code, mesh, parts = list(code) + solver_code(), mesh_arrays(m.mesh), []
-    for i in range(0, len(freqs), 7):
-        f = list(freqs[i:i + 7])
+    """Impedances of solve(m, freqs) as checkpoints of run, per_step(m) frequencies each (inside the 2 minutes of src/CLAUDE.md rule 10): a part is read
+    back if the mesh, inputs and code are those of a stored step. Returns z, recip and ndof."""
+    code, mesh, parts, k = list(code) + solver_code(), mesh_arrays(m.mesh), [], per_step(m, order)
+    for i in range(0, len(freqs), k):
+        f = list(freqs[i:i + k])
         parts.append(run.step(f"{name}, {f[0]:g} to {f[-1]:g} GHz", code, dict(mesh=mesh, freqs=f, order=order, inputs=inputs),
                               lambda: (lambda s: dict(z=s.z, recip=s.recip, ndof=s.fes.ndof))(solve(m, f, keep=False, order=order))))
     return dict(z=np.concatenate([q["z"] for q in parts]), recip=max(q["recip"] for q in parts), ndof=parts[0]["ndof"])

@@ -1,4 +1,4 @@
-"""Series inductance to attach to the flat port sheet of each capacitor site of stage 05 (task 05-EM-1 b).
+"""Series inductance to attach to the flat port sheet of each capacitor site of the final stage, both stages (task 05-EM-1 b).
 
 The stage model holds no capacitor body: each site is a flat port sheet across the gap between the lands, and the capacitor is an
 equivalent circuit attached to it. The attached series inductance is L(body) - L(sheet), both solved on our laminate across the gap of that site:
@@ -15,7 +15,7 @@ import numpy as np
 import fem
 import runs
 import cap0402 as c
-import stage05 as g
+import final_stage as g
 from cap0402_geometry import start
 F = 1.83
 W = 2 * math.pi * F * 1e9
@@ -23,7 +23,8 @@ RUN = runs.Run("cap0402_sheet")
 CODE = [os.path.abspath(__file__), c.__file__, os.path.join(HERE, "cap0402_geometry.py")]
 FIT = json.load(open(os.path.join(HERE, "cap0402/fit.json")))["parts"]
 VAL = json.load(open(os.path.join(g.ROOT, g.PAR["network"])))["values"]
-PART = {**{n: f"{VAL[n + '_pF']:g}" for n in ("CH", "C2", "C3", "C4", "CB")}, "CBY": "47"}     # the design's values; CBY: no part number yet, the 47 pF body
+PART = {**{n: f"{VAL[n + '_pF']:g}" for n in ("CH", "C2", "C3", "C4", "CB")}, **{n: "47" for n in ("CBY", "C_BLK", "C_BYP", "C_DEC", "C_IN")}}
+# the design's values; CBY (no part number yet), the input stage's 56, 68 and 100 pF and its 100 nF: no Murata data, the 47 pF body (the same 0402 case)
 BOARD = {"Murata": dict(c.FIX), "ours": dict(c.FIX, h_mm=g.H_SUB, er=g.ER, tand=g.TAND, z0_ohm=50.0)}
 
 
