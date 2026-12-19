@@ -232,6 +232,7 @@ def project():
 
 
 if __name__ == "__main__":
+    design.add_jumpers()
     write_library()
     schematic()
     project()

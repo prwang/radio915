@@ -251,7 +251,7 @@ C("C609", "1u", "VRM_TRIM_F", G, S6, note="PWM filter (start)")
 R("R605", "270k", "V_CELL", "VRM_ENI", S6, note="EN divider: VRM held off below about 3.0 V (start)")
 R("R606", "100k", "VRM_ENI", G, S6, note="EN divider (start)")
 R("R607", "1k", "VRM_EN", "VRM_ENI", S6, note="MCU pulls EN low to turn the VRM off (start; PRD 06 open)")
-R("R608", "100k", "+3V0_RF", "VRM_PG", S6, note="VRM PG pull-up (PRD 06 §2), to +3.0 V RF")
+R("R608", "100k", "+2V8_DIG", "VRM_PG", S6, note="VRM PG pull-up (PRD 06 §2)")
 part("D2", "D", "MMSZ5239B", {"1": "V_PA_RAW", "2": G}, "Diode_SMD:D_SOD-123", S6, mpn="Vishay MMSZ5239B-G3-08",
      prd="D2", note="9.1 V backstop (SYS-8)")
 L("L602", "1u", "V_PA_RAW", "V_PA_F", S6, size="2016", note="post-filter (PRD 06 §2), not selected")
@@ -290,9 +290,9 @@ part("U5", "LDO5", "LP5907-2.8", {"1": "+3V0_RF", "2": G, "3": "+3V0_RF", "4": N
 C("C621", "1u", "+3V0_RF", G, S6, note="LDO input")
 C("C622", "1u", "+2V8_DIG", G, S6, note="LDO output")
 # bias (PRD 06 §3)
-part("U11", "AND3", "3-input AND", {"1": "PA_EN", "2": G, "3": "MUXOUT", "4": "PA_EN_G", "5": "+3V0_RF", "6": "VRM_PG"},
+part("U11", "AND3", "3-input AND", {"1": "PA_EN", "2": G, "3": "MUXOUT", "4": "PA_EN_G", "5": "+2V8_DIG", "6": "VRM_PG"},
      "Package_TO_SOT_SMD:SOT-363_SC-70-6", S6, note="hardware gate PA_EN & lock & PG (PRD 06 §3); not selected")
-C("C623", "100n", "+3V0_RF", G, S6, note="U11 decoupling")
+C("C623", "100n", "+2V8_DIG", G, S6, note="U11 decoupling")
 part("U12", "OPAMP", "op-amp", {"1": "VG_BUF", "2": G, "3": "VG_TRIM", "4": "VG_FB", "5": "+5V0_VP"},
      "Package_TO_SOT_SMD:SOT-23-5", S6, note="x1.25 gate-bias buffer on +5.0 V VP (PRD 06 §3); not selected")
 C("C624", "100n", "+5V0_VP", G, S6, note="U12 decoupling")
@@ -309,31 +309,59 @@ part("U15", "SPST", "analog switch", {"1": "DRV_TRIM", "2": "DRV_TRIM_G", "3": G
 C("C627", "100n", "+5V0_VP", G, S6, note="U15 decoupling")
 
 # --- 07 MCU (PRD 07); pin assignment proposed by this layout (task 07-DAT-1 is open) ----------------------------------
-MCU = {"1": "+2V8_DIG", "2": None, "3": None, "4": None, "5": "REF_MCU", "6": "VRM_PG", "7": "NRST", "8": G,
-       "9": "+2V8_DIG", "10": "VRM_MODE", "11": "VRM_TRIM", "12": "IDQ_SENSE", "13": "VPA_SENSE", "14": "VG_TRIM",
-       "15": "DRV_TRIM", "16": "VCELL_SENSE", "17": "STREAM", "18": None, "19": None, "20": "SMPS_LX",
-       "21": "+2V8_DIG", "22": G, "23": "VDD11", "24": G, "25": "+2V8_DIG", "26": None, "27": "VRM_EN", "28": "PA_EN",
-       "29": "MUXOUT", "30": "PLL_LE", "31": "PLL_DATA", "32": "PLL_CLK", "33": "VID_READY", "34": "SWDIO",
-       "35": G, "36": "+2V8_DIG", "37": "SWCLK", "38": "VID_CS", "39": "VID_CLK", "40": "VID_MISO", "41": "VID_MOSI",
-       "42": "UART_TX", "43": "UART_RX", "44": G, "45": None, "46": "VDD11", "47": G, "48": "+2V8_DIG"}
+MCU = {"1": "+2V8_DIG", "2": "PLL_LE", "3": "PLL_DATA", "4": "PLL_CLK", "5": "REF_MCU", "6": "MUXOUT", "7": "NRST",
+       "8": G, "9": "+2V8_DIG", "10": None, "11": None, "12": None,
+       "13": None, "14": "VG_TRIM", "15": "DRV_TRIM", "16": "IDQ_SENSE", "17": "STREAM", "18": "VPA_SENSE",
+       "19": "VCELL_SENSE", "20": "SMPS_LX", "21": "+2V8_DIG", "22": G, "23": "VDD11", "24": G,
+       "25": "+2V8_DIG", "26": "PA_EN", "27": None, "28": None, "29": "VRM_TRIM", "30": "VRM_EN", "31": "VRM_PG",
+       "32": "VRM_MODE", "33": None, "34": "SWDIO", "35": G, "36": "+2V8_DIG",
+       "37": "SWCLK", "38": "VID_CS", "39": "VID_CLK", "40": "VID_MISO", "41": "VID_MOSI", "42": "UART_TX",
+       "43": "UART_RX", "44": G, "45": "VID_READY", "46": "VDD11", "47": G, "48": "+2V8_DIG"}
 part("U6", "STM32U545CETxQ", "STM32U545CET6Q", MCU, "Package_QFP:LQFP-48_7x7mm_P0.5mm", S7, mpn="ST STM32U545CET6Q",
      prd="U6", note="pin assignment by this layout (07-DAT-1 open)")
 C("C701", "100n", "+2V8_DIG", G, S7, note="VDD pin 25")
 C("C702", "100n", "+2V8_DIG", G, S7, note="VDD pin 36")
-C("C703", "100n", "+2V8_DIG", G, S7, note="VBAT pin 1 (VDD pin 48 joined under the body)")
+C("C703", "100n", "+2V8_DIG", G, S7, note="VDD pin 48, VBAT pin 1")
 C("C704", "100n", "+2V8_DIG", G, S7, note="VDDA pin 9")
 C("C706", "4.7u", "+2V8_DIG", G, S7, size="0603", note="bulk")
 C("C707", "10u", "+2V8_DIG", G, S7, size="0805", note="VDDSMPS (DS14216)")
 L("L701", "2.2u", "SMPS_LX", "VDD11", S7, size="2016", note="SMPS inductor (DS14216), not selected")
 C("C708", "2.2u", "VDD11", G, S7, note="VDD11 pin 23 (DS14216)")
-C("C709", "2.2u", "VDD11", G, S7, note="VDD11 (DS14216); pin 46 joined to pin 23 under the body")
+C("C709", "2.2u", "VDD11", G, S7, note="VDD11 pin 46 (DS14216)")
 C("C710", "100n", "NRST", G, S7, note="reset")
-part("J5", "CONN11", "video MCU, UART, SWD", {"1": "UART_RX", "2": "UART_TX", "3": "VID_MOSI", "4": "VID_MISO",
-                                              "5": "VID_CLK", "6": "VID_CS", "7": "SWCLK", "8": "+2V8_DIG",
-                                              "9": "SWDIO", "10": "VID_READY", "11": G},
+part("J5", "CONN11", "video MCU, UART, SWD", {"1": "+2V8_DIG", "2": "VID_READY", "3": "UART_RX", "4": "UART_TX",
+                                              "5": "VID_MOSI", "6": "VID_MISO", "7": "VID_CLK", "8": "VID_CS",
+                                              "9": "SWCLK", "10": "SWDIO", "11": G},
      "tx915:PADS_1x11_P1.27mm", S7, note="video MCU SPI (PRD 07 §1.1), test UART (07-HIL) and SWD: wire / pogo pads (no part)")
 
 POWER_FLAGS = ["GND", "V_CELL", "+3V0_RF", "VP_PLL", "V_PA_F", "V_PA", "VDD11", "SMPS_LX"]
+
+
+JUMPERS_JSON = os.path.join(os.path.dirname(os.path.abspath(__file__)), "results", "jumpers.json")
+
+
+def add_jumpers():
+    """The crossing jumpers the router added (results/jumpers.json, written by gen_board.py): 0603 zero-ohm
+    resistors that a connection takes over other tracks; the pins beyond a jumper move to the jumper's net."""
+    if not os.path.exists(JUMPERS_JSON):
+        return []
+    with open(JUMPERS_JSON) as fh:
+        js = json.load(fh)
+    by_ref = {p["ref"]: p for p in PARTS}
+    for key, net in js["renets"].items():
+        ref, pin = key.split(".")
+        by_ref[ref]["nets"][pin] = net
+    for j in js["jumpers"]:
+        R(j["ref"], "0", j["net1"], j["net2"], j["stage"], size="0603",
+          note="crossing jumper: " + ", ".join(j["crosses"]) + " pass(es) between its pads")
+        base = j["net1"].split("_JP")[0]
+        for n in (j["net1"], j["net2"]):
+            if n != base and base in RAILS and n not in POWER_FLAGS:
+                POWER_FLAGS.append(n)
+    return js["jumpers"]
+
+
+RAILS = {"+3V0_RF", "+5V0_VP", "+2V8_DIG", "+2V8_SYN", "+2V8_VCO", "V_CELL", "V_PA", "V_PA_F", "VDD11", "VP_PLL"}
 
 
 def nets():
