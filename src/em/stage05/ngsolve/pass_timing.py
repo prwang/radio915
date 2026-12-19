@@ -1,4 +1,4 @@
-"""Wall-clock time of each step of one refinement pass on the converged stage 05 mesh (cache/converged.vol, from em.py), with the current solver:
+"""Wall-clock time of each step of one refinement pass on the converged mesh of the final stage (cache/converged.vol, from em.py), with the current solver:
 assembly, the solver (analysis, factorisation and solution at the three adaption frequencies), error indicators, edge splits, new mesh.
 Run: python3 pass_timing.py        (FEM: outside the 45 s limit of src/CLAUDE.md rule 1). Writes results/pass_timing.txt"""
 import os, sys, time
@@ -24,15 +24,15 @@ t = time.time(); m.mesh = ng.Mesh(os.path.join(HERE, "cache/converged.vol")); T[
 fem.assemble = timed("assembly of K, M, S, B and port vectors", fem.assemble)
 t = time.time(); sol = fem.solve(m, em.F_ADAPT, quiet=False, order=em.ORDER); T["solve (all)"] = time.time() - t
 t = time.time(); cells = Tets(m.mesh); cells.round_walls([(x, y, em.g.PAR["via_drill_mm"] / 2) for x, y in lay["vias"]]); T["edge-split structure of the mesh"] = time.time() - t
-t = time.time(); err, tensor = fem.indicators(sol, em.goals(sol)); T["error indicators (6 goals)"] = time.time() - t
+t = time.time(); err, tensor = fem.indicators(sol, em.goals(sol)); T["error indicators (the goals of em.py)"] = time.time() - t
 t = time.time(); cells.split((err / err.sum(axis=1)[:, None]).sum(axis=0), tensor, 0.6, 20.0, 0.2); T["edge splits"] = time.time() - t
 t = time.time(); new = cells.mesh(); T["new mesh"] = time.time() - t
 T["solver: analysis, factorisations, solutions, reading"] = T["solve (all)"] - T["assembly of K, M, S, B and port vectors"]
 lines.append(f"{m.mesh.ne} tetrahedra, {sol.fes.ndof} unknowns -> {new.ne} tetrahedra; frequencies {em.F_ADAPT} GHz")
 for k in ("start model (geometry, area checks)", "read converged mesh", "assembly of K, M, S, B and port vectors", "solver: analysis, factorisations, solutions, reading",
-          "error indicators (6 goals)", "edge-split structure of the mesh", "edge splits", "new mesh"):
+          "error indicators (the goals of em.py)", "edge-split structure of the mesh", "edge splits", "new mesh"):
     lines.append(f"  {k:55s} {T[k]:7.1f} s")
-p = sum(T[k] for k in ("assembly of K, M, S, B and port vectors", "solver: analysis, factorisations, solutions, reading", "error indicators (6 goals)", "edge splits", "new mesh"))
+p = sum(T[k] for k in ("assembly of K, M, S, B and port vectors", "solver: analysis, factorisations, solutions, reading", "error indicators (the goals of em.py)", "edge splits", "new mesh"))
 lines.append(f"  {'one pass (assembly to new mesh)':55s} {p:7.1f} s")
 print("\n".join(lines))
 open(os.path.join(HERE, "results/pass_timing.txt"), "w").write("\n".join(lines) + "\n")

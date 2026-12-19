@@ -253,7 +253,7 @@ live-browser check.
    - There is no gate-bump inductance in the gate model.
    - There is no coupling between L_D and the GRF2013 paddle or the stage-05 network (L_D's top bar and island run 6 mil from the
      stage-05 V_PA feed, its bottom bar 0.4 mm above the GRF2013).
-   - The 3D FEM of this layout was not run in this study (the main session holds the field solver).
+   - The 3D field model of both stages is built (`src/geometry/final_stage.py`, `src/em/stage05/ngsolve/em.py`), not yet solved.
 7. **EPC2038 bump order.** Pad 1 is gate, pad 3 drain, pads 2 and 4 source (EPC datasheet,
    https://epc-co.com/epc/Portals/0/epc/documents/datasheets/EPC2038_datasheet.pdf). The 45° placement and the gate bump at
    (−0.318, 0) follow the stage-05 program. The bump height is still open (05-DAT-1).
