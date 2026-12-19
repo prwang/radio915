@@ -9,17 +9,7 @@ result, what is left) in the same commit as its work, and deletes it when the ta
 
 ## Now
 
-1. **Layered field solver** (branch `layered-field`, agent running). The field solve depends only on the copper: its checkpoint key is a
-   canonical geometry hash (copper polygons, vias, port sheets at 1 nm, stackup) plus the solver code, never a design program or result
-   (`em.model_code()` today lists `drain_hb.py`, `input_stage.py`, drive and part results). Output stored per geometry: the 21-port Z over the
-   sweep, dZ/dp of every copper unknown at the 21 step frequencies (adjoint, `fem.shape_gradient`), the moved-mesh gradient check, mesh history.
-   Mesh refined for port-level goals with fixed per-port-type tolerances (no part values), within about 1.3 times today's unknowns; report the
-   trade if not. Part models (capacitor sites) keyed by site geometry. Post-processing on stored results, seconds, 45 s rule: terminations, die,
-   `drain_hb`, driver, efficiency, masks, stability, acceptance (`analyse.py`) and the step (linear model of Z in the copper unknowns, circuit
-   and balance exact on top, no Hessian). Old coupled paths and `dry_step.py` removed (rule 9). Tests: the ported stage-05 tests; a decoupling
-   test (part value, driver level, `drain_hb` parameter leave the key; a printed length changes it); a toy FEM store-and-read test. Docs: PRD 05
-   05-EM-2. Report the commands for the field solve, acceptance, step and re-solve, with memory and time.
-2. **Copper field solve of the current geometry** with the layered solver (task 1), then acceptance as post-processing. Last solve (809771a, the
+2. **Copper field solve of the current geometry:** `nice -n 19 python3 field.py` in `src/em/stage05/ngsolve` (layered: key = geometry + solver code; about 45–55 min, peak 40–45 GB), then `analyse.py` (post-processing, 45 s rule). Last solve (809771a, the
    corrected geometry, old coupled solver): 2f −38.4 dBc, 3f −58.0 dBc (|Z(3f)| 122 Ω against 204 Ω in the circuit model, probably the T1 fold),
    battery-to-RF 49.4 / 50.0 / 50.3 % at 902 / 915 / 928 MHz, |Γ| at RF_OUT 0.32–0.39 (limit 0.10); 4f–7f, drive margin, stability, layout met.
 3. **Field steps** of stage 05 and the input stage until every judged row holds in the field: mask, battery-to-RF ≥ 50 % per channel, |Γ| ≤ 0.10 at
@@ -29,8 +19,8 @@ result, what is left) in the same commit as its work, and deletes it when the ta
    of compressed gain, 902 MHz battery-to-RF 49.997 %. Left: gate swing per channel as a variable with +28.0 dBm as a condition (the balance has no
    root at some trial points); a maximum-shortfall stage that reports the shortfall per channel; convergence on tolerance, not on the wall clock (two
    identical runs); documents.
-5. **Mesh refinement stops at its unknowns cap** before its two-pass criterion (remaining error 0.8–1.3 tolerances at 3.3–3.6 M unknowns). Resolve
-   before acceptance (with task 1's goals).
+5. **Mesh refinement stops at its unknowns cap** before its two-pass criterion (remaining error 0.8–1.3 tolerances at 3.3–3.6 M unknowns; the
+   port-level goals of `field.py` behave the same, 0.95 at 3.34 M). Resolve before acceptance.
 6. **Front-end KiCad layout, between-stage routing** (branch `frontend-layout`, worktree /home/ubuntu/tx915_frontend, `src/pcb/`). State:
    inside each stage 0 open connections, no dangling copper, DRC 0, parity 0, ERC 0; between stages 17 open (README "Open connections").
    Owner decision (19 December 2026): re-place the stage 06/07 control parts (U11–U15, the U14 / R611 group, the VCELL divider) and move C11/L11
@@ -70,3 +60,6 @@ result, what is left) in the same commit as its work, and deletes it when the ta
 20. **NGSolve worker threads poll while they wait** (`taskmanager.cpp`: `sched_yield`, short sleeps): make them block, rebuild, patch in `src/env/`
     (`src/CLAUDE.md` rule 8).
 21. **Remaining mesh error at 915 MHz:** order 4 on stretched elements, or which edges carry the rest.
+22. **Part-model layer:** `cap0402/sheet.json` holds one entry per site at its stored part, and `network.z_cap` keeps that offset when a value moves;
+   a value change should be a lookup in a table per (sheet, body) (`src/em/cap0402_sheet.py` solves keyed by sheet and body). Until then a changed
+   capacitor value needs `cap0402_sheet.py` before `analyse.py`.

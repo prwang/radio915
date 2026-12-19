@@ -1,5 +1,5 @@
-"""Final stage: from the 21-port field solution of both stages (src/geometry/final_stage.py) to the quantities that are judged. Used by em.py, analyse.py,
-lengths.py and calibrate.py.
+"""Final stage, post-processing: from the stored 21-port field result of both stages (field.py; src/geometry/final_stage.py) to the quantities that are
+judged. Used by analyse.py, lengths.py and calibrate.py; the field layer does not import it (no part value or die model enters a field key).
 
 Attached at the ports, which are all open in the field solution:
   capacitors  CH C2 C3 C4 CB CBY C_BLK C_BYP C_DEC C_IN: Murata's measured impedance (src/circuit/murata_caps.py) with its inductance lowered so that it is
@@ -78,10 +78,9 @@ MUR = json.load(open("data/murata_gjm1555.json"))["parts"]
 SHEET = json.load(open(os.path.join(g.ROOT, "em/cap0402/sheet.json")))["sites"]
 FITTED = sorted(float(k) for k in json.load(open(os.path.join(g.ROOT, "em/cap0402/fit.json")))["parts"] if k != "47")    # pF: 1.2 ... 5.1, the stock of
 #                                                                    stage 05's small capacitors (output_network_printed.E24S, Murata data, in stock)
-F0, Z2_LIMIT = net.F0, net.Z2_MAX * R_L
+F0 = net.F0
 CHANNELS = net.CHANNELS                                              # 915, 902, 928 MHz: the harmonics are judged on all three
 L_S_DIE = L_DIE / 2                                                  # die part of the common source inductance (see the docstring)
-C_IN_GATE = inp.GATE["c_in"]                                         # gate capacitance of the design point (results/final_stage_drive.json)
 
 
 @functools.lru_cache(None)
@@ -364,49 +363,3 @@ def quasi_static(zs, fs, f):
     coef = np.linalg.solve(m, np.asarray(zs).reshape(3, -1))
     wf = 2 * np.pi * f
     return (np.array([1 / (1j * wf), 1.0, 1j * wf]) @ coef).reshape(np.asarray(zs).shape[1:])
-
-
-# ---------------------------------------------------------------- goals of the adaption
-# Tolerances: Z at the intrinsic drain and the transfer drain -> load, relative; at 2f at least a tenth of the limit of |Z|. At f0 also Z at the intrinsic
-# gate and at RF_OUT (relative) and the transfer from the drain to the gate (relative, at least GD_FLOOR ohm)
-TOL = {1: 0.01, 2: 0.05, 3: 0.05}
-TOL_IN, TOL_GD, GD_FLOOR = 0.01, 0.05, 0.05
-
-
-def loaded(z, f):
-    """Goals of the adaption at f [Hz] from the 21-port Z, every port terminated as in two_port (50 ohm at RF_OUT and P2, the parts) and the sources
-    in parallel with what lies beside them. Currents into the ports for 1 A at the intrinsic drain (i; G held by z_gate, as the drain sees it), at the
-    load (j), at the intrinsic gate (ig; its gate capacitance beside it) and at RF_OUT (ir); Z at the intrinsic drain, the transfer impedance to the
-    load, Z at the intrinsic gate, at RF_OUT, and the transfer from the intrinsic drain to the gate port (the drain current's voltage in the gate loop).
-    To first order their errors are i' dZ i, j' dZ i, ig' dZ ig, ir' dZ ir and ig' dZ i (a column of the inverse of either system, z being symmetric)."""
-    w = 2j * math.pi * f
-    cd, cg = 1 / (w * C_OUT), 1 / (w * C_IN_GATE)                     # what lies parallel to the sources at the intrinsic drain and gate
-    t = terms(f)
-    rhs = np.zeros((len(PORTS), 2), complex)
-    rhs[0, 0], rhs[1, 1] = cd, 50.0
-    i, j = np.linalg.solve(z + np.diag(np.r_[cd + w * L_DIE, 50.0, t]), rhs).T
-    rhs[:] = 0
-    rhs[2, 0], rhs[3, 1] = cg, 50.0
-    a = z + np.diag(np.r_[cd + w * L_DIE, 50.0, cg + t[0], t[1:]])
-    ig, ir = np.linalg.solve(a, rhs).T
-    i2 = np.linalg.solve(a, np.eye(len(PORTS))[0] * cd)                 # the drain source in the gate's system: the transfer to the gate
-    return dict(i=i, j=j, ig=ig, ir=ir, i2=i2, zi=cd * (1 - i[0]), t=-50.0 * i[1], zg=cg * (1 - ig[2]), zr=50.0 * (1 - ir[3]), tgd=-cg * i2[2])
-
-
-def goal_values(q, f):
-    """The goals' quantities at f: drain and load at every frequency; at f0 also gate, RF_OUT and drain-to-gate."""
-    return np.array([q["zi"], q["t"]] + ([q["zg"], q["zr"], q["tgd"]] if round(f / F0) == 1 else []))
-
-
-def tolerances(f, q):
-    """Tolerances of goal_values(q, f)."""
-    k = round(f / F0)
-    out = [max(TOL[k] * abs(q["zi"]), 0.1 * Z2_LIMIT if k == 2 else 0), TOL[k] * abs(q["t"])]
-    if k == 1:
-        out += [TOL_IN * abs(q["zg"]), TOL_IN * abs(q["zr"]), max(TOL_GD * abs(q["tgd"]), GD_FLOOR)]
-    return np.array(out)
-
-
-def goal_pairs(q, f):
-    """The current pairs (i, j) of goal_values(q, f), for fem.adapt's goals."""
-    return [(q["i"], q["i"]), (q["i"], q["j"])] + ([(q["ig"], q["ig"]), (q["ir"], q["ir"]), (q["ig"], q["i2"])] if round(f / F0) == 1 else [])

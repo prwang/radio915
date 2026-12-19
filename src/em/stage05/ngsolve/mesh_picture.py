@@ -1,22 +1,21 @@
-"""Start mesh beside converged mesh of em.py: results/stage05_mesh_top.png (surface of the laminate and copper), stage05_mesh_detail.png (around the
-transistor, CH and T1) and stage05_mesh_section.png (vertical cut y = 0). Run after em.py: python3 mesh_picture.py"""
+"""Start mesh beside the adapted mesh of the stored field result (field.py): results/stage05_mesh_top.png (surface of the laminate and copper), stage05_mesh_detail.png (around the
+transistor, CH and T1) and stage05_mesh_section.png (vertical cut y = 0). Run after field.py: python3 mesh_picture.py"""
 import json, os
 import numpy as np
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.collections import PolyCollection
-from netgen.meshing import Mesh
 import network as nw
+import field
 from network import HERE
 CU, SUB, AIR = "#d9a05b", "#dfe9d8", "#ffffff"
 lay = nw.g.layout()
 xe, h = lay["x_edge"], nw.g.H_SUB
 
 
-def load(tag):
-    m = Mesh()
-    m.Load(os.path.join(HERE, f"cache/{tag}.vol"))
+def load(mesh):
+    m = mesh.ngmesh
     p = np.array([q.p for q in m.Points()])
     tri = np.array([[v.nr - 1 for v in e.vertices[:3]] for e in m.Elements2D()])
     nam = np.array([m.GetBCName(e.index - 1) for e in m.Elements2D()])
@@ -51,7 +50,8 @@ def section(ax, d):
     ax.set_aspect("equal")
 
 
-D = {k: load(k) for k in ("start", "converged")}
+R = field.load()
+D = {"start": load(R["start_mesh"]), "converged": load(R["mesh"])}
 size = {k: len(v[3]) for k, v in D.items()}
 name = {"start": f"Start mesh: {size['start']:,} tetrahedra", "converged": f"Converged mesh: {size['converged']:,} tetrahedra"}
 for tag, fn, lim, fs, vert in (("top", top, (-4, xe + 0.5, -4.6, 6.6), (22, 9.5), False), ("detail", top, (-1.0, 5.6, -3.6, 3.0), (20, 10.5), False), ("section", section, (-6, xe + 6, -h, 5), (18, 11), True)):

@@ -218,7 +218,7 @@ The VG_FINAL bus decoupling (100 pF + 10 nF) sits at the bus (PRD 05 §4.1). C_B
      relies on them.
    - There is no gate-bump inductance in the gate model.
    - There is no coupling between L_D and the GRF2013 paddle or the stage-05 network.
-   - The full-wave model of both stages is built (`src/geometry/final_stage.py`, `src/em/stage05/ngsolve/em.py`); its solution at the
+   - The full-wave model of both stages is built (`src/geometry/final_stage.py`, `src/em/stage05/ngsolve/field.py`); its solution at the
      current layout is open (PRD 05, 05-EM-2). The field trim of the input network (`data/input_stage_field_trim.json`) is zero.
 7. **EPC2038 bump order.** Pad 1 is gate, pad 3 drain, pads 2 and 4 source (EPC datasheet,
    https://epc-co.com/epc/Portals/0/epc/documents/datasheets/EPC2038_datasheet.pdf). The 45° placement and the gate bump at
