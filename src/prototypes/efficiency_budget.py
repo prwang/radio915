@@ -12,14 +12,17 @@ to be replaced by datasheet curves in task 06-SIM-1.
 import json
 import os
 import numpy as np
+import jax
+import jax.numpy as jnp
 from epc2038_sizing import P_ANT_MIN, LOSS_DB, P_C, V_PA_NOM, V_PA_MIN
 
+jax.config.update("jax_enable_x64", True)            # driver_mw is array-safe (JAX): double precision as in the programs that differentiate it
 ETA_BUCK = 0.90
 # TPS63070 efficiency, read from TI datasheet SLVSC58B Figure 13 (V_OUT = 9 V, PS/SYNC low, 25 C, TI's 1.5 uH
 # inductor) at 100-120 mA: 86-87 % at V_IN = 3.0 V and 88.7-89.4 % at 4.2 V. The plot is a small bitmap: +/-1 point.
 # V_OUT = 8.28 V lies between Figure 11 (7 V) and Figure 13 (9 V); the 9 V figure is used, which is the lower one.
 ETA_VRM_READ = {3.0: 0.865, 3.7: 0.882, 4.2: 0.892}
-# Drive of the final: computed by final_stage_drive.py from the EPC2038 datasheet curves (harmonic balance).
+# Drive of the final: computed by final_stage_drive.py (drain_hb.py's harmonic balance with an idealised network) from the EPC2038 datasheet curves.
 # Driver: one Guerrilla RF GRF2013 gain block (class A, GaAs pHEMT), no pre-driver. Datasheet point: OP1dB 22.5 dBm at
 # 5 V, 90 mA, 1.9 GHz, which is 39.5 % at compression. On the 3.0 V rail the knee takes a larger share: 34 % is assumed
 # for +15.5 dBm (35.5 mW from 3.0 V x 35 mA), with the output proportional to the quiescent current (15-100 mA).
@@ -34,8 +37,8 @@ I_VCO_MA, I_LO_MA = 10.0, 15.0
 LOADS_2V8_MW = {"TCXO + ADF4106 (incl. charge pump)": 14 * 2.8, "VCO + cascode buffer": I_VCO_MA * 2.8,
                 "Bias references, final gate bias": 3 * 2.8}
 def driver_mw(p_out_mw):
-    """DC power of the driver for this output power, inside the 15-100 mA quiescent-current range of the part."""
-    return min(max(p_out_mw / ETA_DRIVER, 3.0 * I_DRIVER_MIN_MA), 3.0 * I_DRIVER_MAX_MA)
+    """DC power of the driver for this output power, inside the 15-100 mA quiescent-current range of the part (array-safe: also in JAX)."""
+    return jnp.clip(p_out_mw / ETA_DRIVER, 3.0 * I_DRIVER_MIN_MA, 3.0 * I_DRIVER_MAX_MA)
 
 
 LOADS_3V0_MW = {"LO output stage (+13 dBm)": I_LO_MA * 3.0}
@@ -58,7 +61,7 @@ def overhead_at_drive_mw(p_drive_mw):
 
 
 def system(r, eta_vrm):
-    """Cell power and battery-to-RF efficiency for one solved operating point r of final_stage_drive.solve()."""
+    """Cell power and battery-to-RF efficiency for one solved operating point r of final_stage_drive.at_power()."""
     v_pa = r["p_drain"] / (r["eta_d"] * r["i_dc"])
     final = v_pa * r["i_dc"] * 1e3 / eta_vrm
     over = overhead_at_drive_mw(r["p_drive"] * 1e3)
@@ -66,16 +69,10 @@ def system(r, eta_vrm):
 
 
 if __name__ == "__main__":
-    from scipy.optimize import brentq
-    from final_stage_drive import solve, CORNERS, I_DQ
+    from final_stage_drive import at_power, CORNERS, I_DQ
     P = P_ANT_MIN
     def point(v_pa, t_board, idq=None, dev=None, cs=1.0, **kw):
-        idq = I_DQ if idq is None else idq
-        dev = dev or {}
-        f = lambda a: solve(v_pa, a, idq, t_board, dev, cs, **kw)["p_ant"] - P
-        if f(3.4) < 0:
-            return None
-        return solve(v_pa, brentq(f, 0.4, 3.4, xtol=1e-3), idq, t_board, dev, cs, **kw)
+        return at_power(P, v_pa, I_DQ if idq is None else idq, t_board, dev or {}, cs, **kw)
     print(f"P_ant = {P*1e3:.0f} mW (+28.0 dBm), output loss {LOSS_DB} dB -> {P_C*1e3:.0f} mW at the drain")
     print("2.8 V loads [mW]:", {k: round(v, 1) for k, v in LOADS_2V8_MW.items()})
     print("3.0 V loads without the driver [mW]:", {k: round(v, 1) for k, v in LOADS_3V0_MW.items()})
@@ -135,3 +132,8 @@ if __name__ == "__main__":
     print(f"\n4. With the output network as computed (results/output_network_printed.json: loss {net['loss_db']:.3f} dB instead of the "
           f"{LOSS_DB} dB allowance), same drain efficiency and drive as the design point:")
     print("  battery-to-RF " + ", ".join(f"{P*1e3/(P*1e3*10**(net['loss_db']/10)/(ref['eta_d']*e) + over)*100:.1f} % at a {v:.1f} V cell" for v, e in cells))
+    eta_be = P_C * 1e3 / (ETA_VRM_READ[3.7] * (P * 1e3 / 0.5 - over))
+    print(f"\nBreak-even drain efficiency at the design point (VRM {ETA_VRM_READ[3.7]*100:.1f} % at the nominal 3.7 V cell, drive {ref['p_drive']*1e3:.1f} mW): {eta_be*100:.2f} % "
+          "for 50 % battery-to-RF; output_network_printed.py holds every channel at or above it (results/efficiency_budget.json)")
+    json.dump(dict(eta_d_break_even=float(eta_be), eta_vrm=ETA_VRM_READ[3.7], drive_mw=float(ref["p_drive"] * 1e3), overhead_mw=float(over), loss_allowance_db=LOSS_DB),
+              open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "results", "efficiency_budget.json"), "w"), indent=1)
