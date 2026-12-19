@@ -31,16 +31,18 @@ result, what is left) in the same commit as its work, and deletes it when the ta
    identical runs); documents.
 5. **Mesh refinement stops at its unknowns cap** before its two-pass criterion (remaining error 0.8–1.3 tolerances at 3.3–3.6 M unknowns). Resolve
    before acceptance (with task 1's goals).
-6. **Front-end KiCad layout, between-stage routing** (branch `frontend-layout`, worktree /home/ubuntu/tx915_frontend, `src/pcb/`). State:
-   inside each stage 0 open connections, no dangling copper, DRC 0, parity 0, ERC 0; between stages 17 open (README "Open connections").
-   Owner decision (19 December 2026): re-place the stage 06/07 control parts (U11–U15, the U14 / R611 group, the VCELL divider) and move C11/L11
-   about 1 mm, so stage 03's +3.3 V is fed from U4 under the mixer body and the four PLL lines (PLL_LE, PLL_DATA, PLL_CLK, REF_MCU) close by
-   topology, routed in a fixed order; 1206 zero-ohm bridges are allowed (several tracks in one pad gap, as C218 does), for MUXOUT and the +5V0_VP
-   leg to R102 and wherever else a crossing is left; 0603/0805 bridges as before, each a stocked part with a parts-log row and screenshot
-   (`src/CLAUDE.md` rule 11). Unchanged: floorplan, SAW / driver / LO-stage parts, L2 without tracks, dangling items set to error. DRC_TRIM_G and
-   VG_FINAL wait for the PA block. Deliver the best effort: as few open connections as reached, the rest listed with their stage pair; post the
-   top-copper picture on the desktop (`DISPLAY=:10`, `src/env/post.py`); commit on the branch, no merge to main; update this item. Then the
-   field-solved PA block in place of its keep-out (later item).
+6. **Front-end KiCad layout, between-stage routing** (branch `frontend-layout`, worktree /home/ubuntu/tx915_frontend, `src/pcb/`). State
+   (19 December 2026): inside each stage 0 open connections, no dangling copper, DRC 0, parity 0, ERC 0; between stages **11 open** (was 17).
+   Done: stage 03's +3.3 V fed from U4 through the mixer body, C11/L11 1.1 mm south; PLL_LE, PLL_DATA, PLL_CLK, REF_MCU drawn in fixed
+   order, no bridge (R105 now a 0603 whose gap carries +2V8_SYN); MUXOUT U6-U1 and U11-U6 through one 1206 bridge RJ7 (RC1206JR-070RL,
+   stock-checked, parts-log row and screenshot), MUXOUT moved to PA2 (pin 12). Left (README "Open connections", with the crossings each
+   needs): 01/06 +5V0_VP to R102; 03/07 STREAM; 06/07 VG_TRIM, DRV_TRIM, IDQ_SENSE, VRM_EN, VRM_TRIM, VCELL_SENSE; 07/tr VPA_SENSE;
+   05/06 DRV_TRIM_G and VG_FINAL wait for the PA block. Not done: the re-placement of the stage 06/07 control parts (U11-U15, U14/R611,
+   VCELL divider): every placement tried leaves U11's inputs and output across the MCU's south lines and U10 (STREAM) south-west of
+   the others, so it needs U11, the PA-bias column and the MCU pin map moved together (floor plan). Next: either that, or bridges:
+   one 1206 each in PA_EN and MUXOUT over the pin-15..18 lines, then about one to two 0603/1206 per remaining line (about 12).
+   Unchanged rules: floorplan, SAW / driver / LO-stage parts, L2 without tracks, dangling items set to error. Then the field-solved
+   PA block in place of its keep-out (later item).
 
 ## Decisions (owner)
 
