@@ -1,4 +1,4 @@
-"""Stage 05: field calibration of the network program (src/prototypes/output_network_printed.py) on the 3D field solution of the stored design.
+"""Stage 05: field calibration of the network program (src/prototypes/output_network_printed.py) on the 3D field solution of the final stage (both stages, the input stage attached as in network.py).
 
 The line model of that program leaves out what the drawing adds: the connection from the drain bump to the node of CH, LF and T1 with its ground return,
 the pads, vias and couplings. Eleven numbers carry it: the drain inductance, an added inductance for each capacitor branch and T1, factors on the three
@@ -47,9 +47,9 @@ def targets(abcd):
 
 
 def fit(z):
-    """z: 8-port impedance matrices at FREQ. Returns the calibration, the targets of field and circuit for the design itself, and the rms misfit."""
+    """z: 21-port impedance matrices at FREQ (src/geometry/final_stage.py). Returns the calibration, the targets of field and circuit for the design itself, and the rms misfit."""
     f, w = jnp.array(FREQ), 2 * math.pi * FREQ
-    cap = {n: np.array([nw.z_cap(n, q) for q in FREQ]) for n in nw.PORTS[2:]}
+    cap = {n: np.array([nw.z_term(n, q) for q in FREQ]) for n in nw.PORTS[2:]}
 
     def damped(case):
         rows = []

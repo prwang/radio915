@@ -1,4 +1,4 @@
-# Stage 05 EM model. Trace lengths, widths, loop sizes and capacitor values are not repeated here: they are read from the
+# Field model of the final stage (both stages, src/geometry/final_stage.py). Trace lengths, widths, loop sizes and capacitor values are not repeated here: they are read from the
 # network program's result file, so the EM model and the layout cannot drift apart.
 network: prototypes/results/output_network_printed.json
 bump_pad_mm: 0.20            # start value: square land under each bump, aligned with the die (05-DAT-1 gives the real land)
@@ -9,3 +9,5 @@ copper_mm: 0.035
 air_above_mm: 6.5            # PRD 00 section 5: at least 8 h
 air_side_mm: 10.4            # PRD 00 section 5: at least 5 x the widest trace; also the air beyond the board edge
 bypass_pF: 100.0             # start value: capacitor between the V_PA island and the +y source ground pad
+c_in_pF: 100.0               # C_IN at RF_IN of the GRF2013: the maker's value (src/prototypes/INPUT_STAGE.md section 7)
+r_en_ohm: 1000.0             # start value: R_EN, VENABLE series resistor from DRV_TRIM; its value is open (04-DAT-1)

@@ -651,7 +651,7 @@
   "design_25mA": 0.5521546176618717,
   "hot_40mA": 0.4123801857390639
  },
- "optimiser_s": 6.760844707489014,
+ "optimiser_s": 8.173651695251465,
  "optimiser_calls": 12,
  "passed": true
 }
