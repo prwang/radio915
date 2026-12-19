@@ -116,7 +116,12 @@ def step(z, dz, lo=-np.inf, hi=np.inf, start=None):
         _, bad, size, _ = geometry(p)
         return 100 * (max(0.0, max(size) - net.OUTLINE) + sum(net.MIN - d for _, _, d in bad))
     bounded = np.all(np.isfinite(lo))
-    f = lambda p: np.r_[residual(z + np.einsum("p,kpij->kij", p, dz), MARGIN), 0.03 * p, layout_misfit(p) if bounded else 0.0]
+    def lin_residual(p):                                              # far from the start the linear model can turn active: no loss to take a logarithm of
+        try:
+            return residual(z + np.einsum("p,kpij->kij", p, dz), MARGIN)
+        except ValueError:
+            return np.full(len(TERMS), 100.0)
+    f = lambda p: np.r_[lin_residual(p), 0.03 * p, layout_misfit(p) if bounded else 0.0]
     x0 = np.zeros(N) if start is None else np.clip(start, lo + 1e-9, hi - 1e-9)
     return least_squares(f, x0, bounds=(lo, hi), x_scale=0.1, diff_step=1e-4, xtol=1e-10, ftol=1e-10).x
 
