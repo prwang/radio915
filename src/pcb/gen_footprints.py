@@ -153,10 +153,10 @@ def rnm():
 PA_PADS = {  # number: (x, y, w, h) on the edges of the 15 x 15 mm block, centre at the origin
     "1": (-7.0, 0.0, 1.0, 2.08),     # RF in from FL2, left edge on the centre line
     "2": (7.0, 0.0, 1.0, 2.08),      # 50 ohm RF out to the antenna, right edge on the centre line
-    "3": (-5.0, -7.0, 2.0, 1.0),     # V_PA, top edge, left
-    "4": (-7.0, -5.5, 1.0, 1.0),     # +3.3 V RF, left edge, above the RF line
-    "5": (-7.0, -4.0, 1.0, 1.0),     # VG_FINAL, left edge
-    "6": (-7.0, -2.5, 1.0, 1.0),     # DRV_TRIM (gated by PA_EN), left edge
+    "3": (0.5, 7.0, 2.0, 1.0),       # V_PA, bottom edge: the end of the +8.6 V supply chain
+    "4": (-2.5, -7.0, 1.0, 1.0),     # +3.3 V RF, top edge
+    "5": (-5.5, -7.0, 1.0, 1.0),     # VG_FINAL, top edge, west of the others
+    "6": (-4.0, -7.0, 1.0, 1.0),     # DRV_TRIM (the driver's VENABLE), top edge
 }
 
 

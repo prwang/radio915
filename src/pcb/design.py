@@ -115,7 +115,7 @@ S1, S2, S3, S4, S6, S7, PA = "01 reference + PLL", "02 VCO + buffer", "03 digita
 # --- 01 reference and PLL (PRD 01) -----------------------------------------------------------------------------------
 part("U1", "ADF4106", "ADF4106BRUZ", {"1": "PLL_RSET", "2": "CP", "3": G, "4": G, "5": "RFINB", "6": "RFINA",
                                       "7": "+2V8_SYN", "8": "REFIN", "9": G, "10": "+2V8_SYN", "11": "PLL_CLK",
-                                      "12": "PLL_DATA", "13": "PLL_LE", "14": "MUXOUT_P", "15": "+2V8_SYN", "16": "VP_PLL"},
+                                      "12": "PLL_DATA", "13": "PLL_LE", "14": "MUXOUT", "15": "+2V8_SYN", "16": "VP_PLL"},
      "Package_SO:TSSOP-16_4.4x5mm_P0.65mm", S1, mpn="ADF4106BRUZ", note="CE tied to +2.8 V SYN (not in PRD 07)")
 R("R101", "5.1k", "PLL_RSET", G, S1, note="R_SET, I_CP max 5 mA (PRD 01 §2)")
 C("C101", "100n", "+2V8_SYN", G, S1, note="AVDD")
@@ -194,7 +194,7 @@ L("L204", "33n", "Q2C_D", "LO_M", S2, note="L-match series (PRD 02 §3.2 hand va
 C("C217", "0.8p", "Q2C_D", G, S2, note="L-match shunt (PRD 02 §3.2)")
 C("C218", "100p", "LO_M", "LO_OUT", S2, size="1206", note="DC block to RP_02_LO; 1206, its pad gap is a crossing place")
 R("R213", "180", "LO_OUT", "RF_FB", S2, prd="R_tap", note="PLL tap, value from 01-EM-1 (hand estimate 180 ohm)")
-R("RJ1", "0", "LO_OUT", "LO_MX", S2, size="0805", mpn="Yageo RC0805JR-070RL", note="crossing jumper in the LO line: +5.0 V VP passes between its pads")
+R("RJ1", "0", "LO_OUT", "LO_MX", S2, size="1206", mpn="Yageo RC1206JR-070RL", note="crossing jumper in the LO line: the MCU-PLL lines pass between its pads")
 part("U3", "LDO5", "LP5907-2.8", {"1": "+3V3_RF", "2": G, "3": "+3V3_RF", "4": None, "5": "+2V8_VCO"},
      "Package_TO_SOT_SMD:SOT-23-5", S2, mpn="TI LP5907MFX-2.8/NOPB", prd="U3", note="+2.8 V VCO")
 C("C219", "1u", "+3V3_RF", G, S2, note="LDO input")
@@ -228,7 +228,7 @@ part("J1", "UFL", "U.FL antenna", {"1": "ANT", "2": G}, "Connector_Coaxial:U.FL_
 
 # --- 06 power and bias (PRD 06) --------------------------------------------------------------------------------------
 part("J3", "CONN2", "cell", {"1": "V_CELL", "2": G}, "tx915:PADS_CELL_2x3mm", S6, note="Li-ion cell wire pads (no part)")
-part("U9", "TPS63070", "TPS63070", {"1": G, "2": "VRM_PG_U9", "3": "VAUX", "4": G, "5": "VRM_FB", "6": G,
+part("U9", "TPS63070", "TPS63070", {"1": G, "2": "VRM_PG", "3": "VAUX", "4": G, "5": "VRM_FB", "6": G,
                                     "7": "V_PA_RAW", "8": "V_PA_RAW", "9": "VRM_L2", "10": G, "11": "VRM_L1",
                                     "12": "V_CELL", "13": "V_CELL", "14": "VRM_ENI", "15": G},
      "tx915:TI_RNM0015A_VQFN-HR-15", S6, mpn="TI TPS63070RNMR", prd="U9", note="VRM, 8.643 V, forced PWM (PS/SYNC to ground)")
@@ -248,12 +248,6 @@ R("R605", "270k", "V_CELL", "VRM_ENI", S6, note="EN divider: VRM held off below 
 R("R606", "100k", "VRM_ENI", G, S6, note="EN divider (start)")
 R("R607", "1k", "VRM_EN", "VRM_ENI", S6, note="MCU pulls EN low to turn the VRM off (start; PRD 06 open)")
 R("R608", "100k", "+2V8_DIG", "VRM_PG", S6, note="VRM PG pull-up (PRD 06 §2)")
-R("RJ7", "0", "MUXOUT_P", "MUXOUT", S1, size="1206", mpn="Yageo RC1206JR-070RL",
-  note="crossing jumper in the PLL lock line: the four MCU-PLL lines pass between its pads")
-R("RJ2", "0", "VRM_PG", "VRM_PG_J", S6, size="0603", mpn="Yageo RC0603JR-070RL",
-  note="crossing jumper in the VRM PG line: the +3.3 V RF trunk passes between its pads")
-R("RJ4", "0", "VRM_PG_J", "VRM_PG_U9", S6, size="0603", mpn="Yageo RC0603JR-070RL",
-  note="crossing jumper in the VRM PG line: the output of U2 passes between its pads")
 part("D2", "D", "MMSZ5239B", {"1": "V_PA_RAW", "2": G}, "Diode_SMD:D_SOD-123", S6, mpn="Vishay MMSZ5239B-G3-08",
      prd="D2", note="9.1 V backstop (SYS-8)")
 L("L602", "1u", "V_PA_RAW", "V_PA_F", S6, size="2016", note="post-filter (PRD 06 §2), not selected")
@@ -263,14 +257,14 @@ R("R610", "0", "V_PA_F", "V_PA", S6, size="0805", dnp=True, note="sense short, f
 part("U14", "CSA", "current-sense amp", {"1": "IDQ_SENSE", "2": G, "3": "V_PA_F", "4": "V_PA", "5": "+3V3_CSA"},
      "Package_TO_SOT_SMD:SOT-23-5", S6, note="not selected (PRD 06 §9.5); gain 100 start")
 C("C611", "100n", "+3V3_CSA", G, S6, note="U14 decoupling")
-R("RJ5", "0", "+3V3_RF", "+3V3_CSA", S6, size="0603", mpn="Yageo RC0603JR-070RL",
-  note="crossing jumper: +3.3 V RF to the sense amplifier U14 over the V_PA line to the PA")
+R("RJ5", "0", "+3V3_RF", "+3V3_CSA", S6, size="1206", mpn="Yageo RC1206JR-070RL",
+  note="crossing jumper: +3.3 V RF from the PLL LDO's feed to the sense amplifier U14; the cell line V_CELL passes between its pads")
 part("U7", "LDO5", "BD50FA1MG", {"1": "V_PA_F", "2": G, "3": "V_PA_F", "4": None, "5": "+5V0_VP"},
      "Package_TO_SOT_SMD:SOT-23-5", S6, mpn="ROHM BD50FA1MG-MTR", prd="U7", note="+5.0 V VP, SSOP5")
 C("C612", "1u 25V", "V_PA_F", G, S6, size="0603", note="U7 input")
 C("C613", "1u", "+5V0_VP", G, S6, size="0603", note="U7 output")
-R("RJ3", "0", "+5V0_VP", "+5V0_VPB", S6, size="0603", mpn="Yageo RC0603JR-070RL",
-  note="crossing jumper: +5.0 V VP to the gate buffer U12; the +3.3 V RF branch to U14 passes between its pads")
+R("RJ3", "0", "+5V0_VP", "+5V0_VPB", S6, size="1206", mpn="Yageo RC1206JR-070RL",
+  note="crossing jumper: +5.0 V VP from U7 to the gate buffer U12 over the line between the SAWs (FL1-FL2)")
 R("R611", "300k", "V_PA", "VPA_SENSE", S6, note="V_PA 0-10 V to 0-2.5 V (PRD 07 §1)")
 R("R612", "100k", "VPA_SENSE", G, S6, note="V_PA divider")
 C("C614", "10n", "VPA_SENSE", G, S6, note="ADC filter")
@@ -314,11 +308,11 @@ R("R619", "100k", "VG_FINAL", G, S6, note="gate pull-down 100 kohm (PRD 06 §3)"
 R("R622", "100k", "VG_TRIM", G, S6, note="pull-down at the DAC output: gate off while the MCU is in reset (PRD 06 §3)")
 
 # --- 07 MCU (PRD 07); pin assignment proposed by this layout (task 07-DAT-1 is open) ----------------------------------
-MCU = {"1": "+2V8_DIG", "2": "PLL_LE", "3": "PLL_DATA", "4": "PLL_CLK", "5": "REF_MCU", "6": None, "7": "NRST",
-       "8": G, "9": "+2V8_DIG", "10": None, "11": None, "12": "MUXOUT",
-       "13": None, "14": "VG_TRIM", "15": "DRV_TRIM", "16": "IDQ_SENSE", "17": "STREAM", "18": "VPA_SENSE",
+MCU = {"1": "+2V8_DIG", "2": "PLL_LE", "3": "PLL_DATA", "4": "PLL_CLK", "5": "REF_MCU", "6": "MUXOUT", "7": "NRST",
+       "8": G, "9": "+2V8_DIG", "10": "VRM_TRIM", "11": "VRM_EN", "12": "VRM_PG",
+       "13": "IDQ_SENSE", "14": "VG_TRIM", "15": "DRV_TRIM", "16": "VPA_SENSE", "17": "STREAM", "18": None,
        "19": "VCELL_SENSE", "20": "SMPS_LX", "21": "+2V8_DIG", "22": G, "23": "VDD11", "24": G,
-       "25": "+2V8_DIG", "26": None, "27": None, "28": None, "29": "VRM_PG", "30": "VRM_EN", "31": "VRM_TRIM",
+       "25": "+2V8_DIG", "26": None, "27": None, "28": None, "29": None, "30": None, "31": None,
        "32": None, "33": None, "34": "SWDIO", "35": G, "36": "+2V8_DIG",
        "37": "SWCLK", "38": "VID_CS", "39": "VID_CLK", "40": "VID_MISO", "41": "VID_MOSI", "42": "UART_TX",
        "43": "UART_RX", "44": G, "45": "VID_READY", "46": "VDD11", "47": G, "48": "+2V8_DIG"}

@@ -39,18 +39,21 @@ CORRIDOR_NETS = {"+3V3_RF", "GND"}
 DETOUR = (2.5, 12.0)     # a connection longer than 2.5 x its straight distance + 12 mm counts as failed
 FINE = {"U6", "U1"}
 UNDER_BODY = {"U6": {"+2V8_DIG", "VDD11", "GND"}, "U1": {"+2V8_SYN", "GND"},
-              # the passage under the mixer body, between its pad rows: the PLL lines, the MCU's reference and the IF
-              "MX1": {"PLL_CLK", "PLL_DATA", "PLL_LE", "MUXOUT", "REF_MCU", "IF", "+3V3_RF"},
+              # the passage under the mixer body, between its pad rows, joins the PLL / +8.6 V side (west and south of
+              # the RF chain) to the MCU side: the MCU's reference, lock detect, the V_PA converter's control and sense
+              # lines, and the IF into pin 3
+              "MX1": {"REF_MCU", "MUXOUT", "VRM_EN", "VRM_TRIM", "VRM_PG", "IDQ_SENSE", "VPA_SENSE", "IF"},
               # nothing between the pad rows of the SAV-541+ (its two source pads are one lead inside)
               "Q1": set(), "Q2": set(), "Q3": set(), "Q4": set()}   # nets allowed under these ICs
 # nets that cross the LO line between the pads of a bridge part (design.py), and the order in which the rail's
 # pads join its tree (buck output first, then the power region, then the regions reached through a bridge or the
 # corridor)
-BRIDGES = {"C218": {"+5V0_VP", "+3V3_RF"}, "RJ1": {"+3V3_RF", "+5V0_VP"}, "L701": {"+2V8_DIG"},
-           "C208": {"+2V8_VCO"}, "C213": {"+2V8_VCO"}, "R105": {"+2V8_SYN"}}
+BRIDGES = {"RJ1": {"PLL_CLK", "PLL_DATA", "PLL_LE"}, "L701": {"+2V8_DIG"},
+           "C208": {"+2V8_VCO"}, "C213": {"+2V8_VCO"}, "RJ3": set(), "RJ5": {"V_CELL"}}
 TREE_ORDER = {"+2V8_VCO": ["U3.5", "C220.1", "R210.1", "R208.1", "R205.1", "R201.1"],
-              "+3V3_RF": ["L604.2", "C618.1", "U5.1", "U5.3", "C621.1", "U14.5", "C611.1", "PA1.4", "U10.5", "C301.1",
-                          "C302.1", "U3.1", "U3.3", "C219.1", "L203.2", "C215.1", "C216.1", "U4.1", "U4.3", "C619.1"],
+              "+3V3_RF": ["L604.2", "C618.1", "U5.1", "U5.3", "C621.1", "PA1.4", "U10.5", "C301.1",
+                          "C302.1", "U3.1", "U3.3", "C219.1", "L203.2", "C215.1", "C216.1", "U4.1", "U4.3", "C619.1",
+                          "RJ5.1"],
               "+5V0_VP": ["U7.5", "C613.1", "RJ3.1", "R102.1"],
               "+5V0_VPB": ["RJ3.2", "C624.1", "U12.5"]}
 
@@ -368,14 +371,13 @@ def pad_xy(fps, ref, num):
 
 
 # fixed ground vias: offsets from the pad centre of the track's corners, the last one the via
-GND_VIA_AT = {"L1.2": [(0.6, 0.46)],    # the tank's ground end, beside the loop
+GND_VIA_AT = {"L1.2": [(-0.46, 0.6)],    # the tank's ground end, beside the loop
               # MCU ground pins whose neighbours leave no room: under the body (8, 22), outward (24, 35)
               "U6.8": [(0.86, 0.0), (1.26, -0.3)], "U6.22": [(0.0, -2.06)], "U6.24": [(0.6, 1.2)],
               "U6.35": [(1.44, 0.0), (2.14, -0.5)], "U6.44": [(0.0, 1.41)],   # 44 (BOOT0): under the VDD11 run
-              "U5.2": [(1.64, -0.2)],
-              }         # the LDO's ground onto C621's ground pad: VRM_PG runs under the body
-FULL_PADS = {"L11.2", "U5.2"}   # ground pads joined solid to the L1 pour (too little room for thermal spokes)
-GND_PAD_LINK = {"U6.47": ("J5.2", 2.6), "C604.2": ("U9.4", 0.4)}  # ground pin joined to a ground pad that has a via: up, across at this
+              }
+FULL_PADS = {"L11.2"}   # ground pads joined solid to the L1 pour (too little room for thermal spokes)
+GND_PAD_LINK = {"U6.47": ("J5.2", 2.6)}  # ground pin joined to a ground pad that has a via: up, across at this
                                          # height above the target pad, up again
 
 
@@ -826,19 +828,22 @@ def rf_lines(R):
     lines += [("RF_MIX", [(x5, y5), (x5, y)], 0.76), ("RF_MIX", [(x5 + 0.66, y), (xi1 - 2.3, y)], W50),
               ("RF_MIX", [(xi1 - 2.3, y), (xi1 - 0.6, yi1), (xi1, yi1)], 0.6)]
     lines += [("SAW_MID", [(xo1, yo1), (xo1 + 0.6, yo1), (xi2 - 0.6, yi2), (xi2, yi2)], 0.6)]
-    lines += [("SAW_OUT", [(xo2, yo2), (xo2 + 0.6, yo2), (xo2 + 2.3, y)], 0.6),
-              ("SAW_OUT", [(xo2 + 2.3, y), (xpa - 0.45, ypa)], W50)]
-    lines += [("ANT", [(xpo + 0.45, ypo), (xj - 1.0, yj)], W50), ("ANT", [(xj - 1.0, yj), (xj, yj)], 1.0)]
-    # LO line: L204 -> C218 (DC block) -> RJ1 -> mixer LO pin 10; 1.2 mm between the bridge parts, whose
-    # pad gaps other nets pass through (the track ends sit 0.15 mm outward of the pad centres to keep the gaps free)
+    lines += [("SAW_OUT", [(xo2, yo2), (xo2 + 0.5, yo2), (xpa - 0.5, ypa), (xpa, ypa)], 0.6)]
+    # antenna: from the PA block's output pad along its east side (outside the keep-out) down to J1
+    xc = pl.PA_C[0] + 6.4 + 0.15 + W50 / 2
+    lines += [("ANT", [(xpo, ypo), (xc, ypo)], 1.0), ("ANT", [(xc, ypo), (xc, yj - 1.3)], W50),
+              ("ANT", [(xc, yj - 1.3), (xj, yj - 0.2), (xj, yj)], 1.0)]
+    # LO line: L204 down out of the can, east along its bottom: C218 (DC block) -> RJ1 -> mixer LO pin 10; 1.2 mm
+    # between the bridge parts, whose pad gaps other nets pass through (track ends 0.15 mm outward of the pad centres)
     xl, yl = pad_xy(f, "L204", "2")
     x10, y10 = pad_xy(f, "MX1", "10")
     cA, cB = pad_xy(f, "C218", "1"), pad_xy(f, "C218", "2")
     j1A, j1B = pad_xy(f, "RJ1", "1"), pad_xy(f, "RJ1", "2")
-    up, dn = (lambda p: (p[0], p[1] - 0.15)), (lambda p: (p[0], p[1] + 0.15))
-    lines += [("LO_M", [(xl, yl), (xl + 1.3, yl)], 0.5), ("LO_M", [(xl + 1.3, yl), (x10, yl)], W50),
-              ("LO_M", [(x10, yl), up(cA)], 1.2),
-              ("LO_OUT", [dn(cB), up(j1A)], 1.2), ("LO_MX", [dn(j1B), (x10, y10)], 0.76)]
+    lf, rt = (lambda p: (p[0] - 0.15, p[1])), (lambda p: (p[0] + 0.15, p[1]))
+    yg = cA[1]
+    lines += [("LO_M", [(xl, yl), (xl, yl + 1.3)], 0.5), ("LO_M", [(xl, yl + 1.3), (xl, yg)], W50),
+              ("LO_M", [(xl, yg), lf(cA)], 1.2),
+              ("LO_OUT", [rt(cB), lf(j1A)], 1.2), ("LO_MX", [rt(j1B), (x10, j1B[1]), (x10, y10)], 0.76)]
     for net, pts, w in lines:
         R.rf_nets.add(net)
         for (x1, y1), (x2, y2) in zip(pts[:-1], pts[1:]):
@@ -846,125 +851,66 @@ def rf_lines(R):
     return lines
 
 
+LANE_W = {"V_CELL": 0.6, "+3V3_RF": 0.4}
+
+
+def lanes():
+    """Centre lines of the two edge lanes round the VCO can: the cell line outside, the +3.3 V trunk inside."""
+    e = EDGE + LANE_W["V_CELL"] / 2
+    i = EDGE + LANE_W["V_CELL"] + CLR + LANE_W["+3V3_RF"] / 2
+    return e, i
+
+
+def tank_box():
+    """The tank loop's keep-clear box (PRD 02 §3.1): TANK_CLEAR round L1's body, except on its pad side."""
+    x, y, rot = pl.PLACE["L1"]
+    h = 3.54 / 2 + TANK_CLEAR
+    k = 1.77
+    if int(rot) % 360 == 270:                     # pads to the west of the body
+        return (x - k, y - h, x + h, y + h)
+    return (x - h, y - h, x + h, y + k)
+
+
 def trunks(R):
-    """+3.3 V RF from the buck-boost's output filter up to the top edge, along it over the VCO can and down the left edge
-    to the PLL's LDO: the long run that would otherwise cut the board in two."""
-    from gen_board import OX, OY
+    """Drawn rails: the cell line from the cell pads J3 (top right) along the top and left board edges and the bottom
+    to the V_PA converter, and inside it the +3.3 V RF trunk from the buck-boost's filter (L604) to the PLL's LDO U4;
+    both pass the VCO can on the outside. The cell line crosses the +3.3 V branch to the sense amplifier in the gap of
+    RJ5. VTUNE runs from the loop filter up the can's west wall into the varactor feed R204."""
     f = R.fps
-    w = WIDTH["+3V3_RF"]
-    e = EDGE + w / 2 + 0.25
-    x0, y0 = pad_xy(f, "L604", "2")
-    _, yu4 = pad_xy(f, "U4", "1")
-    pts = [(x0, y0), (x0, e), (e, e), (e, yu4)]
-    for (x1, y1), (x2, y2) in zip(pts[:-1], pts[1:]):
-        R.track("+3V3_RF", x1, y1, x2, y2, w)
-    # +3.3 V RF east branch: from U5's input capacitor between the pads of RJ3 (the VP jumper) to RJ5 (the jumper to
-    # the sense amplifier), below the VP LDO: the V_PA_F / V_PA area stays north and east of it
-    xa, ya = pad_xy(f, "C621", "1")
-    yb = pad_xy(f, "RJ3", "1")[1] / 2 + pad_xy(f, "RJ3", "2")[1] / 2
-    xr, yr = pad_xy(f, "RJ5", "1")
-    pts = [(xa, ya), (xa + (yb - ya), yb), (xr - abs(yr - yb), yb), (xr, yr)]
-    for (x1, y1), (x2, y2) in zip(pts[:-1], pts[1:]):
-        R.track("+3V3_RF", x1, y1, x2, y2, w)
-    # its leg down to the PA block's +3.3 V pad, west of the V_PA line
-    xp, yp = pad_xy(f, "PA1", "4")
-    R.track("+3V3_RF", xp, yb, xp, yp, w)
-    # short drawn links where the stage's own lines interlock
+    e, i = lanes()
+    wv, wt = LANE_W["V_CELL"], LANE_W["+3V3_RF"]
+
     def line(net, pts, wd=W_DEFAULT):
         for (x1, y1), (x2, y2) in zip(pts[:-1], pts[1:]):
             if abs(x1 - x2) + abs(y1 - y2) > 1e-6:
                 R.track(net, x1, y1, x2, y2, wd)
+    # cell line
+    xj, yj = pad_xy(f, "J3", "1")
+    xr5, yr5 = B(f["RJ5"].GetPosition())
+    hb = pl.BOARD_H - e
+    xg = xr5 - 2.2                                  # rise west of RJ5 to its gap
+    line("V_CELL", [(xj, yj), (xj, e), (e, e), (e, hb), (xg, hb), (xg, yr5), (xr5 + 2.0, yr5)], wv)
+    # +3.3 V RF trunk: L604 up to the inner lane, west, down to U4
+    x0, y0 = pad_xy(f, "L604", "2")
+    xu, yu = pad_xy(f, "U4", "1")
+    line("+3V3_RF", [(x0, y0), (x0, i), (i, i), (i, yu), (xu, yu)], wt)
+    # VTUNE: loop filter output R108 west to the can's west wall, up the wall, into R204
+    xa, ya = pad_xy(f, "R108", "2")
+    xb, yb = pad_xy(f, "R204", "1")
+    xw = pl.CAN[0]
+    line("VTUNE", [(xa, ya), (xw, ya), (xw, yb + 0.4), (xw + 0.4, yb), (xb, yb)])
     # +2.8 V DIG: from the pull-up R608 down the west side of U5 to its output
     xa_, ya_ = pad_xy(f, "R608", "1")
     x5, y5 = pad_xy(f, "U5", "5")
     line("+2V8_DIG", [(xa_, ya_), (x5 - 1.0, ya_), (x5 - 1.0, y5), (x5, y5)], WIDTH["+2V8_DIG"])
-    # U2's output: pin 8 to the top of its divider, through the gap of RJ4 to the output capacitors
-    x8, y8 = pad_xy(f, "U2", "8")
-    xr_, yr_ = pad_xy(f, "R615", "1")
-    xg_ = B(f["RJ4"].GetPosition())[0]
-    xc_, yc_ = pad_xy(f, "C631", "1")
-    yg_ = B(f["RJ4"].GetPosition())[1]
-    line("+3V3_BUCK", [(x8, y8), (xr_, yr_), (xr_ - 0.3, yr_ + 0.3), (xr_ - 0.3, yg_ - 0.8), (xg_, yg_ - 0.8),
-                       (xg_, yc_ - 0.8), (xc_, yc_)], 0.3)
     # SMPS_LX: pin 20 straight out to L701
     x20, y20 = pad_xy(f, "U6", "20")
     xl1, yl1 = pad_xy(f, "L701", "1")
     line("SMPS_LX", [(x20, y20), (x20, y20 + 0.95), (xl1, y20 + 0.95 + abs(x20 - xl1)), (xl1, yl1)])
-    # VRM PG to U9: from RJ4 under L603, up between L603 and the U9 column, into pin 2
-    xa_, ya_ = pad_xy(f, "RJ4", "2")
-    xp_, yp_ = pad_xy(f, "U9", "2")
-    xl = max(pcbnew.ToMM(p_.GetBoundingBox().GetRight()) - OX for p_ in f["L603"].Pads()) + 0.55
-    yl = max(pcbnew.ToMM(p_.GetBoundingBox().GetBottom()) - OY for p_ in f["L603"].Pads()) + 0.55
-    line("VRM_PG_U9", [(xa_, ya_), (xa_ + 0.4, ya_), (xa_ + 0.75, yl), (xl, yl), (xl, yp_ - 0.05), (xp_, yp_)])
-    # V_PA from the shunt between the pads of RJ5 to the divider R611 (the PA pad joins by the router)
-    xa_, ya_ = pad_xy(f, "R609", "2")
-    yg = sum(pad_xy(f, "RJ5", n)[1] for n in ("1", "2")) / 2
-    xr_, yr_ = pad_xy(f, "R611", "1")
-    line("V_PA", [(xa_, ya_), (xa_ - (yg - ya_), yg), (xr_, yg), (xr_, yr_)], WIDTH["V_PA"])
     # VG_BUF from the buffer's output down its west side to R616, round R622
     xa_, ya_ = pad_xy(f, "U12", "1")
     xr_, yr_ = pad_xy(f, "R616", "1")
     line("VG_BUF", [(xa_, ya_), (xa_ - 2.3, ya_), (xa_ - 2.3, yr_), (xr_, yr_)])   # R622 (VG_TRIM pull-down) inside
-    # +3.3 V RF to the IF stage (03): from the PLL's LDO input down the west side, east along the bottom, through the
-    # mixer body between its pad rows (south of the PLL lines, north of the IF line) and over the ground pads of the IF
-    # shunts C11/L11 to C301. Fed this way the rail does not run between the MCU and the PLL.
-    xu, yu = pad_xy(f, "U4", "3")
-    xc3, yc3 = pad_xy(f, "C301", "1")
-    yband, yif = 35.0, 34.1
-    xr = max(pcbnew.ToMM(p_.GetBoundingBox().GetRight()) - OX for p_ in f["MX1"].Pads())
-    xl = min(pcbnew.ToMM(p_.GetBoundingBox().GetLeft()) - OX for p_ in f["MX1"].Pads())
-    ylow = 38.3                                      # west of the mixer, below the PLL lines and RJ7
-    line("+3V3_RF", [(xu, yu), (xu, ylow - 0.35), (xu + 0.35, ylow), (xl - 0.4, ylow), (xl - 0.4, yband),
-                     (xr + 2.5, yband), (xr + 2.5 + (yband - yif), yif), (xc3 - (yif - yc3), yif), (xc3, yc3)], 0.35)
-    # the MCU-PLL lines, drawn in their fixed order (U6 pins 2-5 = U1 pins 13, 12, 11 and R105): west of the MCU's
-    # west caps, east to clear the mixer's top pads, down into the mixer body, west under C103/C104 and up into U1;
-    # REF_MCU runs on to R105 below the +2V8_SYN loop. Each corner keeps the order (inner line turns first).
-    xs = [xl - 1.0 - 0.4 * (k + 1) for k in range(4)]          # west of the mixer: REF, CLK, DATA, LE
-    yj7 = max(pcbnew.ToMM(p_.GetBoundingBox().GetBottom()) - OY for p_ in f["RJ7"].Pads() if p_.GetNumber() == "1")
-    for k, (net, pin, upin) in enumerate([("REF_MCU", "5", None), ("PLL_CLK", "4", "11"), ("PLL_DATA", "3", "12"),
-                                          ("PLL_LE", "2", "13")]):
-        x6, y6 = pad_xy(f, "U6", pin)
-        xa_ = 43.6 - 0.4 * k                         # first column, west of C710/C704
-        ya_ = 24.0 + 0.4 * k                         # run east
-        xb_ = xr + 1.6 - 0.4 * k                     # second column, east of the mixer
-        yb_ = 34.05 - 0.4 * k                        # in the mixer body
-        yc_ = yj7 + 0.27 + 0.4 * (3 - k)            # west of the mixer, through the gap of RJ7 (under C104)
-        pts = [(x6, y6), (xa_, y6), (xa_, ya_), (xb_, ya_), (xb_, yb_), (xs[k], yb_), (xs[k], yc_)]
-        if upin:
-            xp_, yp_ = pad_xy(f, "U1", upin)
-            pts += [(xp_, yc_), (xp_, yp_)]
-        else:
-            xp_, yp_ = pad_xy(f, "R105", "2")
-            pts += [(xp_, yc_), (xp_, yp_)]
-        line(net, pts)
-    # MUXOUT: U1 pin 14 lies inside the PLL lines; it crosses them through the gap of the 1206 jumper RJ7, runs east
-    # between them and the +3.3 V feed through the mixer body, up east of the run and west to MCU pin 12 (PA2)
-    x14, y14 = pad_xy(f, "U1", "14")
-    xj1, yj1 = pad_xy(f, "RJ7", "1")
-    xj2, yj2 = pad_xy(f, "RJ7", "2")
-    x12, y12 = pad_xy(f, "U6", "12")
-    xm = xl - 0.88
-    xn = xr + 1.6 + 0.43
-    line("MUXOUT_P", [(x14, y14), (x14, yj1), (xj1, yj1)])
-    line("MUXOUT", [(xj2, yj2), (xm, yj2), (xm, 34.55), (xn, 34.55), (xn, 23.0), (x12 - 1.04, 23.0), (x12 - 1.04, y12),
-                    (x12, y12)])
-    # +2.8 V SYN round the PLL: pin 15 to pin 10 under the body; from C108 down the west of Y1, through the gap of R105
-    # (the MCU's reference resistor) and under pins 9/10 into pin 10. Pins 11-14 stay open to the south and R105's
-    # REF_MCU pad lies outside the rail.
-    x15, y15 = pad_xy(f, "U1", "15")
-    x10, y10 = pad_xy(f, "U1", "10")
-    xc8, yc8 = pad_xy(f, "C108", "1")
-    xr5, yr5 = B(f["R105"].GetPosition())
-    line("+2V8_SYN", [(x15, y15), (x15, y15 - 1.3), (x10, y15 - 1.3), (x10, y10)], 0.2)
-    line("+2V8_SYN", [(xc8, yc8), (xc8 + 0.51, yc8 + 0.51), (xc8 + 0.51, yr5 - 0.8), (xc8 + 1.31, yr5),
-                      (x10, yr5), (x10, y10)], 0.2)
-    # VTUNE: from the loop filter's last resistor along the bottom of the VCO can to the varactor feed R204
-    xa, ya = pad_xy(f, "R108", "2")
-    xb, yb = pad_xy(f, "R204", "1")
-    yl = pl.CAN[3]
-    pts = [(xa, ya), (xa - 0.3, yl), (xb + 0.4, yl), (xb, yl - 0.4), (xb, yb)]
-    for (x1, y1), (x2, y2) in zip(pts[:-1], pts[1:]):
-        R.track("VTUNE", x1, y1, x2, y2, W_DEFAULT)
 
 
 def mcu_power(R):
@@ -1129,10 +1075,8 @@ def zones(R):
     zb = zone(pcbnew.B_Cu, 0, "GND_L2")
     zb.SetPadConnection(pcbnew.ZONE_CONNECTION_FULL)
     # no L1 pour near the tank loop (PRD 02 §3.1)
-    x, y, _ = pl.PLACE["L1"]
-    h = 3.54 / 2 + TANK_CLEAR
-    rule_area(R, [(x - h, y - h), (x + h, y - h), (x + h, y + 1.77 + 0.3), (x - h, y + 1.77 + 0.3)], "tank_no_pour",
-              pour=False)
+    x0, y0, x1, y1 = tank_box()
+    rule_area(R, [(x0, y0), (x1, y0), (x1, y1), (x0, y1)], "tank_no_pour", pour=False)
 
 
 def rule_area(R, pts, name, pour=False, tracks=True, vias=True):
@@ -1210,10 +1154,8 @@ def run(b, nets, fps, fill=True):
     R = Router(b, nets, fps)
     R.penalty = penalty_map(R)
     # tank: no other net within 3 mm of the loop
-    x, y, _ = pl.PLACE["L1"]
-    h = 3.54 / 2 + TANK_CLEAR
-    tank_box = [(x - h, y - h), (x + h, y - h), (x + h, y + 1.77), (x - h, y + 1.77)]
-    tank_item = Item("__tank__", "poly", tank_box)
+    x0, y0, x1, y1 = tank_box()
+    tank_item = Item("__tank__", "poly", [(x0, y0), (x1, y0), (x1, y1), (x0, y1)])
     R.keep.append((lambda r, it=tank_item: it.cells(round(r, 3)), TANK_NETS))
     # PA block keep-out (its interface pads are outside the inner keep-out)
     cx, cy = pl.PA_C
@@ -1257,12 +1199,11 @@ def run(b, nets, fps, fill=True):
         R.keep.append((lambda r, it=it: it.cells(round(r, 3)), set(allowed)))
     # the gap between each converter and its inductor is for the switch nodes only
     for ic, ind, allowed in (("U2", "L603", {"BUCK_L1", "BUCK_L2", "GND"}), ("U9", "L601", {"VRM_L1", "VRM_L2", "GND"})):
-        xi = max(B(p_.GetPosition())[0] for p_ in fps[ic].Pads() if p_.GetNumber() in ("9", "11"))
-        from gen_board import OX, OY
-        x0 = min(pcbnew.ToMM(p_.GetBoundingBox().GetLeft()) - OX for p_ in fps[ind].Pads())
-        y0 = min(pcbnew.ToMM(p_.GetBoundingBox().GetTop()) - OY for p_ in fps[ind].Pads())
-        y1 = max(pcbnew.ToMM(p_.GetBoundingBox().GetBottom()) - OY for p_ in fps[ind].Pads())
-        it = Item("__gap__", "poly", [(xi, y0), (x0, y0), (x0, y1), (xi, y1)])
+        ps = [B(p_.GetPosition()) for p_ in fps[ic].Pads() if p_.GetNumber() in ("9", "11")]
+        ps += [B(p_.GetPosition()) for p_ in fps[ind].Pads()]
+        x0, x1 = min(p_[0] for p_ in ps), max(p_[0] for p_ in ps)
+        y0, y1 = min(p_[1] for p_ in ps), max(p_[1] for p_ in ps)
+        it = Item("__gap__", "poly", [(x0, y0), (x1, y0), (x1, y1), (x0, y1)])
         R.keep.append((lambda r, it=it: it.cells(round(r, 3)), set(allowed)))
     trunks(R)
     mcu_power(R)
@@ -1283,9 +1224,8 @@ def run(b, nets, fps, fill=True):
         order.append((span, net))
     order.sort()
     rails = ["+3V3_RF", "+5V0_VP", "+5V0_VPB", "V_CELL", "V_PA_RAW", "V_PA_F", "V_PA", "+2V8_DIG", "+2V8_SYN", "+2V8_VCO"]
-    pll = ["REF_MCU", "PLL_CLK", "PLL_DATA", "PLL_LE"]      # outer to inner line of the MCU-PLL run (fixed order)
-    seq = pll + [n for sp, n in order if sp < 4.0 and n not in rails + pll] + \
-          [n for sp, n in order if sp >= 4.0 and n not in rails + pll] + [n for n in rails if n in allnets]
+    seq = [n for sp, n in order if sp < 4.0 and n not in rails] + \
+          [n for sp, n in order if sp >= 4.0 and n not in rails] + [n for n in rails if n in allnets]
     route_all(R, seq)
     prune_trunk(R)
     nc = can(R)
