@@ -20,7 +20,7 @@ the load all of Guerrilla RF's data are measured into; this is a condition, beca
   printed choke and 0.215–0.232 dB with the maker's chip choke; it is reported, not judged, against the 0.3 dB that the drive figures of
   `drain_hb.py` assume. The case for B is path length, area and part count.
 - **Footprint.** The input network and the stage-05 output network together measure **14.61 × 10.72 mm** (x −4.52 … 10.09, y −4.17 …
-  6.55 in the stage-05 coordinates), inside the owner's 15 × 15 mm. No clearance violation at 6 mil over both stages (section 5).
+  6.55 in the stage-05 coordinates), inside the owner's 15 × 15 mm. No violation of the layout rules (6 mil clearance, slots and slivers, part bodies) over both stages (section 5).
 - **Drive.** At the design point the driver must deliver 23.8 mW (+13.77 dBm) through B for +28.0 dBm at the antenna (typical part,
   8.64 V, 25 °C; `final_stage_drive.json`). The margin against the GRF2013's OP1dB at 3.3 V is **+0.77 dB at 24.1 mA** (the design's
   driver current, OP1dB 14.53 dBm) and **+1.38 dB at 40 mA** with the board at 60 °C and V_PA at 8.54 V (OP1dB 16.21 dBm).
@@ -138,10 +138,10 @@ which frees the space above the axis on −x.
 
 | Item | Place [mm] |
 |---|---|
-| U8 GRF2013, DFN-6 1.5 × 1.5 | turned 90°, centre (−2.317, −1.563); RF_OUT land top edge 0.313 mm below the C_BLK land |
+| U8 GRF2013, DFN-6 1.5 × 1.5 | turned 90°, centre (−2.317, −1.563); RF_OUT land top edge 0.313 mm below the C_BLK land; pins 2, 5, 6 tied to the paddle by ties as wide as the pins (0.20 mm) |
 | C_IN 100 pF 0402 | under RF_IN, centre x −1.917, top y −2.763; the SAW line leaves downward |
 | R_EN 0402 | under VENABLE, centre x −2.817, top y −2.673, to DRV_TRIM |
-| L_D | from x −2.270 on the axis: left to x −4.316, up to y 4.101, right to x −2.628, lead up to the +3.3 V RF island (x −3.078 … −2.428, y 4.351 … 5.201) |
+| L_D | from x −2.270 on the axis: left to x −4.314, up to y 4.108, right to x −2.632, lead up to the +3.3 V RF island (x −3.082 … −2.432, y 4.462 … 5.208); the island and the +3.3 V RF feed start 0.154 mm (`MIN_D`) above the top bar, which they do not join |
 | C_BYP 68 pF and C_DEC 100 nF, 0402 | above the island, on one ground land whose top is at y 6.551 |
 | Gate trace, 0.40 mm | C_BLK land to the gate bump, 0.549 mm |
 
@@ -150,8 +150,10 @@ and VG_FINAL feeds, which leave it) is 5.15 × 10.72 mm, x −4.52 … 0.64, y �
 x −4.52 … 10.09, y −4.17 … 6.55**, with stage 05 counted as `output_network_printed.stage_box` counts it. The placement reads stage 05 as
 drawn at every run (its outline and the V_PA riser), so it follows the stage-05 design.
 
-The clearance check runs at 0.1524 mm over 30 new shapes, the segments of L_D, and the 28 shapes of the stage-05 network as drawn by
-`output_network_printed.drawn()`, with no violation. `ports_b()` gives the port sheets of the field model of both stages (RF_OUT, gate,
+The layout check (`clearances`) runs at 0.1524 mm over 30 new shapes, the segments of L_D, and the 28 shapes of the stage-05 network as drawn by
+`output_network_printed.drawn()`: 0.1524 mm between nets that may not touch, and the rules that hold whatever the nets
+(`output_network_printed.process_rules`, on the copper of both stages): no copper slot or notch and no neck or sliver narrower than 0.1524 mm
+(closing and opening by 0.0762 mm with mitred corners add or remove no piece above 0.001 mm²), part bodies at least 0.20 mm apart. No violation. `ports_b()` gives the port sheets of the field model of both stages (RF_OUT, gate,
 C_BLK, C_BYP, C_DEC, R_BIAS, R_EN, C_IN) and 6 ground vias.
 
 ## 6. Drive margin and efficiency (`input_stage.txt` section 7)

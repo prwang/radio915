@@ -229,18 +229,18 @@ Picture: `src/prototypes/results/stage05_layout.png`, drawn by `output_network_p
 | Q5 | Origin, rotated 45° counter-clockwise: G (−0.318, 0), D (+0.318, 0), S (0, ±0.318) |
 | Drain pad | 1.0 × 1.0, centred on x = 1.1 |
 | CH | Capacitor on the pad edge; tuning trace to a via land at its end |
-| LF | Rises on +y from the drain pad's top edge (x 0.85) to y 6.18, loop x −1.18 … 1.86; cold end on the V_PA island beside the die. The V_PA feed rises beside LF to its top, leaving the −x side of the die to the input network |
-| T1 | From x 1.6 on y = 0, down a hairpin to y −2.00 (legs at x 1.9 and 2.9), back to node A on the axis |
+| LF | Rises on +y from the drain pad's top edge (x 0.85) to y 6.18, loop x −1.18 … 1.86; cold end on the V_PA island beside the die; the island ends flush with LF's cold lead, 0.30 mm clear of the hot lead. The V_PA feed rises beside LF to its top, leaving the −x side of the die to the input network |
+| T1 | From x 1.6 on y = 0, down a hairpin to y −1.98 (legs at x 1.91 and 2.93, each 0.16 mm clear of the drain pad and of node A), back to node A on the axis |
 | C2 | At node A; via land at the end of its tuning trace |
 | L2 | Hangs on −y between node A and CB; loop x 3.45 … 6.05, down to y −3.59 |
-| CB, node B, C3 | CB in line on y = 0 after L2; C3 at node B |
+| CB, node B, C3 | CB in line on y = 0 after L2; C3 at node B, centred 0.75 mm from its left end: its body 0.21 mm from CB's |
 | L3 | Hangs on −y between node B and node C; loop x 6.65 … 9.49, down to y −3.84 |
 | C4, 50 Ω line | C4 at node C; the 2.08 mm line to the board edge |
 | Extent | 11.64 × 10.49 mm (inside 12 × 12 mm); with the input network 14.61 × 10.72 mm (inside 15 × 15 mm) |
 
 Drawing conventions, which the KiCad layout must keep: every capacitor sits with 0.3 mm of each end on copper; a tuning length (`lH`, `l2`, `l3`, `l4`) runs from the capacitor's far end to the centre of its two ground vias; the trace ends in a ground land that carries both vias. `l1` runs from the centre of the drain pad to node A along the folded T1. Each loop has both terminals on one straight side.
 
-Checks made by the program on every run: clearance of 6 mil between every pair of shapes that is not joined and between non-adjacent segments of each loop (29 shapes and the three loops segment by segment: no violation); outline inside 12 × 12 mm. The 10 nF and 22 µF V_PA capacitors of stage 06 sit on the feed, outside the drawn outline. The field trim of this network (`src/prototypes/data/stage05_field_trim.json`) is zero.
+Checks made by the program on every run (`output_network_printed.clearances`; `src/geometry/final_stage.check` repeats them over both stages with the bump lands and the continued feeds): clearance of 6 mil between every pair of shapes that is not joined and between non-adjacent segments of each loop; the rules that hold whatever the nets (`process_rules`): no copper slot or notch narrower than 6 mil, within one net or across nets (closing the copper by 0.0762 mm, dilation then erosion with mitred corners, adds no piece above 0.001 mm²), no neck or sliver narrower than 6 mil (the opening, erosion then dilation, removes no piece above 0.001 mm²; mitred offsets restore every corner of 90° or more exactly, and below 0.001 mm² remain only the wedges where a slanted edge meets a straight one, up to 0.0003 mm² in this drawing), and part bodies at least 0.20 mm apart whatever their nets (0402 bodies; the owner's figure, the assembler's minimum replaces it if larger); outline inside 12 × 12 mm. No violation. The 10 nF and 22 µF V_PA capacitors of stage 06 sit on the feed, outside the drawn outline. The field trim of this network (`src/prototypes/data/stage05_field_trim.json`) is zero.
 
 ### 4.6 Tuning ranges: what the missing device data costs (`output_network_tuning.py`)
 
@@ -316,7 +316,7 @@ These are device-bound corners. Under the nominal-mask rule they are reported, a
 | 05-17 | Couplings L2–L3, LF–T1, LF–L2 from the 3D model | Reported; final tuning lengths inside the §4.6 bounds |
 | 05-18 | Tuning range | The §4.6 conditions are restored for C_OUT 2.95–4.75 pF and die inductance 0–0.30 nH with the five lengths alone, and over 2.70–4.98 pF with one capacitor change in the same footprint |
 | 05-19 | No closed models | Every model file in `src/circuit/models/` is plain text built from datasheet or own measured data |
-| 05-20 | Clearance | ≥ 6 mil everywhere; loop traces and gaps ≥ 0.20 mm |
+| 05-20 | Clearance | ≥ 6 mil everywhere, within one net as across nets: no copper gap, slot, notch, neck or sliver under 6 mil; loop traces and gaps ≥ 0.20 mm; part bodies ≥ 0.20 mm apart |
 
 ## 7. Bench follow-up (outside the agent's scope; the agent prepares it)
 
