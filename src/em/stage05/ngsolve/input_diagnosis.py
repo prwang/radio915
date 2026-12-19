@@ -25,6 +25,7 @@ import lengths as L
 import synthetic as S
 import field
 from network import HERE
+OUT = os.path.join(HERE, "results/input_diagnosis.json")
 nw, inp, hb = L.nw, L.inp, L.hb
 IP = nw.IP
 G, P1, RF = IP["G"], IP["P1"], IP["RF_OUT"]
@@ -84,6 +85,17 @@ if __name__ == "__main__":
           f"{(nw.L_S_DIE + sh[0].imag / w) * 1e9:.3f} nH against drain_hb.L_S {hb.L_S * 1e9:.2f} nH.\n"
           f"   Drain-to-gate transfer zgd (input_j: RF_OUT and G open): field {gd[0]:.3f} ohm, circuit model {gd[1]:.3f} ohm; beta {beta:.2f}: the drain current "
           f"adds beta zgd = {beta * gd[0]:.2f} ohm to the gate's load in the field, {beta * gd[1]:.2f} ohm in the circuit model (input_stage.py's r_ls)")
+    cal = {}
+    for f in FB:
+        wf = 2 * np.pi * f
+        lc = reduced(fld[f], f, ["G", "P1"], short)[0, 1]
+        q = zgd(fld[f], f)
+        cal[f"{f / 1e6:.0f}"] = dict(l_c_nh=float(lc.imag / wf * 1e9), r_c_ohm=float(lc.real), zgd_ohm=[float(q.real), float(q.imag)])
+    c0 = cal[f"{f0 / 1e6:.0f}"]
+    json.dump(dict(geometry=field.geometry_key(field.g.layout()), capacitors_pf={n: float(nw.SITES[n]) for n in L.CAPS},
+                   l_s_die_nh=nw.L_S_DIE * 1e9, l_s_nh=nw.L_S_DIE * 1e9 + c0["l_c_nh"], channels=cal), open(OUT, "w"), indent=1)
+    print(f"   written to results/input_diagnosis.json: L_S = {nw.L_S_DIE * 1e9 + c0['l_c_nh']:.3f} nH (drain_hb.L_S), zgd and l_c at 902 / 915 / 928 MHz "
+          "(input_stage.py's gate model)")
 
     def res(q):
         out = []
