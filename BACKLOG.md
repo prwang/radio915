@@ -28,7 +28,7 @@ result, what is left) in the same commit as its work, and deletes it when the ta
    router then routes only the nets between units (and to the PA block's pads), with bridges as before (1206 or 0603/0805 zero-ohm, each stocked with
    a parts-log row and screenshot, `src/CLAUDE.md` rule 11); L2 without tracks; dangling items are errors. (3) Floorplan as the owner drew it;
    cell pads at the top right and the edge lanes as built. Open for the owner, do not decide: U9's 20 mm from the PLL and VCO (PRD 01 §3.2, PRD 06
-   §5); report its distance. Goal: 0 open inside units, the fewest between units, DRC 0, ERC 0, parity 0. Post the top-copper picture on the
+   §5); report its distance. Round 6 (b6a2a0b): units in place, 0 open inside units, DRC/ERC/parity 0; 33 open between units and in stage 06's bottom band (6 inside 06); the antenna line was narrowed to 1.0 mm, which is not 50 Ω: restore a 50 Ω line (2.08 mm microstrip, or a grounded coplanar line of 50 Ω on this stackup, computed and stated) by moving J1 or the PA block. Next: route every link between units and the bottom band, with the bridges it needs, until no open connection is left or a stated topological reason remains for each. Goal: 0 open inside units, the fewest between units, DRC 0, ERC 0, parity 0. Post the top-copper picture on the
    desktop (`DISPLAY=:10`, `src/env/post.py`, detached), commit on the branch, update this item.
 
 ## Decisions (owner)
