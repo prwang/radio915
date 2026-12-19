@@ -27,19 +27,36 @@ def report(name, rows):
     for r in rows: print("   " + r)
 
 
-# ---------- TPS61379-Q1 (SLVSFJ0B): LS 50 mohm, HS 50 mohm, isolation FET 100 mohm in the output path (typ., VCC = 4.85 V)
+# Inductors: Bourns SRP6030VA (datasheet REV. 10/26, 6.6 x 6.4 x 3.0 mm), DCR max: 6R8M 50, 100M 68, 150M 114, 220M 168 mohm.
+L_SRP = {"SRP6030VA-100M": (10e-6, 0.068), "SRP6030VA-150M": (15e-6, 0.114), "SRP6030VA-220M": (22e-6, 0.168)}
+C_OUT, L_PF, C_PF = 22e-6, 1e-6, 22e-6          # effective output capacitance and the PRD 06 post-filter (1 uH + 22 uF) to the stage-05 feed
+
+
+def ripple_mv(v_in, f):
+    """Output ripple p-p [mV] of a boost (capacitor only, ceramic ESR neglected) and after the post-filter at the drain feed."""
+    d = 1 - v_in / V_OUT
+    dv = I_OUT * d / (f * C_OUT) * 1e3
+    f0 = 1 / (2 * math.pi * math.sqrt(L_PF * C_PF))
+    return dv, dv / ((f / f0) ** 2 - 1)
+
+
+# ---------- TPS61378-Q1 / TPS61379-Q1 (SLVSET0F / SLVSFJ0B): LS 50, HS 50, isolation FET 100 mohm in the output path (typ., VCC = 4.85 V)
+# The quiescent and switching supply currents are not separate terms: they sit in the curve-anchored remainder.
 R = dict(r_ls=0.050, r_hs=0.050, r_series_out=0.100)
-# model check point: Fig 7-2, 9 V out, FPWM, 2.2 MHz, 1 uH (EC-table inductor; its DCR not stated: the datasheet's 1 uH table entry XGL3515-102ME, 18.5 mohm max)
-eta_c = 0.8595; vin_c = 3.3; f_c = 2.2e6
-p_loss_c = P_OUT * (1 / eta_c - 1) * 1e3 * 9.0 / V_OUT          # the curve is at 9 V; loss per W of output kept
-pc, di = cond_mw(vin_c, eta_c, f_c, 1e-6, dcr=0.0185, **R)
-rem_c = p_loss_c - pc
-rows = [f"curve point 3.3 V in, 9 V, 100 mA, 2.2 MHz, 1 uH: loss {p_loss_c:.0f} mW; conduction (ripple {di:.2f} A p-p) {pc:.1f} mW; remainder {rem_c:.0f} mW"]
+# model check point: the 9 V FPWM curve at 2.2 MHz, 1 uH (EC-table inductor; its DCR not stated: the datasheet's 1 uH table entry XGL3515-102ME, 18.5 mohm max)
+vin_c = 3.3; f_c = 2.2e6
+rows = []
+for part, eta_c in (("TPS61378-Q1 (Fig 6-4)", 0.8780), ("TPS61379-Q1 (Fig 7-2)", 0.8595)):
+    p_loss_c = P_OUT * (1 / eta_c - 1) * 1e3 * 9.0 / V_OUT          # the curve is at 9 V; loss per W of output kept
+    pc, di = cond_mw(vin_c, eta_c, f_c, 1e-6, dcr=0.0185, **R)
+    rows.append(f"{part} curve point 3.3 V in, 9 V, 100 mA, 2.2 MHz, 1 uH: loss {p_loss_c:.0f} mW; conduction (ripple {di:.2f} A p-p) {pc:.1f} mW; remainder {p_loss_c - pc:.0f} mW")
+rem_c = p_loss_c - pc        # the TPS61379-Q1's, the larger: the estimate below is for it; the TPS61378-Q1 is better by the anchors' difference
 EST = {}
 # Two bounds for the remainder at a lower frequency: (a) all of it scales with f (optimistic); (b) the LTC3122's G19 share that does not scale
 # with f (its loss extrapolated to 0 Hz, 58 mW at 1.2 W out, i.e. 48 mW per W of output) stays (conservative).
 FIXED_PER_W = 48.0
-for f, l, dcr, lname in ((0.5e6, 6.8e-6, 0.080, "6.8 uH, 80 mohm"), (0.3e6, 10e-6, 0.110, "10 uH, 110 mohm")):
+for f, ind in ((0.5e6, "SRP6030VA-100M"), (0.3e6, "SRP6030VA-150M")):
+    (l, dcr), lname = L_SRP[ind], ind
     for bound, fixed in (("optimistic", 0.0), ("conservative", FIXED_PER_W * P_OUT)):
         out = []
         for v in CELLS:
@@ -74,7 +91,8 @@ t = (V_OUT - 7.5) / 4.5
 anchor = {v: g_at(7.5, v) + t * (g_at(12.0, v) - g_at(7.5, v)) for v in CELLS}
 rows.append("anchor 8.643 V, 1 MHz, 3.3 uH (interpolated between the 7.5 V and 12 V PWM curves; an estimate, no curve at this point): "
             + ", ".join(f"{v} V {e*100:.1f} %" for v, e in anchor.items()))
-for f, l, dcr, lname in ((0.3e6, 15e-6, 0.10, "15 uH, 100 mohm"), (0.2e6, 22e-6, 0.13, "22 uH, 130 mohm")):
+for f, ind in ((0.3e6, "SRP6030VA-150M"), (0.2e6, "SRP6030VA-220M")):
+    (l, dcr), lname = L_SRP[ind], ind
     out = []
     for v in CELLS:
         loss_1m = P_OUT * 1e3 * (1 / anchor[v] - 1)
@@ -89,6 +107,9 @@ for f, l, dcr, lname in ((0.3e6, 15e-6, 0.10, "15 uH, 100 mohm"), (0.2e6, 22e-6,
     EST[("LTC3122", f, "G19")] = {v: e for v, e, *_ in out}
     rows.append(f"{f/1e6:.1f} MHz, {lname}: " + ", ".join(f"{v} V {e*100:.1f} % (ripple {d_:.2f} A, cond {c:.0f}, rest {r_:.0f} mW)" for v, e, d_, c, r_ in out))
 report("LTC3122", rows)
+print("Ripple p-p at 3.0 / 4.2 V in (22 uF effective; after the 1 uH + 22 uF post-filter at the drain feed):")
+for name, f in (("TPS63070 (boost side) 2.4 MHz", 2.4e6), ("0.5 MHz", 0.5e6), ("0.3 MHz", 0.3e6), ("0.2 MHz", 0.2e6)):
+    print(f"   {name}: " + ", ".join(f"{v} V {a:.1f} mV -> {b:.2f} mV" for v in (3.0, 4.2) for a, b in [ripple_mv(v, f)]))
 
 if __name__ == "__main__":
     import json, os
