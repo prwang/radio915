@@ -1,20 +1,22 @@
 """Placement of the TX915 front end: reference -> (x, y, rotation in degrees), board coordinates in mm with the origin at
-the top-left corner of the board outline, y down (KiCad's convention). Floor plan:
+the top-left corner of the board outline, y down (KiCad's convention). Floor plan: the owner's narrow board
+(19 December 2026, `floorplan_owner.webp`), 52 x 53 mm:
 
-- the 50 ohm chain is one line: VCO (in its can, top left) -> LO line down to the mixer MX1 -> FL1 -> FL2 -> PA block
-  (15 x 15 mm keep-out) -> U.FL J1 at the right edge. On one copper layer it divides the board in two:
-  left / below the chain: PLL U1 with its loop filter, TCXO Y1 and the PLL LDO U4 (under the VCO can);
-  right of the LO line / above the RF line: the MCU U6 with the J5 pads at the top edge, the IF modulator U10 at
-  the mixer's right side, the power region (cell pads J3, VRM U9, +3.3 V buck-boost U2, VP LDO U7, V_PA filter and sense) and
-  the PA bias next to the PA block's left edge.
-- crossings of the LO line: between the pads of C218 (1206) and RJ1 (0805), and under the mixer body (the gap
-  between its pad rows); the +3.3 V RF trunk runs along the top and left board edges around the VCO can.
-- the VRM and the buck are at least 20 mm from the VCO can and the PLL (PRD 01 §3.2, PRD 06 §5).
+- left column: the VCO can (stage 02) turned a quarter clockwise, tank at the top; below it the LO line runs east along
+  the can's bottom (C218, the PLL tap R213, RJ1) to the mixer MX1; below the LO line the PLL, loop filter and reference
+  (stage 01) with its LDO U4, turned a quarter anticlockwise;
+- top: the MCU U6 with the J5 pads at the top edge, the +3.3 V RF converter U2 at the top right, the cell pads J3 in
+  the top-right corner;
+- middle: mixer, IF modulator U10, SAWs FL1/FL2 on the RF line (y = 39.4 mm), the gate buffer U12 below the MCU;
+- bottom right: the PA block (15 x 15 mm keep-out) with J1 below its output; bottom middle: the V_PA converter U9 and
+  its chain (filter, shunt, current sense, VP LDO), the last part of it under the PA block.
+- the VRM (U9) is 0.5 mm from the PLL parts and 13.7 mm from the can in this floor plan, short of the 20 mm of
+  PRD 01 §3.2 / PRD 06 §5 (`report.py` reports it).
 """
 
 BOARD_W, BOARD_H = 52.0, 53.0
 
-Y_RF = 39.4                      # centre line of the SAWs and the PA block
+Y_RF = 39.4                      # centre line of the mixer output and the SAWs (the PA block sits 2 mm higher)
 MX = (20.4, 34.2)                # mixer centre: LO pin 10 at (x - 2.54, y - 2.855), RF pin 5 at (x + 2.54, y + 2.855)
 PA_C = (43.0, 37.4)              # PA block centre (15 x 15 mm)
 CAN = (2.0, 1.9, 17.0, 28.7)    # VCO shield can outline (x0, y0, x1, y1)
@@ -83,20 +85,20 @@ PLACE = {
     # --- PLL, loop filter and reference (stage 01) with the PLL's LDO, left column below the LO line, turned a quarter anticlockwise 
     "U1": (9.2, 41.8, 0),
     "R101": (7.8, 37.0, 90),
-    "C101": (4.6, 45.6, 0),
-    "C102": (5.1, 46.71, 0),
+    "C101": (4.6, 45.7, 0),
+    "C102": (4.6, 46.74, 0),
     "C103": (13.84, 39.4, 90),
     "C104": (14.89, 39.4, 90),
-    "C105": (13.4, 37.55, 180),
-    "C106": (13.4, 36.54, 180),
-    "C107": (13.11, 34.91, 180),
+    "C105": (13.4, 37.46, 180),
+    "C106": (13.4, 36.35, 180),
+    "C107": (13.11, 34.6, 180),
     "R102": (10.29, 34.6, 180),
     "Y1": (9.4, 48.4, 90),
-    "C108": (8.52, 50.46, 180),
+    "C108": (7.6, 50.46, 180),
     "R103": (7.4, 46.25, 0),
     "C109": (12.8, 46.4, 90),
     "R104": (10.0, 45.4, 180),
-    "R105": (10.65, 51.78, 0),
+    "R105": (13.4, 48.2, 0),
     "C110": (7.4, 45.13, 180),
     "C111": (5.2, 37.32, 90),
     "R107": (6.4, 37.4, 90),
@@ -107,8 +109,8 @@ PLACE = {
     "C114": (4.3, 42.62, 0),
     "C115": (4.75, 41.15, 90),
     "U4": (4.4, 49.6, 0),
-    "C619": (3.03, 47.33, 0),
-    "C620": (7.0, 49.6, 90),
+    "C619": (2.63, 47.33, 0),
+    "C620": (7.0, 48.9, 90),
     # --- MCU (stage 07), top middle, J5 pads along the top edge; its LDO U5 --------------------------------------------
     "U6": (28.4, 11.5, 0),
     "C701": (34.6, 14.25, 0),
@@ -160,20 +162,20 @@ PLACE = {
     "L601": (20.6, 44.6, 0),
     "C601": (17.1, 45.2, 90),
     "C602": (15.0, 45.2, 90),
-    "C603": (16.6, 47.9, 0),
-    "C604": (19.85, 51.9, 0),
+    "C603": (16.46, 47.76, 0),
+    "C604": (20.95, 52.1, 0),
     "C605": (26.6, 50.0, 270),
     "C606": (29.0, 50.0, 270),
     "C607": (31.4, 50.0, 270),
     "C608": (33.8, 50.0, 270),
     "R601": (22.4, 49.3, 90),
-    "R602": (23.04, 51.94, 0),
+    "R602": (23.45, 51.94, 0),
     "R603": (23.8, 49.7, 90),
     "R604": (24.83, 47.47, 90),
     "C609": (24.86, 49.84, 90),
-    "R605": (17.14, 52.03, 0),
-    "R606": (16.6, 51.0, 0),
-    "R607": (16.6, 49.0, 0),
+    "R605": (16.85, 52.1, 0),
+    "R606": (18.95, 52.1, 0),
+    "R607": (17.0, 49.6, 90),
     "D2": (25.5, 44.6, 0),
     "L602": (36.3, 49.6, 270),
     "C610": (38.6, 50.0, 270),
@@ -181,7 +183,7 @@ PLACE = {
     "R610": (42.85, 47.1, 90),
     "U14": (41.9, 50.95, 0),
     "C611": (44.9, 50.4, 90),
-    "RJ5": (13.4, 50.5, 270),
+    "RJ5": (13.5, 51.0, 0),
     "U7": (31.8, 44.4, 0),
     "C612": (35.78, 46.54, 90),
     "C613": (28.9, 45.2, 90),

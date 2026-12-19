@@ -2,10 +2,11 @@
 
 1. ground: a via next to every ground pad (L2 is the ground plane; nothing but ground vias goes through the board);
 2. the 50 ohm lines, drawn from the pad positions (2.08 mm, narrowed to the pad width at the pads), with via fences;
-3. the +3.3 V RF trunk along the top and left board edges, drawn;
+3. the cell line and the +3.3 V RF trunk as lanes along the top and left board edges round the VCO can, drawn;
 4. every other net routed on L1 by an A* search on a 0.05 mm grid (astar.c): short connections first, then the long
-   ones, then the rails; a net that fails rips up the nets in its way and goes first. Where a net has to cross the LO
-   line it runs between the pads of a part in that line (C218, RJ1). A connection that still has no path is listed
+   ones, then the rails; a net that fails rips up the nets in its way and goes first. Where a net has to cross the RF
+   chain it runs between the pads of a bridge part (RJ1 in the LO line, RJ3 over the SAW line, RJ5 over the cell line)
+   or under the mixer body. A connection that still has no path is listed
    with diagnose(): the first relaxation (detour limit, reservations, other nets' tracks) under which a path exists;
 5. ground pour on L1 and a solid ground plane on L2, stitching vias, the VCO can's via fence.
 """
@@ -49,7 +50,7 @@ UNDER_BODY = {"U6": {"+2V8_DIG", "VDD11", "GND"}, "U1": {"+2V8_SYN", "GND"},
 # pads join its tree (buck output first, then the power region, then the regions reached through a bridge or the
 # corridor)
 BRIDGES = {"RJ1": {"PLL_CLK", "PLL_DATA", "PLL_LE"}, "L701": {"+2V8_DIG"},
-           "C208": {"+2V8_VCO"}, "C213": {"+2V8_VCO"}, "RJ3": set(), "RJ5": {"V_CELL"}}
+           "C208": {"+2V8_VCO"}, "C213": {"+2V8_VCO"}, "RJ3": set(), "RJ5": {"V_CELL"}, "R105": {"+2V8_SYN"}}
 TREE_ORDER = {"+2V8_VCO": ["U3.5", "C220.1", "R210.1", "R208.1", "R205.1", "R201.1"],
               "+3V3_RF": ["L604.2", "C618.1", "U5.1", "U5.3", "C621.1", "PA1.4", "U10.5", "C301.1",
                           "C302.1", "U3.1", "U3.3", "C219.1", "L203.2", "C215.1", "C216.1", "U4.1", "U4.3", "C619.1",
@@ -888,12 +889,24 @@ def trunks(R):
     xj, yj = pad_xy(f, "J3", "1")
     xr5, yr5 = B(f["RJ5"].GetPosition())
     hb = pl.BOARD_H - e
-    xg = xr5 - 2.2                                  # rise west of RJ5 to its gap
-    line("V_CELL", [(xj, yj), (xj, e), (e, e), (e, hb), (xg, hb), (xg, yr5), (xr5 + 2.0, yr5)], wv)
+    line("V_CELL", [(xj, yj), (xj, e), (e, e), (e, hb), (xr5 - 2.6, hb)], wv)   # on to RJ5's gap by the router
     # +3.3 V RF trunk: L604 up to the inner lane, west, down to U4
     x0, y0 = pad_xy(f, "L604", "2")
     xu, yu = pad_xy(f, "U4", "1")
     line("+3V3_RF", [(x0, y0), (x0, i), (i, i), (i, yu), (xu, yu)], wt)
+    # the can's +3.3 V loads (VCO LDO U3, LO stage feed) from the trunk down the outside of the can's east wall
+    xd = pl.CAN[2] + 0.5
+    xc, yc = pad_xy(f, "C219", "1")
+    line("+3V3_RF", [(xd, i), (xd, yc), (xc, yc)], wt)
+    # +2.8 V SYN round the PLL (turned with it): pin 15 to pin 10 under the body; from C108 past Y1, through the gap of
+    # R105 (the MCU's reference resistor) into pin 10
+    x15, y15 = pad_xy(f, "U1", "15")
+    x10, y10 = pad_xy(f, "U1", "10")
+    xc8, yc8 = pad_xy(f, "C108", "1")
+    xr5_, yr5_ = B(f["R105"].GetPosition())
+    line("+2V8_SYN", [(x15, y15), (x15 - 1.3, y15), (x15 - 1.3, y10), (x10, y10)], 0.2)
+    line("+2V8_SYN", [(xc8, yc8), (xc8 + 0.51, yc8 - 0.51), (xr5_ - 0.8, yc8 - 0.51), (xr5_, yc8 - 1.31),
+                      (xr5_, y10), (x10, y10)], 0.2)
     # VTUNE: loop filter output R108 west to the can's west wall, up the wall, into R204
     xa, ya = pad_xy(f, "R108", "2")
     xb, yb = pad_xy(f, "R204", "1")
@@ -910,7 +923,7 @@ def trunks(R):
     # VG_BUF from the buffer's output down its west side to R616, round R622
     xa_, ya_ = pad_xy(f, "U12", "1")
     xr_, yr_ = pad_xy(f, "R616", "1")
-    line("VG_BUF", [(xa_, ya_), (xa_ - 2.3, ya_), (xa_ - 2.3, yr_), (xr_, yr_)])   # R622 (VG_TRIM pull-down) inside
+    line("VG_BUF", [(xa_, ya_), (xa_ - 2.6, ya_), (xa_ - 2.6, yr_), (xr_, yr_)])   # R622 (VG_TRIM pull-down) inside
 
 
 def mcu_power(R):
@@ -1185,6 +1198,11 @@ def run(b, nets, fps, fill=True):
                (cx - hx + 0.05, cy + hy - 0.05)]
         it = Item("__body__", "poly", box)
         R.keep.append((lambda r, it=it: it.cells(round(r, 3)), set(allowed)))
+    # the channel between the can's bottom wall and the LO line leads the MCU-PLL lines to RJ1
+    x0c, x1c = pl.CAN[0] + 0.4, pad_xy(fps, "MX1", "10")[0] - 0.5
+    y0c, y1c = pl.CAN[3] + 0.05, pad_xy(fps, "C218", "1")[1] - W50 / 2 - RF_CLR
+    it = Item("__channel__", "poly", [(x0c, y0c), (x1c, y0c), (x1c, y1c), (x0c, y1c)])
+    R.keep.append((lambda r, it=it: it.cells(round(r, 3)), {"PLL_CLK", "PLL_DATA", "PLL_LE", "GND"}))
     for ref, allowed in BRIDGES.items():      # the gap between the bridge's pads is for its crossing nets only
         pa, pb = [B(p.GetPosition()) for p in fps[ref].Pads()]
         ps = [pcbnew.ToMM(min(p.GetSize(pcbnew.F_Cu).x, p.GetSize(pcbnew.F_Cu).y)) for p in fps[ref].Pads()]

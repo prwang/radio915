@@ -16,18 +16,24 @@ result, what is left) in the same commit as its work, and deletes it when the ta
    RF_OUT, drive margin, 6 V gate rating, stability, 15 × 15 mm and the layout rules (PRD 05).
 5. **Mesh refinement stops at its unknowns cap** before its two-pass criterion (remaining error 0.8–1.3 tolerances at 3.3–3.6 M unknowns; the
    port-level goals of `field.py` behave the same, 0.95 at 3.34 M). Resolve before acceptance.
-6. **Front-end KiCad layout: narrower floorplan, then the between-stage routing** (after item 23; branch `frontend-layout`, worktree
-   /home/ubuntu/tx915_frontend, `src/pcb/`). Owner (19 December 2026), marked on `src/pcb/floorplan_owner.webp` (the board picture with the new
-   outline in blue): the board becomes as narrow as the blue box, about 57 % of today's width, same height. Inside it, left column top to bottom:
-   the VCO block (stage 02 with its shield can) rotated −90°, then the PLL (stage 01, U1 and its loop filter) rotated −90°, with the PLL tap and
-   LO path running to the mixer MX1 (green stroke). Top right: the +3.3 V RF converter U2 and its parts stay where they are ("keep 3.3 here
-   only"). The V_PA converter U9 and its parts (today right of U2, crossed out) move to the bottom middle ("+8.6 supply"). The PA block moves
-   left into the bottom right of the box, J1 brought to it. U11/U13/U15 are gone (item 23). MCU, mixer, SAWs and the IF filter stay roughly where
-   they are. Then route: 0 open connections inside stages, as few between stages as reachable; bridges 1206 (several tracks in one pad gap) or
-   0603/0805, each a stocked part with a parts-log row and screenshot (`src/CLAUDE.md` rule 11); L2 without tracks; dangling items are errors;
-   DRC 0, ERC 0, parity 0. DRV_TRIM_G / VG_FINAL wait for the PA block. Report the board size and the open connections by stage pair; post the
-   top-copper picture on the desktop (`DISPLAY=:10`, `src/env/post.py`, detached: it stays open); commit on the branch; update this item.
-
+6. **Front-end KiCad layout: narrower floorplan, then the between-stage routing** (branch `frontend-layout`, worktree
+   /home/ubuntu/tx915_frontend, `src/pcb/`). Owner (19 December 2026, `src/pcb/floorplan_owner.webp`): board as narrow as the blue box,
+   VCO can and PLL turned into the left column, U2 stays top right, V_PA converter bottom middle, PA block left with J1 brought to it.
+   **Done (19 Dec):** board 52.0 x 53.0 mm (2756 mm², was 4770); placement legal and committed: can turned a quarter clockwise with the
+   LO line along its bottom (C218, R213, RJ1 now 1206) into the mixer; PLL turned a quarter anticlockwise below it; MCU, U2, mixer, SAWs,
+   IF modulator in place; PA block at (43.0, 37.4) with its DC pads moved to its top edge and V_PA to its bottom edge, J1 below its
+   output; the cell pads J3 moved to the free top-right corner; the V_PA converter, filter, shunt, sense and VP LDO in the bottom band.
+   RJ2, RJ4, RJ7 removed; RJ3 and RJ5 became 1206 crossings (RJ3 over the SAW-to-SAW line, RJ5 over the cell line). MCU pins
+   re-assigned for the new crossing directions (README table). Router reworked for the geometry (edge lanes for V_CELL and the +3.3 V
+   trunk round the can, can feed, rotated tank keep-out, channel under the can reserved for the PLL lines). Placement picture and the
+   routed top copper posted. **State:** 34 open connections (11 inside stages, mostly the crowded bottom band), DRC 3 clearance errors
+   (drawn +2V8_SYN loop next to RJ5, VG_BUF at R622), parity 0, ERC 0, L2 without tracks, no dangling copper. U9 is 0.5 mm from the
+   PLL parts and 13.7 mm from the can: the 20 mm of PRD 01 §3.2 / PRD 06 §5 is not met in this floor plan (owner to note).
+   **Left:** draw the MCU-PLL lines (pins 2-4 through RJ1 to U1 11-13), REF/MUXOUT and the converter control and sense lines through the
+   mixer body; draw the bottom-band power path (V_PA_RAW bus, V_PA_F, V_PA to the block's bottom pad); bridges still needed (README
+   "Open connections"): V_CELL over VRM_EN/PG/TRIM at U9, one in each DAC line (VG_TRIM, DRV_TRIM) over STREAM / U10 supply / VPA_SENSE,
+   +5V0_VP over the PLL lines to R102; each a stocked 1206/0603 (RC1206JR-070RL, RC0603JR-070RL checked), parts-log row and screenshot.
+   DRV_TRIM / VG_FINAL wait for the PA block. Then report board size and open connections by stage pair, post, commit, update this item.
 ## Decisions (owner)
 
 7. **SYS-5** in PRD 00 reads ≤ −69 dBc for 2f–7f; the design mask is 2f −40, 3f–6f −70, 7f −55 dBc. Rewrite SYS-5 to the mask?
