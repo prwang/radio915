@@ -42,7 +42,9 @@ result, what is left) in the same commit as its work, and deletes it when the ta
    unit in the middle column against the can's east side and turn it so its VTUNE and RF_FB pins face the can and its digital pins face the MCU;
    if the can's turn puts the varactor feed R204 on the far side, report the VTUNE length of each can orientation and take the shorter; the
    tank's 3 mm keep-clear stays. Every MCU line (PLL, converter, bias DACs, sense) comes down the middle and right.
-   Open for the owner, do not decide: U9 within 20 mm of the PLL and VCO (PRD 01 §3.2, PRD 06 §5); report the distances. Post first the placement
+   Converter spacing (owner, 19 December 2026: "mirror the 8.6 V layout if you don't like that inductor; the final 8.6 V trace is well filtered"):
+   no fixed distance; U9's layout may be mirrored so its inductor and SW nodes face away from the PLL and VCO, and only the filtered V_PA runs
+   toward them (PRD 06 §5, PRD 01 §3); report the inductor's distance to the PLL and the can. Post first the placement
    picture with the open connections as black straight lines from pad to pad (as `/tmp/.../fe_open.png` was drawn: DRC unconnected items resolved
    to their pads or track ends, board coordinates, no crop offset), then the routed result the same way; commit on the branch; update this item.
 

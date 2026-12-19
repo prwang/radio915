@@ -107,7 +107,7 @@ Driver at 24.1 mA, LO +6 dBm (overhead 256 mW) in every row:
 
 ## 5. Layout
 
-- Both TPS63070 converters per the datasheet layout: input and output capacitors tight to the pins, inductor adjacent, PGND return short. The +3.3 V RF converter is a copy of the V_PA converter's layout (same part, inductor and capacitor placement; only the divider differs). Place both ≥ 20 mm from the VCO can and the PLL. Nothing switched routes under an RF stage.
+- Both TPS63070 converters per the datasheet layout: input and output capacitors tight to the pins, inductor adjacent, PGND return short. The +3.3 V RF converter is a copy of the V_PA converter's layout (same part, inductor and capacitor placement; only the divider differs). Orient each converter (its layout may be mirrored) so that its switching side, the inductor and the SW nodes with their input and output current loops, faces away from the VCO can and the PLL; only the filtered output (V_PA after its LC filter, +3.3 V RF after its post-filter) runs toward them. Nothing switched routes under an RF stage.
 - V_PA runs along the board edge to the stage-05 feed through the LC post-filter.
 - Second-stage LC on the +3.3 V RF output before the LDOs and the driver feed.
 
