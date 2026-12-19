@@ -247,21 +247,27 @@ R("R605", "270k", "V_CELL", "VRM_ENI", S6, note="EN divider: VRM held off below 
 R("R606", "100k", "VRM_ENI", G, S6, note="EN divider (start)")
 R("R607", "1k", "VRM_EN", "VRM_ENI", S6, note="MCU pulls EN low to turn the VRM off (start; PRD 06 open)")
 R("R608", "100k", "+2V8_DIG", "VRM_PG", S6, note="VRM PG pull-up (PRD 06 §2)")
-R("RJ2", "0", "VRM_PG", "VRM_PG_U9", S6, size="0603", mpn="Yageo RC0603JR-070RL",
+R("RJ2", "0", "VRM_PG", "VRM_PG_J", S6, size="0603", mpn="Yageo RC0603JR-070RL",
   note="crossing jumper in the VRM PG line: the +3.3 V RF trunk passes between its pads")
+R("RJ4", "0", "VRM_PG_J", "VRM_PG_U9", S6, size="0603", mpn="Yageo RC0603JR-070RL",
+  note="crossing jumper in the VRM PG line: the output of U2 passes between its pads")
 part("D2", "D", "MMSZ5239B", {"1": "V_PA_RAW", "2": G}, "Diode_SMD:D_SOD-123", S6, mpn="Vishay MMSZ5239B-G3-08",
      prd="D2", note="9.1 V backstop (SYS-8)")
 L("L602", "1u", "V_PA_RAW", "V_PA_F", S6, size="2016", note="post-filter (PRD 06 §2), not selected")
 C("C610", "22u 16V", "V_PA_F", G, S6, size="1206", note="post-filter (PRD 06 §2)")
 R("R609", "1", "V_PA_F", "V_PA", S6, size="0805", note="quiescent-current sense (PRD 06 §3)")
 R("R610", "0", "V_PA_F", "V_PA", S6, size="0805", dnp=True, note="sense short, fitted after calibration (PRD 06 §3)")
-part("U14", "CSA", "current-sense amp", {"1": "IDQ_SENSE", "2": G, "3": "V_PA_F", "4": "V_PA", "5": "+3V3_RF"},
+part("U14", "CSA", "current-sense amp", {"1": "IDQ_SENSE", "2": G, "3": "V_PA_F", "4": "V_PA", "5": "+3V3_CSA"},
      "Package_TO_SOT_SMD:SOT-23-5", S6, note="not selected (PRD 06 §9.5); gain 100 start")
-C("C611", "100n", "+3V3_RF", G, S6, note="U14 decoupling")
+C("C611", "100n", "+3V3_CSA", G, S6, note="U14 decoupling")
+R("RJ5", "0", "+3V3_RF", "+3V3_CSA", S6, size="0603", mpn="Yageo RC0603JR-070RL",
+  note="crossing jumper: +3.3 V RF to the sense amplifier U14 over the V_PA line to the PA")
 part("U7", "LDO5", "BD50FA1MG", {"1": "V_PA_F", "2": G, "3": "V_PA_F", "4": None, "5": "+5V0_VP"},
      "Package_TO_SOT_SMD:SOT-23-5", S6, mpn="ROHM BD50FA1MG-MTR", prd="U7", note="+5.0 V VP, SSOP5")
 C("C612", "1u 25V", "V_PA_F", G, S6, size="0603", note="U7 input")
 C("C613", "1u", "+5V0_VP", G, S6, size="0603", note="U7 output")
+R("RJ3", "0", "+5V0_VP", "+5V0_VPB", S6, size="0603", mpn="Yageo RC0603JR-070RL",
+  note="crossing jumper: +5.0 V VP to the bias column (U12, U13, U15); the +3.3 V RF branch to U14 passes between its pads")
 R("R611", "300k", "V_PA", "VPA_SENSE", S6, note="V_PA 0-10 V to 0-2.5 V (PRD 07 §1)")
 R("R612", "100k", "VPA_SENSE", G, S6, note="V_PA divider")
 C("C614", "10n", "VPA_SENSE", G, S6, note="ADC filter")
@@ -297,20 +303,20 @@ C("C622", "1u", "+2V8_DIG", G, S6, note="LDO output")
 part("U11", "AND3", "3-input AND", {"1": "PA_EN", "2": G, "3": "MUXOUT", "4": "PA_EN_G", "5": "+2V8_DIG", "6": "VRM_PG"},
      "Package_TO_SOT_SMD:SOT-363_SC-70-6", S6, note="hardware gate PA_EN & lock & PG (PRD 06 §3); not selected")
 C("C623", "100n", "+2V8_DIG", G, S6, note="U11 decoupling")
-part("U12", "OPAMP", "op-amp", {"1": "VG_BUF", "2": G, "3": "VG_TRIM", "4": "VG_FB", "5": "+5V0_VP"},
+part("U12", "OPAMP", "op-amp", {"1": "VG_BUF", "2": G, "3": "VG_TRIM", "4": "VG_FB", "5": "+5V0_VPB"},
      "Package_TO_SOT_SMD:SOT-23-5", S6, note="x1.25 gate-bias buffer on +5.0 V VP (PRD 06 §3); not selected")
-C("C624", "100n", "+5V0_VP", G, S6, note="U12 decoupling")
+C("C624", "100n", "+5V0_VPB", G, S6, note="U12 decoupling")
 R("R616", "2.49k", "VG_BUF", "VG_FB", S6, note="gain 1.25")
 R("R617", "10k", "VG_FB", G, S6, note="gain 1.25")
 R("R618", "10k", "VG_BUF", "VG_RC", S6, note="RC ramp (PRD 06 §3)")
 C("C625", "100n", "VG_RC", G, S6, note="RC ramp (PRD 06 §3)")
-part("U13", "SPST", "analog switch", {"1": "VG_RC", "2": "VG_FINAL", "3": G, "4": "PA_EN_G", "5": "+5V0_VP"},
+part("U13", "SPST", "analog switch", {"1": "VG_RC", "2": "VG_FINAL", "3": G, "4": "PA_EN_G", "5": "+5V0_VPB"},
      "Package_TO_SOT_SMD:SOT-353_SC-70-5", S6, note="VG_FINAL switch (PRD 06 §3); not selected")
-C("C626", "100n", "+5V0_VP", G, S6, note="U13 decoupling")
+C("C626", "100n", "+5V0_VPB", G, S6, note="U13 decoupling")
 R("R619", "10k", "VG_FINAL", G, S6, note="gate pull-down (PRD 06 §3)")
-part("U15", "SPST", "analog switch", {"1": "DRV_TRIM", "2": "DRV_TRIM_G", "3": G, "4": "PA_EN_G", "5": "+5V0_VP"},
+part("U15", "SPST", "analog switch", {"1": "DRV_TRIM", "2": "DRV_TRIM_G", "3": G, "4": "PA_EN_G", "5": "+5V0_VPB"},
      "Package_TO_SOT_SMD:SOT-353_SC-70-5", S6, note="PA_EN gate of DRV_TRIM/VENABLE (PRD 04 §1); not selected")
-C("C627", "100n", "+5V0_VP", G, S6, note="U15 decoupling")
+C("C627", "100n", "+5V0_VPB", G, S6, note="U15 decoupling")
 
 # --- 07 MCU (PRD 07); pin assignment proposed by this layout (task 07-DAT-1 is open) ----------------------------------
 MCU = {"1": "+2V8_DIG", "2": "PLL_LE", "3": "PLL_DATA", "4": "PLL_CLK", "5": "REF_MCU", "6": "MUXOUT", "7": "NRST",

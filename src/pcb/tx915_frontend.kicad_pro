@@ -205,6 +205,10 @@
       },
       {
         "netclass": "PWR",
+        "pattern": "+3V3_CSA"
+      },
+      {
+        "netclass": "PWR",
         "pattern": "SMPS_LX"
       },
       {
@@ -226,6 +230,10 @@
       {
         "netclass": "PWR",
         "pattern": "+5V0_VP"
+      },
+      {
+        "netclass": "PWR",
+        "pattern": "+5V0_VPB"
       },
       {
         "netclass": "PWR",

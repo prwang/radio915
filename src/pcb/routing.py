@@ -9,6 +9,7 @@
    with diagnose(): the first relaxation (detour limit, reservations, other nets' tracks) under which a path exists;
 5. ground pour on L1 and a solid ground plane on L2, stitching vias, the VCO can's via fence.
 """
+import collections
 import ctypes
 import math
 import os
@@ -32,7 +33,7 @@ EDGE = 0.3                      # copper to board edge
 W_DEFAULT = 0.2
 WIDTH = {"V_CELL": 0.8, "V_PA_RAW": 0.5, "V_PA_F": 0.5, "V_PA": 0.5, "VRM_L1": 0.6, "VRM_L2": 0.6, "BUCK_L1": 0.6, "BUCK_L2": 0.6,
          "+3V3_BUCK": 0.4, "+3V3_RF": 0.4, "SMPS_LX": 0.4, "VDD11": 0.3, "+2V8_DIG": 0.3, "+2V8_VCO": 0.2,
-         "+2V8_SYN": 0.3, "+5V0_VP": 0.3, "VP_PLL": 0.3, "RF_FB": 0.3}
+         "+2V8_SYN": 0.3, "+5V0_VP": 0.3, "+5V0_VPB": 0.3, "VP_PLL": 0.3, "RF_FB": 0.3}
 TANK_NETS = {"VCO_T", "GND"}
 CORRIDOR_NETS = {"+3V3_RF", "GND"}
 DETOUR = (2.5, 12.0)     # a connection longer than 2.5 x its straight distance + 12 mm counts as failed
@@ -50,7 +51,8 @@ BRIDGES = {"C218": {"+5V0_VP", "+3V3_RF"}, "RJ1": {"+3V3_RF", "+5V0_VP"}, "L701"
 TREE_ORDER = {"+2V8_VCO": ["U3.5", "C220.1", "R210.1", "R208.1", "R205.1", "R201.1"],
               "+3V3_RF": ["L604.2", "C618.1", "U5.1", "U5.3", "C621.1", "U14.5", "C611.1", "PA1.4", "U10.5", "C301.1",
                           "C302.1", "U3.1", "U3.3", "C219.1", "L203.2", "C215.1", "C216.1", "U4.1", "U4.3", "C619.1"],
-              "+5V0_VP": ["U7.5", "C613.1", "C624.1", "U12.5", "C626.1", "U13.5", "C627.1", "U15.5", "R102.1"]}
+              "+5V0_VP": ["U7.5", "C613.1", "RJ3.1", "R102.1"],
+              "+5V0_VPB": ["RJ3.2", "C624.1", "U12.5", "C626.1", "U13.5", "C627.1", "U15.5"]}
 
 STAGE = {p["ref"]: p["stage"][:2] for p in design.PARTS}
 NX = int(round(pl.BOARD_W / RES)) + 1
@@ -490,11 +492,12 @@ def jumper_group(R, pad_item):
     return g if g and pad_item.shape.GetNumber() in g else None
 
 
-def route_net(R, net, w):
-    """Connect every pad of the net, nearest component to the tree first."""
-    pads = [it for it in R.items if it.net == net and it.kind == "pad"]
+def route_net(R, net, w, stage=None):
+    """Connect every pad of the net, nearest component to the tree first; with a stage, only that stage's pads (the
+    copper already on the net joins them as it is)."""
+    pads = [it for it in R.items if it.net == net and it.kind == "pad" and (stage is None or STAGE.get(it.ref) == stage)]
     if len(pads) < 2:
-        return True
+        return []
     # components: pads that overlap are already joined
     comps = []
     for p in pads:
@@ -526,8 +529,8 @@ def route_net(R, net, w):
         r = [order.index(n) for n in names if n in order]
         return min(r) if r else len(order)
     comps.sort(key=lambda c: (rank(c), -len(c["pads"])))
-    pre = [tr for tr in R.tracks.get(net, []) if not tr[7] and tr[6] is not None]
-    for tr in pre:                            # drawn copper joins the components it touches
+    pre = [tr for tr in R.tracks.get(net, []) if tr[6] is not None]
+    for tr in pre:                            # copper on the net (drawn or routed) joins the components it touches
         tc = set(tr[6].cells(0).tolist())
         hit = [c for c in comps if c["cells"] & tc]
         new = {"cells": tc, "pads": []}
@@ -638,16 +641,22 @@ def blockers(R, net, fail):
 
 
 def route_all(R, order):
-    """Route the nets in order; a net that fails rips up the nets in its way (each at most MAX_RIP times) and is
-    routed before them."""
+    """Two passes. Pass 1 joins, for every net, the pads of one stage only (the parts of one area colour), in order;
+    a net that fails rips up the nets in its way (each at most MAX_RIP times) and is routed before them. Pass 2 adds
+    the legs between stages on top of that copper, without ripping anything; what fails there stays open."""
     MAX_RIP = 4
     rips = {}
     queue = list(order)
-    done = {}
+
+    def stages(net):
+        c = collections.Counter(STAGE.get(it.ref) for it in R.items if it.net == net and it.kind == "pad")
+        return [st for st, n in sorted(c.items(), key=lambda t: str(t[0])) if n > 1]
+
     while queue:
         net = queue.pop(0)
-        fails = route_net(R, net, WIDTH.get(net, W_DEFAULT))
-        done[net] = fails
+        fails = []
+        for st in stages(net):
+            fails += route_net(R, net, WIDTH.get(net, W_DEFAULT), st)
         if not fails:
             continue
         bl = blockers(R, net, fails[0])
@@ -660,8 +669,8 @@ def route_all(R, order):
             if n in queue:
                 queue.remove(n)
         queue[:0] = [net] + sorted(bl)
-    for net, fails in done.items():
-        for f in fails:
+    for net in order:
+        for f in route_net(R, net, WIDTH.get(net, W_DEFAULT)):
             R.failed.append((net, f[0]))
             R.fail_detail.append((net, f))
 
@@ -843,6 +852,17 @@ def trunks(R):
     pts = [(x0, y0), (x0, e), (e, e), (e, yu4)]
     for (x1, y1), (x2, y2) in zip(pts[:-1], pts[1:]):
         R.track("+3V3_RF", x1, y1, x2, y2, w)
+    # +3.3 V RF east branch: from U5's input capacitor between the pads of RJ3 (the VP jumper) to RJ5 (the jumper to
+    # the sense amplifier), below the VP LDO: the V_PA_F / V_PA area stays north and east of it
+    xa, ya = pad_xy(f, "C621", "1")
+    yb = pad_xy(f, "RJ3", "1")[1] / 2 + pad_xy(f, "RJ3", "2")[1] / 2
+    xr, yr = pad_xy(f, "RJ5", "1")
+    pts = [(xa, ya), (xa + (yb - ya), yb), (xr - abs(yr - yb), yb), (xr, yr)]
+    for (x1, y1), (x2, y2) in zip(pts[:-1], pts[1:]):
+        R.track("+3V3_RF", x1, y1, x2, y2, w)
+    # its leg down to the PA block's +3.3 V pad, west of the V_PA line
+    xp, yp = pad_xy(f, "PA1", "4")
+    R.track("+3V3_RF", xp, yb, xp, yp, w)
     # VTUNE: from the loop filter's last resistor along the bottom of the VCO can to the varactor feed R204
     xa, ya = pad_xy(f, "R108", "2")
     xb, yb = pad_xy(f, "R204", "1")
@@ -1140,6 +1160,15 @@ def run(b, nets, fps, fill=True):
             box = [(xs[0], pa[1] - half), (xs[1], pa[1] - half), (xs[1], pa[1] + half), (xs[0], pa[1] + half)]
         it = Item("__bridge__", "poly", box)
         R.keep.append((lambda r, it=it: it.cells(round(r, 3)), set(allowed)))
+    # the gap between each converter and its inductor is for the switch nodes only
+    for ic, ind, allowed in (("U2", "L603", {"BUCK_L1", "BUCK_L2", "GND"}), ("U9", "L601", {"VRM_L1", "VRM_L2", "GND"})):
+        xi = max(B(p_.GetPosition())[0] for p_ in fps[ic].Pads() if p_.GetNumber() in ("9", "11"))
+        from gen_board import OX, OY
+        x0 = min(pcbnew.ToMM(p_.GetBoundingBox().GetLeft()) - OX for p_ in fps[ind].Pads())
+        y0 = min(pcbnew.ToMM(p_.GetBoundingBox().GetTop()) - OY for p_ in fps[ind].Pads())
+        y1 = max(pcbnew.ToMM(p_.GetBoundingBox().GetBottom()) - OY for p_ in fps[ind].Pads())
+        it = Item("__gap__", "poly", [(xi, y0), (x0, y0), (x0, y1), (xi, y1)])
+        R.keep.append((lambda r, it=it: it.cells(round(r, 3)), set(allowed)))
     trunks(R)
     mcu_power(R)
     lines = rf_lines(R)
@@ -1158,7 +1187,7 @@ def run(b, nets, fps, fill=True):
         span = max(math.hypot(a[0] - c[0], a[1] - c[1]) for a in pos for c in pos) if len(pos) > 1 else 0
         order.append((span, net))
     order.sort()
-    rails = ["+3V3_RF", "+5V0_VP", "V_CELL", "V_PA_RAW", "V_PA_F", "V_PA", "+2V8_DIG", "+2V8_SYN", "+2V8_VCO"]
+    rails = ["+3V3_RF", "+5V0_VP", "+5V0_VPB", "V_CELL", "V_PA_RAW", "V_PA_F", "V_PA", "+2V8_DIG", "+2V8_SYN", "+2V8_VCO"]
     seq = [n for sp, n in order if sp < 4.0 and n not in rails] + \
           [n for sp, n in order if sp >= 4.0 and n not in rails] + [n for n in rails if n in allnets]
     route_all(R, seq)

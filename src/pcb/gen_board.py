@@ -173,7 +173,12 @@ def build(stage="all"):
     b = new_board()
     outline(b)
     nets, fps = place_parts(b)
+    before = {r: fp.GetPosition() for r, fp in fps.items()}
     legalise(fps)
+    moved = {r: (round(pcbnew.ToMM(fp.GetPosition().x) - OX, 2), round(pcbnew.ToMM(fp.GetPosition().y) - OY, 2))
+             for r, fp in fps.items() if fp.GetPosition() != before[r]}
+    if moved:                                  # the placement is frozen: courtyard overlaps are fixed in placement.py
+        sys.exit("courtyards overlap; legal positions: " + ", ".join(f"{r} {xy}" for r, xy in sorted(moved.items())))
     ov = overlaps(fps)
     if ov:
         print("courtyard overlaps:", " ".join(f"{a}/{c}" for a, c in ov))
