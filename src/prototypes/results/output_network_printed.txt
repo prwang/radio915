@@ -1,69 +1,83 @@
 EPC2038 class F output network, all inductors printed. R_L = 48.0 ohm, C_OUT = 3.84 pF. 17 variables: 12 printed dimensions (continuous), 5 capacitors (standard values).
 Start point: CH 3, lH 3.22, l1 4.6, C2 1.8, l2 0.48, C3 2.2, l3 1.16, CB 47, LF 4.56, L2 4.12, L3 5.57, C4 2.2, l4 4.86, wF 0.58, w2 0.21, w3 0.24, w1 0.51
-Model compiled in 1.7 s (automatic differentiation: exact gradient of the loss, exact Jacobian of 26 conditions).
+Model compiled in 3.9 s (automatic differentiation: exact gradient of the loss, exact Jacobian of 26 conditions).
 Optimiser budget for the whole run: 45 s.
 
 Iteration 1: calibration of the loops (kL, kR, kC, lead length mm): LF 0.760 0.847 1.000 2.200; L2 0.681 0.922 1.000 2.255; L3 0.732 0.929 1.000 2.270
-  continuous optimum (1.0 dB of harmonic margin): loss 0.221 dB
-  E24 stage: 0.3 s, 8 optimiser calls
-  optimiser time this iteration 0.4 s; used so far 0.4 s of 45 s in 9 calls
-  LF drawn and solved: trace 0.558 mm, loop side 2.43 mm, L 4.12 nH, R 0.119 ohm, Q 199 smooth / 166 rough, stray 0.56 pF
-  L2 drawn and solved: trace 0.227 mm, loop side 2.42 mm, L 5.35 nH, R 0.252 ohm, Q 122 smooth / 102 rough, stray 0.40 pF
-  L3 drawn and solved: trace 0.348 mm, loop side 2.82 mm, L 5.44 nH, R 0.203 ohm, Q 154 smooth / 129 rough, stray 0.53 pF
-  largest change of a calibration factor 13.9 %; conditions with the solved loops: not met
+  continuous optimum (1.0 dB of harmonic margin): loss 0.249 dB
+  E24 stage: 0.9 s, 9 optimiser calls
+  optimiser time this iteration 1.0 s; used so far 1.0 s of 45 s in 10 calls
+  LF drawn and solved: trace 0.421 mm, loop side 2.05 mm, L 3.92 nH, R 0.132 ohm, Q 170 smooth / 142 rough, stray 0.43 pF
+  L2 drawn and solved: trace 0.200 mm, loop side 2.24 mm, L 5.13 nH, R 0.260 ohm, Q 114 smooth / 95 rough, stray 0.36 pF
+  L3 drawn and solved: trace 0.201 mm, loop side 2.75 mm, L 6.37 nH, R 0.310 ohm, Q 118 smooth / 99 rough, stray 0.42 pF
+  largest change of a calibration factor 21.8 %; conditions with the solved loops: not met
 
-Iteration 2: calibration of the loops (kL, kR, kC, lead length mm): LF 0.745 0.845 1.000 2.200; L2 0.726 0.931 1.000 2.264; L3 0.732 0.891 1.000 2.324
-  optimiser time this iteration 0.1 s; used so far 0.5 s of 45 s in 10 calls
-  LF drawn and solved: trace 0.640 mm, loop side 2.61 mm, L 4.17 nH, R 0.112 ohm, Q 213 smooth / 178 rough, stray 0.63 pF
-  L2 drawn and solved: trace 0.270 mm, loop side 2.54 mm, L 5.31 nH, R 0.229 ohm, Q 133 smooth / 111 rough, stray 0.44 pF
-  L3 drawn and solved: trace 0.365 mm, loop side 2.86 mm, L 5.42 nH, R 0.197 ohm, Q 159 smooth / 132 rough, stray 0.54 pF
-  largest change of a calibration factor 4.2 %; conditions with the solved loops: not met
+Iteration 2: calibration of the loops (kL, kR, kC, lead length mm): LF 0.734 0.875 1.000 2.200; L2 0.719 0.934 1.000 2.250; L3 0.754 0.943 1.000 2.251
+  optimiser time this iteration 0.0 s; used so far 1.0 s of 45 s in 11 calls
+  LF drawn and solved: trace 0.667 mm, loop side 2.64 mm, L 4.13 nH, R 0.110 ohm, Q 217 smooth / 181 rough, stray 0.65 pF
+  L2 drawn and solved: trace 0.200 mm, loop side 2.29 mm, L 5.27 nH, R 0.265 ohm, Q 114 smooth / 95 rough, stray 0.37 pF
+  L3 drawn and solved: trace 0.266 mm, loop side 2.82 mm, L 5.98 nH, R 0.255 ohm, Q 135 smooth / 112 rough, stray 0.48 pF
+  largest change of a calibration factor 5.9 %; conditions with the solved loops: not met
 
-Iteration 3: calibration of the loops (kL, kR, kC, lead length mm): LF 0.749 0.834 1.000 2.200; L2 0.725 0.918 1.000 2.285; L3 0.732 0.885 1.000 2.332
-  optimiser time this iteration 0.1 s; used so far 0.5 s of 45 s in 11 calls
-  LF drawn and solved: trace 0.623 mm, loop side 2.58 mm, L 4.16 nH, R 0.113 ohm, Q 211 smooth / 176 rough, stray 0.62 pF
-  L2 drawn and solved: trace 0.260 mm, loop side 2.52 mm, L 5.33 nH, R 0.234 ohm, Q 131 smooth / 109 rough, stray 0.43 pF
-  L3 drawn and solved: trace 0.360 mm, loop side 2.84 mm, L 5.41 nH, R 0.197 ohm, Q 157 smooth / 131 rough, stray 0.54 pF
-  largest change of a calibration factor 1.7 %; conditions with the solved loops: met
+Iteration 3: calibration of the loops (kL, kR, kC, lead length mm): LF 0.749 0.832 1.000 2.200; L2 0.723 0.935 1.000 2.250; L3 0.745 0.926 1.000 2.283
+  optimiser time this iteration 0.0 s; used so far 1.0 s of 45 s in 12 calls
+  LF drawn and solved: trace 0.617 mm, loop side 2.56 mm, L 4.15 nH, R 0.114 ohm, Q 210 smooth / 175 rough, stray 0.61 pF
+  L2 drawn and solved: trace 0.200 mm, loop side 2.31 mm, L 5.31 nH, R 0.267 ohm, Q 114 smooth / 95 rough, stray 0.37 pF
+  L3 drawn and solved: trace 0.259 mm, loop side 2.77 mm, L 5.91 nH, R 0.256 ohm, Q 133 smooth / 111 rough, stray 0.46 pF
+  largest change of a calibration factor 1.9 %; conditions with the solved loops: not met
+
+Iteration 4: calibration of the loops (kL, kR, kC, lead length mm): LF 0.748 0.836 1.000 2.200; L2 0.724 0.935 1.000 2.250; L3 0.743 0.927 1.000 2.279
+  optimiser time this iteration 0.0 s; used so far 1.0 s of 45 s in 13 calls
+  LF drawn and solved: trace 0.632 mm, loop side 2.60 mm, L 4.17 nH, R 0.113 ohm, Q 212 smooth / 177 rough, stray 0.62 pF
+  L2 drawn and solved: trace 0.200 mm, loop side 2.31 mm, L 5.31 nH, R 0.267 ohm, Q 114 smooth / 95 rough, stray 0.37 pF
+  L3 drawn and solved: trace 0.262 mm, loop side 2.77 mm, L 5.89 nH, R 0.254 ohm, Q 134 smooth / 111 rough, stray 0.47 pF
+  largest change of a calibration factor 0.6 %; conditions with the solved loops: not met
+
+Iteration 5: calibration of the loops (kL, kR, kC, lead length mm): LF 0.749 0.835 1.000 2.200; L2 0.724 0.935 1.000 2.250; L3 0.742 0.926 1.000 2.281
+  optimiser time this iteration 0.0 s; used so far 1.0 s of 45 s in 14 calls
+  LF drawn and solved: trace 0.627 mm, loop side 2.59 mm, L 4.17 nH, R 0.113 ohm, Q 212 smooth / 176 rough, stray 0.62 pF
+  L2 drawn and solved: trace 0.200 mm, loop side 2.32 mm, L 5.32 nH, R 0.267 ohm, Q 114 smooth / 95 rough, stray 0.37 pF
+  L3 drawn and solved: trace 0.261 mm, loop side 2.77 mm, L 5.89 nH, R 0.254 ohm, Q 133 smooth / 111 rough, stray 0.47 pF
+  largest change of a calibration factor 0.2 %; conditions with the solved loops: met
   converged: the network holds every condition with the loops as drawn and solved
 
-Optimiser time used: 0.5 s in 11 calls (limit 45 s).
+Optimiser time used: 1.0 s in 14 calls (limit 45 s).
 
 Final design, evaluated with the field-solved loops:
   values
-    CH_pF 3.00, lH_mm 3.49, l1_mm 4.69, C2_pF 1.80, l2_mm 0.30, C3_pF 2.20, l3_mm 0.43, CB_pF 47.00, LF_nH 4.15, L2_nH 5.34, L3_nH 5.42, C4_pF 1.80, l4_mm 2.14, wF_mm 0.623, w2_mm 0.260, w3_mm 0.360, w1_mm 0.300
-    loss 0.211 dB (band average); reflection at the die 0.029 (limit 0.03); |Z(2f)| 4.5 ohm (limit 4.8); |Z(3f)| 364 ohm (minimum 240); outline model 11.90 x 10.96 mm
-    harmonics 2f..7f with stray capacitance x 0.8:  -30.1  -70.6  -92.4  -82.9  -81.2  -63.2 dBc   (limits -30 -70 -70 -70 -70 -55)
-    harmonics 2f..7f with stray capacitance x 1.0:  -30.4  -70.4  -91.1  -80.1  -75.9  -56.4 dBc   (limits -30 -70 -70 -70 -70 -55)
-    harmonics 2f..7f with stray capacitance x 1.2:  -30.6  -70.3  -89.8  -77.0  -70.1  -55.1 dBc   (limits -30 -70 -70 -70 -70 -55)
-    series resonance of each capacitor branch: CH 1.95 f0, C2 4.34 f0, C3 3.77 f0, C4 2.96 f0
-    loss by element at 915 MHz [dB]: CH 0.024, LF 0.051, T1 0.013, C2 0.003, L2 0.042, CB 0.019, C3 0.005, L3 0.041, C4 0.007
+    CH_pF 3.00, lH_mm 2.24, l1_mm 5.04, C2_pF 2.20, l2_mm 0.30, C3_pF 2.40, l3_mm 0.90, CB_pF 47.00, LF_nH 4.16, L2_nH 5.33, L3_nH 5.90, C4_pF 1.80, l4_mm 5.36, wF_mm 0.627, w2_mm 0.200, w3_mm 0.261, w1_mm 0.300
+    loss 0.235 dB (band average); reflection at the die 0.030 (limit 0.03); |Z(2f)| 4.8 ohm (limit 4.8); |Z(3f)| 534 ohm (minimum 240); outline model 11.90 x 10.89 mm
+    harmonics 2f..7f with stray capacitance x 0.8:  -40.0  -71.0  -95.7  -75.1  -78.4  -63.8 dBc   (limits -40 -70 -70 -70 -70 -55)
+    harmonics 2f..7f with stray capacitance x 1.0:  -40.0  -70.5  -94.3  -72.6  -74.4  -58.3 dBc   (limits -40 -70 -70 -70 -70 -55)
+    harmonics 2f..7f with stray capacitance x 1.2:  -40.0  -70.0  -92.8  -70.0  -70.4  -55.0 dBc   (limits -40 -70 -70 -70 -70 -55)
+    series resonance of each capacitor branch: CH 2.27 f0, C2 3.92 f0, C3 3.21 f0, C4 2.11 f0
+    loss by element at 915 MHz [dB]: CH 0.017, LF 0.050, T1 0.014, C2 0.005, L2 0.047, CB 0.019, C3 0.007, L3 0.057, C4 0.013
     all conditions met: True
-As drawn, with the field trim: lH_mm 3.494, l1_mm 4.689, l2_mm 0.300, l3_mm 0.433, l4_mm 2.143; loop heights LF 2.577, L2 2.515, L3 2.842 mm
+As drawn, with the field trim: lH_mm 2.236, l1_mm 5.037, l2_mm 0.300, l3_mm 0.895, l4_mm 5.359; loop heights LF 2.589, L2 2.315, L3 2.769 mm
 
 Layout: clearance check at 0.1524 mm, 29 shapes and three inductors segment by segment: no violation
-  stage outline as drawn 11.90 x 10.97 mm: inside 12 x 12 mm
+  stage outline as drawn 11.90 x 10.89 mm: inside 12 x 12 mm
 
 Tolerance run, 2000 samples: reported for information, not a design constraint (src/CLAUDE.md rule 4):
     reflection 2.5 %     0.02   median     0.03   97.5 %     0.05 
-    |Z(2f)|    2.5 %     3.52   median     4.50   97.5 %     5.52 ohm
-    |Z(3f)|    2.5 %   210.50   median   361.51   97.5 %   667.93 ohm
-    loss       2.5 %     0.21   median     0.21   97.5 %     0.21 dB
-    2f         2.5 %   -32.79   median   -30.38   97.5 %   -28.26 dBc
-    3f         2.5 %   -71.87   median   -67.66   97.5 %   -62.43 dBc
-    4f         2.5 %   -93.87   median   -91.11   97.5 %   -88.75 dBc
-    5f         2.5 %   -81.67   median   -80.06   97.5 %   -78.76 dBc
-    6f         2.5 %   -76.98   median   -75.96   97.5 %   -74.95 dBc
-    7f         2.5 %   -57.14   median   -56.43   97.5 %   -55.70 dBc
+    |Z(2f)|    2.5 %     4.23   median     4.81   97.5 %     5.40 ohm
+    |Z(3f)|    2.5 %   315.98   median   525.58   97.5 %   950.78 ohm
+    loss       2.5 %     0.23   median     0.23   97.5 %     0.24 dB
+    2f         2.5 %   -42.47   median   -39.98   97.5 %   -37.79 dBc
+    3f         2.5 %   -74.35   median   -70.59   97.5 %   -65.62 dBc
+    4f         2.5 %   -97.00   median   -93.46   97.5 %   -89.11 dBc
+    5f         2.5 %   -73.55   median   -72.62   97.5 %   -71.85 dBc
+    6f         2.5 %   -75.11   median   -74.40   97.5 %   -73.70 dBc
+    7f         2.5 %   -58.96   median   -58.29   97.5 %   -57.59 dBc
   Systematic model errors, one at a time, nothing re-tuned (harmonics 2f..7f [dBc]; reflection; |Z(2f)|, |Z(3f)| [ohm]):
-    capacitor ESL     x 0.8:  -26.5  -58.8  -91.7  -86.1  -79.5  -59.0;  0.034;  2.9, 320
-    capacitor ESL     x 1.2:  -35.6  -69.5  -93.3  -75.8  -73.0  -54.3;  0.024;  6.2, 158
-    stray capacitance x 0.8:  -30.1  -70.6  -92.4  -82.9  -81.2  -63.2;  0.021;  4.5, 428
-    stray capacitance x 1.2:  -30.6  -70.3  -89.8  -77.0  -70.1  -55.1;  0.037;  4.5, 314
+    capacitor ESL     x 0.8:  -37.3  -64.7  -87.0  -75.9  -76.8  -60.6;  0.035;  6.1, 169
+    capacitor ESL     x 1.2:  -43.0  -68.3  -83.6  -70.1  -72.3  -56.2;  0.025;  3.5, 435
+    stray capacitance x 0.8:  -40.0  -71.0  -95.7  -75.1  -78.4  -63.8;  0.024;  4.9, 495
+    stray capacitance x 1.2:  -40.0  -70.0  -92.8  -70.0  -70.4  -55.0;  0.036;  4.7, 580
 
-Network loss 0.211 dB with rough copper on the loops; the efficiency budget allows 0.25 dB (efficiency_budget.py).
-|Z(3f)| at the die 364 ohm: final_stage_drive.py reads it from results/output_network_printed.json.
+Network loss 0.235 dB with rough copper on the loops; the efficiency budget allows 0.25 dB (efficiency_budget.py).
+|Z(3f)| at the die 534 ohm: final_stage_drive.py reads it from results/output_network_printed.json.
 
-Whole run: 11 s.
+Whole run: 22 s.
 
 RESULT: PASS: conditions met, no clearance violation, inside the outline

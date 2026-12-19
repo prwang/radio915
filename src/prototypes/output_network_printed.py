@@ -74,8 +74,8 @@ ESL, ESR_1G, L_VIAS, L_COLD, STUB_W = 0.45e-9, 0.12, 0.28e-9, 0.40e-9, 0.4e-3
 # (harmonic k, harmonic current over the fundamental, limit in dBc). Currents: half-sine drain current (I2 0.424, I4 0.085, I6 0.036 of I1);
 # odd harmonics 0.1 I1 assumed. 3f, 4f, 5f and part of 6f fall in FCC restricted bands (47 CFR 15.205): -41 dBm EIRP is -69 dBc at +28 dBm,
 # -70 dBc with 1 dB for antenna gain. 2f (1804-1856 MHz) and 7f do not: 15.247(d) asks for 20 dB under the strongest 100 kHz of the band,
-# 30 dB when the output power is measured as an average; 2f takes the 30 dB case.
-LIMITS = [(2, 0.424, -30.0), (3, 0.1, -70.0), (4, 0.085, -70.0), (5, 0.1, -70.0), (6, 0.036, -70.0), (7, 0.1, -55.0)]
+# 30 dB when the output power is measured as an average; the owner holds 2f at -40 dBc (19 December 2026), 10 dB inside the 30 dB case.
+LIMITS = [(2, 0.424, -40.0), (3, 0.1, -70.0), (4, 0.085, -70.0), (5, 0.1, -70.0), (6, 0.036, -70.0), (7, 0.1, -55.0)]
 MASK = {k: lim for k, r, lim in LIMITS}
 G_DESIGN, Z2_MAX, Z3_DESIGN = 0.03, 0.1, 5.0                      # reflection at the die against R_L; |Z(2f)| / R_L at most; |Z(3f)| / R_L at least
 # Layout constants [mm]
