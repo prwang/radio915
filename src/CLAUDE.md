@@ -195,7 +195,7 @@ meshes). The corrected program started again from nothing and repeated the 77 s 
 
 ## 11. Stock checks in a browser
 
-Set by the project owner on 18 December 2026, for this branch.
+Set by the project owner on 18 December 2026; it applies to the whole project (owner, 19 December 2026).
 
 - **The agent makes the stock checks of `00_system/parts_live_check.md` itself**, with `src/tools/live_page.py`: Playwright and Chromium
   in `~/opt/playwright-venv` and `~/opt/playwright-browsers`. Each check keeps a full-page screenshot in `~/Desktop/stock_checks_<date>/`
@@ -208,3 +208,5 @@ Set by the project owner on 18 December 2026, for this branch.
 - A distributor aggregator (findchips.com) counts as a live page for the stock it lists per distributor; the maker's own page is read
   as well when it can be opened, for status and electrical figures. What the page does not show (for example a lifecycle flag) is
   written as not shown.
+- **Which sites open from this machine.** Distributor and maker sites behind Cloudflare (DigiKey, Mouser, st.com) refuse this machine's
+  AWS address, headless and headed. findchips.com works. A site that refuses is written in the row as could not be opened.

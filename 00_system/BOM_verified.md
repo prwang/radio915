@@ -1,6 +1,6 @@
 # Bill of materials: parts verified in a live browser
 
-Rule (00 §4.3): a part is named here only if its page, opened in a live browser on 11–14 December 2026 (UTC), showed it **Active and in stock**. Every figure in the "shown" column was read from that page; nothing comes from search snippets or memory. Details, rejected parts and the pages used: `parts_live_check.md`. Stock moves daily: repeat the check before ordering.
+Rule (00 §4.3): a part is named here only if its page, opened in a live browser on 11–18 December 2026 (UTC), showed it **in stock**, and Active where the page shows a status (`src/CLAUDE.md` rule 11). Every figure in the "shown" column was read from that page; nothing comes from search snippets or memory. Screenshots: numbers 01–31 as in the log; the others are file names in `~/Desktop/stock_checks_2026-12-18/` and `~/Desktop/stock_checks_2026-12-19/`. Details, rejected parts and the pages used: `parts_live_check.md`. Stock moves daily: repeat the check before ordering.
 
 | Ref | Part | Function | Page | Shown | Screenshot |
 |---|---|---|---|---|---|
@@ -9,17 +9,21 @@ Rule (00 §4.3): a part is named here only if its page, opened in a live browser
 | Q1, Q2a–c | Mini-Circuits SAV-541+ (×4) | VCO, cascode, LO stage | DigiKey product page | Active; 7,569 in stock | 03 |
 | U9 | TI TPS63070RNMR | VRM for the final | DigiKey product page | Active; 39,870 in stock | 04 |
 | U1 | Analog Devices ADF4106BRUZ | PLL | DigiKey product page | Active; **448 in stock, lead time 52 weeks** | 05 |
-| FL1 | RFMi SF2098H | SAW, 902–928 MHz | Mouser, In Stock + Active filters | 52,747 in stock | 06 |
+| FL1, FL2 | RFMi SF2098H (×2) | Two SAWs in series, 902–928 MHz | Mouser, In Stock + Active filters | 52,747 in stock | 06 |
 | U3, U4, U5 | TI LP5907MFX-2.8/NOPB | 2.8 V regulators | DigiKey product page | Active; 70,914 in stock | 10 |
 | U7 | ROHM BD50FA1MG-MTR | 5.0 V regulator for the charge pump | DigiKey product page | Active; 4,696 in stock | 12 |
 | U2 | TI TPS62842DGRR | 3.0 V buck | Mouser, In Stock + Active filters | 5,189 in stock | 13 |
 | D1 | MACOM MAVR-001350-12790T | Varactor | Mouser, In Stock + Active filters | 9,719 in stock | 16 |
-| HY1 | TTM (Anaren) XC0900A-03S | 90° hybrid | Mouser, In Stock + Active filters | 6,882 in stock | 17 |
-| MX1, MX2 | Mini-Circuits MCA1-24LH+ | Level-10 mixers | Mouser, In Stock + Active filters | **255 in stock** | 18 |
+| MX1 | Mini-Circuits MCA1-24LH+ | Level-10 diode mixer, switched by the IF | Mouser, In Stock + Active filters | **255 in stock** | 18 |
 | MX alternate | Mini-Circuits MAC-24LH+ | Same footprint | Mouser product page | 126 in stock | 19 |
 | Y1 | ABRACON FT1MHUPM26.0-T1 | 26 MHz TCXO | Mouser, In Stock + Active filters | 1,790 in stock | 20 |
 | D2 | Vishay MMSZ5239B-G3-08 | 9.1 V Zener | Mouser, In Stock + Active filters | 9,058 in stock | 21 |
-| U6 | ST STM32G431C6T6 | MCU | Mouser, In Stock + Active filters | 10,966 in stock | 23 |
+| U6 | ST STM32U545CET6Q | MCU: stream, PLL control, sequencing | findchips.com (headless) | Newark 64, Avnet 36 (lead time 30 weeks); **lifecycle not shown** | `findchips_STM32U545CET6Q.png` |
+| U10 | Nexperia 74LVC1G34GW,125 | IF buffer | findchips.com (headless) | Active (Rochester listing); TME 1,529, Rochester 111,000 | `74LVC1G34GW125_findchips.png` |
+| L10 | Coilcraft 0805CS-222XGRC | 2.2 µH ±2 %, series inductor of the IF filter | findchips.com (headless); coilcraft.com (headed) | Coilcraft Direct 3,626; "in stock, ready to ship today" | `0805CS-222X_findchips.png`, `0805CS-222_coilcraft.png` |
+| L11 | Coilcraft 0603CS-R10XGRW | 100 nH ±2 %, shunt inductor of the IF filter | findchips.com (headless); coilcraft.com (headed) | Coilcraft Direct 30,108; Newark 1,900 | `0603CS-R10X_findchips.png`, `0603CS-R10_coilcraft.png` |
+| C10 | Murata GRM1555C1H470JA01D | 47 pF ±5 % C0G 0402, series capacitor of the IF filter | findchips.com (headless) | Newark 108,975 | `GRM1555C1H470JA01D_findchips.png` |
+| C11 | Murata GRM1555C1H102JA01D | 1000 pF ±5 % C0G 0402, shunt capacitor of the IF filter | findchips.com (headless) | Newark 280,000 | `GRM1555C1H102JA01D_findchips.png` |
 | C2, C4 | Murata GJM1555C1H2R4WB01D | 2.4 pF ±0.05 pF C0G 0402, output network | Mouser, In Stock + Active filters | 79,888 in stock | 25 |
 | C3 alternate | Murata GJM1555C1H2R2WB01D | 2.2 pF ±0.05 pF C0G 0402, bench tuning (PRD 05 §4.6) | Mouser, In Stock + Active filters | 7,778 in stock | 28 |
 | CH | Murata GJM1555C1H3R9BB01D | 3.9 pF ±0.1 pF C0G 0402, output network | Mouser, In Stock + Active filters | 12,170 in stock | 30 |
@@ -29,9 +33,10 @@ Rule (00 §4.3): a part is named here only if its page, opened in a live browser
 | L1 | printed on layer 1 | VCO tank loop (PRD 02 §2) | — | no part | — |
 
 ## Not covered: no part number chosen yet
-Op-amps (gate-bias buffer, current-sense amplifier, baseband V-to-I), analog switch, sense MOSFET, Wilkinson inductors, and generic resistors, decoupling capacitors and chokes. Each needs a part number and the same live check before layout.
+Op-amps (gate-bias buffer, current-sense amplifier), analog switch, sense MOSFET, the inductor and capacitors of the STM32U545's step-down converter, the PLL tap resistor, and generic resistors, decoupling capacitors and chokes. Each needs a part number and the same live check before layout.
 
 ## Flags
 - ADF4106BRUZ: 448 pieces and a 52-week lead time. MCA1-24LH+: 255 pieces, and its datasheet names MAC-24LH+ as the recommended replacement.
+- STM32U545CET6Q: 64 at Newark and 36 at Avnet with a 30-week lead time (authorised); 4,500 only at an independent distributor, listed under another maker's name. Lifecycle status not shown; DigiKey, Mouser and st.com could not be opened from this machine.
 - SAV-541+ (PRD 02 §2.1): bias, flicker noise and model are open.
-- "Active" on a Mouser list means the part passed Mouser's Active filter; the maker's own lifecycle page was not opened for any part.
+- "Active" on a Mouser list means the part passed Mouser's Active filter; the maker's own lifecycle page was not opened for any part. For the parts checked on findchips.com the status is what the listing showed, often none.

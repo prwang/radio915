@@ -17,22 +17,27 @@
 | Payload | Packets from a separate video MCU over SPI (PRD 07 §1.1). Video capture, codec and the video MCU are outside this package | requirement |
 | Supply | One Li-ion cell, 3.0–4.2 V. A TI TPS63070 buck-boost VRM set to 8.28 V (8.05–8.68 V with tolerance; its output range ends at 9 V) feeds the final | requirement; `epc2038_sizing.py`, `vrm_spec.py` |
 | Output | +28.0 dBm at the design drive, set per unit (stage 07); the final saturates near +29.0 dBm at 8.28 V and +29.4 dBm at 8.68 V if fully driven | `final_stage_drive.py`, `epc2038_sizing.py` |
-| Efficiency target | Battery-to-RF ≥ 50 %, MCU excluded. Design point (EPC2038 typical curves, board 25 °C, output-network allowance 0.25 dB): 50.9 % at a 3.7 V cell and 50.1 % at 3.0 V, with overhead 236 mW, drain efficiency 75.5 % and the VRM at 88.2 / 86.5 % (read from TI's curve). It needs η_d × η_VRM ≥ 65.1 %. At a 60 °C board: 49.0–50.3 %. With the output network's computed loss of 0.21 dB: 51.3 % and 50.5 % | `efficiency_budget.py`, `final_stage_drive.py` |
-| Regulatory | FCC 15.247 (DTS): 6 dB BW ≥ 500 kHz, ≤ +30 dBm, PSD ≤ 8 dBm/3 kHz; harmonics ≤ −41 dBm EIRP | `fcc_psd.py` |
+| Efficiency target | Battery-to-RF ≥ 50 %, MCU excluded. Design point (EPC2038 typical curves, board 25 °C, output-network allowance 0.25 dB): 51.1 % at a 3.7 V cell, 50.3 % at 3.0 V and 51.6 % at 4.2 V, with overhead 231 mW, drain efficiency 75.5 % and the VRM at 88.2 / 86.5 % (read from TI's curve). It needs η_d × η_VRM ≥ 64.8 %. At a 60 °C board: 49.2–50.5 %. With the output network's computed loss of 0.21 dB: 51.5 % and 50.7 % | `efficiency_budget.py`, `final_stage_drive.py`, `digital_if_chain.py` |
+| Regulatory | FCC 15.247 (DTS): 6 dB BW ≥ 500 kHz, ≤ +30 dBm, PSD ≤ 8 dBm/3 kHz; harmonics ≤ −41 dBm EIRP; outside 902–928 MHz ≤ −20 dB against the highest 100 kHz in the band (15.247(d)); in the restricted band from 960 MHz ≤ −41.2 dBm/MHz EIRP, −69.2 dBc/MHz at +28 dBm | `fcc_psd.py`, `digital_if_chain.py` |
+| Frequency plan | Digital IF at 15 MHz. LO 15 MHz below the carrier for channels 903–920 MHz (LO 888–905 MHz), 15 MHz above it for 921–927 MHz (LO 936–942 MHz), so the image (30 MHz from the carrier) and its mirror stay below 960 MHz. The one-bit stream runs at 78 Mbit/s = 3 × the 26 MHz TCXO: 78 bits and 15 IF cycles per chip at 1 Mchip/s | PRD 03; `digital_if_chain.py`, `pll_loop_filter.py` |
 
 ### Signal chain and level plan (dBm)
 
 | Stage | PRD | In | Out | Rail |
 |---|---|---|---|---|
-| TCXO + ADF4106 PLL + loop filter | 01 | — | — | +2.8 V SYN; charge pump on +5.0 V VP (LDO from V_PA) |
-| Colpitts VCO + cascode buffer + LO stage (Mini-Circuits SAV-541+ ×4; varactor MACOM MAVR-001350) | 02 | — | +13 (LO), −7 (PLL tap) | +2.8 V VCO, +3.0 V RF |
-| 90° hybrid + 2 × level-10 diode mixers + Wilkinson | 03 | +12.8 LO | −1.5 | passive |
-| SAW → driver (one Guerrilla RF GRF2013 gain block, no pre-driver) | 04 | −1.5 | +14.1 (+13.4 to +15.4 over temperature) | +3.0 V RF |
+| TCXO + ADF4106 PLL + loop filter; the TCXO also clocks the MCU | 01 | — | — | +2.8 V SYN; charge pump on +5.0 V VP (LDO from V_PA) |
+| Colpitts VCO + cascode buffer + LO stage (Mini-Circuits SAV-541+ ×4; varactor MACOM MAVR-001350), 888–942 MHz | 02 | — | +6.3 (LO), −7 (PLL tap) | +2.8 V VCO, +3.0 V RF |
+| Digital IF modulator: 8 stored one-bit patterns streamed by the MCU at 78 Mbit/s → Nexperia 74LVC1G34 buffer → LC band-pass at 15 MHz → Mini-Circuits MCA1-24LH+ diode mixer, whose diodes the IF switches | 03 | +6.0 LO | −1.9 | +3.0 V RF (buffer) |
+| Two SAWs in series → driver (one Guerrilla RF GRF2013 gain block, no pre-driver) | 04 | −1.9 | +14.1 (+13.4 to +15.4 over temperature) | +3.0 V RF |
 | Final: one EPC2038 eGaN FET die (0.9 mm), class F; output network of three printed loops, one printed trace and five C0G 0402 capacitors (no wound or chip inductor), inside 12 × 12 mm | 05 | +14.1 (+13.4 to +15.4) | +28.0 at antenna (set by the drive) | V_PA (VRM) |
 | TPS63070 VRM, buck, LDOs, bias | 06 | — | — | — |
-| STM32G431C6T6 firmware: packet input from the video MCU, I/Q DAC, scrambler, PLL, sequencing | 07 | — | — | +2.8 V DIG |
+| STM32U545CET6Q firmware: packet input from the video MCU, stored-pattern stream over SPI at 78 Mbit/s, scrambler, PLL, sequencing | 07 | — | — | +2.8 V DIG (core from its internal step-down converter) |
 
 Efficiency is the priority. Every decision in stage 05 is judged by drain efficiency at the intrinsic device, and the VRM carries only the final's drain current (plus 0.5 mA for the charge-pump supply).
+
+**Modulator (PRD 03).** Half-sine O-QPSK has a constant envelope (it is MSK), and over one chip its phase turns by +90° or −90°: with 4 start phases there are 8 one-chip waveforms. They are stored as 8 bit patterns of 78 bits, searched offline; the MCU streams them over SPI at 78 Mbit/s, a logic buffer and a two-resonator LC filter turn the stream into a 15 MHz IF current, and that current switches the diodes of one mixer, so the output follows the LO level. All the modulation is offline: there is no analog baseband and nothing to balance or trim, and the VCO runs 15 MHz away from the transmitted frequency, which lowers its pulling by the final. The LC filter removes the stream's quantisation noise away from the IF; two SAWs are needed because with one the image and the noise that the saturated final mixes above 960 MHz miss the restricted-band limit for 920–927 MHz (`digital_if_chain.py`).
+
+**MCU (PRD 07).** ST STM32U545CET6Q: Cortex-M33 at 160 MHz, LQFP-48, with its internal step-down converter for the core, supply and I/O on +2.8 V DIG. Its SPI sends at up to 80 MHz as master at 2.7 V or more, and its PLL makes exactly 78 MHz from the 26 MHz TCXO (26 / 2 × 24 = 312 MHz, / 2 = 156 MHz system clock, / 2 = 78 MHz), so the bit clock, and with it the IF, is locked to the same reference as the LO.
 
 ---
 
@@ -73,7 +78,7 @@ Ground stitching: via fence along every RF line edge and around each stage, pitc
 |---|---|---|
 | Sizing prototypes | Python + numpy/scipy, `src/prototypes/` | Starting values for every stage; regression reference |
 | Schematic / layout | KiCad 10, driven by the agent through the KiCad MCP server | The agent draws the schematic and does the board layout: placement, routing, zones, DRC. The layout is open. RF geometry is **generated**, never hand-drawn (§4) |
-| Firmware | ST vendor package for the STM32G431, under the home directory | Compiler, programmer and debugger of stage 07 |
+| Firmware | ST vendor package for the STM32U5 series (STM32U545), under the home directory | Compiler, programmer and debugger of stage 07 |
 | Parametric geometry | Python 3.14 + OpenCASCADE 7.9 via Netgen's `netgen.occ` | One generator per stage builds the 3D model from `params.yaml` |
 | 3D FEM with adjoint (tuning loop) | **NGSolve / Netgen**, complex time-harmonic Maxwell, H(curl) Nédélec elements of order ≥ 2; built from source with one patch (`src/env/build-ngsolve.sh`, `src/env/ngsolve-simd-conj.patch`) so that the integrands of the error indicators compile to C++ (through ccache) | Forward and adjoint solves; shape derivative via NGSolve's automated shape differentiation, projected onto parameter velocity fields (§5) |
 | Sparse direct solver of the FEM | **MUMPS** 5.8.2 from source with one patch (`src/env/mumps-arrowheads.patch`: matrix entries into the fronts in one parallel pass), OpenMP threads, no MPI, with METIS, OpenBLAS and our own matrix-product kernel: `src/env/install-mumps.sh`, then `src/env/build-mumps.sh`; `src/em/mumps_ports.c` | One factorisation per frequency serves all ports; waiting threads sleep (`src/CLAUDE.md` rule 8) |
@@ -129,9 +134,9 @@ User requirement. No stage may depend on an encrypted or licence-bound device mo
 
 ### 4.3 Parts must be sourceable
 
-User requirement. **A part may be named in any PRD or in the design document only if its product page, opened in a live browser, shows it Active and in stock, and a screenshot of that page is kept.** Search-result snippets and fetched page text do not count as evidence of status or stock. A part that fails is NO GO and is replaced before anything else is done with it. The log is `00_system/parts_live_check.md`; the resulting bill of materials is `00_system/BOM_verified.md`. Every task that selects a part (including the op-amps, analog switch and generic passives that have no part number yet) repeats the check and adds a row.
+User requirement. **A part may be named in any PRD or in the design document only if its product page, opened in a live browser, shows it Active and in stock, and a screenshot of that page is kept.** Search-result snippets and fetched page text do not count as evidence of status or stock. A part that fails is NO GO and is replaced before anything else is done with it. The log is `00_system/parts_live_check.md`; the resulting bill of materials is `00_system/BOM_verified.md`. Every task that selects a part (including the op-amps, analog switch and generic passives that have no part number yet) repeats the check and adds a row. How the agent makes the check: `src/CLAUDE.md` rule 11.
 
-Background: A part that is end-of-life, in a last-buy window or not recommended for new designs does not qualify. Discrete RF bipolar transistors are being discontinued across vendors (NXP BFU5xx: end of life; Infineon BFP and BFR series: last order May 2027; several onsemi NSVF types: obsolete or in final buy). The driver is therefore one MMIC gain block (GRF2013 in stage 04), and the level it needs comes from a stronger LO. The one discrete RF transistor type left is the VCO and buffer transistor (stage 02), to be covered by a lifetime buy.
+Background: A part that is end-of-life, in a last-buy window or not recommended for new designs does not qualify. Discrete RF bipolar transistors are being discontinued across vendors (NXP BFU5xx: end of life; Infineon BFP and BFR series: last order May 2027; several onsemi NSVF types: obsolete or in final buy). The driver is therefore one MMIC gain block (GRF2013 in stage 04), and the level it needs comes from the diode mixer of stage 03, whose diodes are switched by the IF current of a logic buffer. The one discrete RF transistor type left is the VCO and buffer transistor (stage 02), to be covered by a lifetime buy.
 
 ## 5. Adjoint tuning method (shared by stages 02–05)
 
