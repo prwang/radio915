@@ -107,7 +107,9 @@ GATE = gate_of(DRV["reference"])
 # gate's series impedance; as r_ls = |beta| w L_S, that is r_ls K_X with K_X = ((Im zgd - w l_c) - j Re zgd) / (w L_S), the same for every drive case.
 _DG = json.load(open(os.path.join(HERE, "../em/stage05/ngsolve/results/input_diagnosis.json")))
 _D0 = _DG["channels"][f"{F0 / 1e6:.0f}"]
-K_X = complex((_D0["zgd_ohm"][1] - 2 * math.pi * F0 * _D0["l_c_nh"] * 1e-9) - 1j * _D0["zgd_ohm"][0]) / (2 * math.pi * F0 * _DG["l_s_nh"] * 1e-9)
+K_X = complex((_D0["zgd_ohm"][1] - 2 * math.pi * F0 * _D0["l_c_nh"] * 1e-9) - 1j * _D0["zgd_ohm"][0]) / (2 * math.pi * F0 * DRV["l_s_nh"] * 1e-9)
+if abs(DRV["l_s_nh"] - _DG["l_s_nh"]) > 1e-9:
+    raise SystemExit("results/final_stage_drive.json was computed with another source inductance than input_diagnosis.json gives: run final_stage_drive.py")
 
 
 # ---------------------------------------------------------------- drive cases and the driver's compression point

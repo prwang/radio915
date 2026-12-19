@@ -95,7 +95,7 @@ if __name__ == "__main__":
         r = at_power(0.631, V_PA_NOM, idq, 25.0, {})
         print(f"   quiescent current {idq*1e3:2.0f} mA (bias {r['vb']:.2f} V)        {r['p_drive']*1e3:5.1f} mW  {r['gain_db']:4.1f} dB   "
               f"drain eff {r['eta_d']*100:.1f} % (reference {base['eta_d']*100:.1f} %), gate swing +/-{r['amp']:.2f} V")
-    json.dump({"reference": {k: float(v) for k, v in base.items()},
+    json.dump({"l_s_nh": L_S * 1e9, "reference": {k: float(v) for k, v in base.items()},
                "cases": [dict(case=n, v_pa=v, t_board=t, p_ant_dbm=p, **({k: float(x) for k, x in r.items()} if r else {"reached": False}))
                          for n, v, t, p, r in rows]},
               open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "results", "final_stage_drive.json"), "w"), indent=1)

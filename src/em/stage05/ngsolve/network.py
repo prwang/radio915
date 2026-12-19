@@ -206,10 +206,11 @@ def band_metrics(qc):
 # ---------------------------------------------------------------- input stage
 def case_of(r):
     """Drive case of final_stage_drive.json (a typical-part operating point at 915 MHz): its gate capacitance c_in [F], gate charge q1 [C] (c_in times
-    the swing, as input_stage.gate_of reads it) and the drain current's fundamental |I_1| [A] (from its P_LS = w L_S |I_1| w q1 / 2 with drain_hb.L_S)."""
+    the swing, as input_stage.gate_of reads it) and the drain current's fundamental |I_1| [A] (from its P_LS = w L_S |I_1| w q1 / 2 with the L_S that
+    final_stage_drive.py computed it with, the file's l_s_nh)."""
     w = 2 * math.pi * F0
     q1 = r["c_in"] * r["amp"]
-    return dict(c_in=r["c_in"], q1=q1, i1=2 * r["p_ls"] / (w * w * hb.L_S * q1))
+    return dict(c_in=r["c_in"], q1=q1, i1=2 * r["p_ls"] / (w * w * inp.DRV["l_s_nh"] * 1e-9 * q1))
 
 
 CASES = [(label, case_of(r)) for label, r in inp.drive_cases()]       # design point first, the hot case with V_PA low last (input_stage.I_DRV_MA)

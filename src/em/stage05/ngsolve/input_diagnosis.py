@@ -20,6 +20,9 @@ common source inductance l_c = drain_hb.L_S - L_S_DIE that input_stage.py's gate
    for its field solution, only section 5 is printed.
 Sections 1 and 2 write results/input_diagnosis.json: the common source inductance of the board (l_c) and the drain-to-gate transfer zgd at 902, 915 and
 928 MHz, with the geometry and capacitor values they were measured at, and L_S = L_S_DIE + l_c(915 MHz): drain_hb.L_S, and input_stage.py's K_X.
+After a field solve: lengths.py (the check of the step) and analyse.py first, then this program, then final_stage_drive.py (its drive cases carry the
+L_S they were computed with; input_stage.py stops if that is not the L_S of this file). drain_hb.py reads this file: it must exist before any program
+that imports drain_hb runs (it is committed with the field result it was measured on).
 Run: timeout 45 nice -n 19 ~/opt/ngsolve-venv/bin/python input_diagnosis.py
 """
 import json, os, sys
