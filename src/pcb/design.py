@@ -81,7 +81,7 @@ SYMS["STM32U545CETxQ"]["left"] = [str(n) for n in range(1, 25)]
 # ---------------------------------------------------------------------------------------------------------------------
 FP = {
     "0402R": "Resistor_SMD:R_0402_1005Metric", "0603R": "Resistor_SMD:R_0603_1608Metric",
-    "0805R": "Resistor_SMD:R_0805_2012Metric",
+    "0805R": "Resistor_SMD:R_0805_2012Metric", "1206R": "Resistor_SMD:R_1206_3216Metric",
     "0402C": "Capacitor_SMD:C_0402_1005Metric", "0603C": "Capacitor_SMD:C_0603_1608Metric",
     "0805C": "Capacitor_SMD:C_0805_2012Metric", "1206C": "Capacitor_SMD:C_1206_3216Metric",
     "0402L": "Inductor_SMD:L_0402_1005Metric", "0603L": "Inductor_SMD:L_0603_1608Metric",
@@ -115,7 +115,7 @@ S1, S2, S3, S4, S6, S7, PA = "01 reference + PLL", "02 VCO + buffer", "03 digita
 # --- 01 reference and PLL (PRD 01) -----------------------------------------------------------------------------------
 part("U1", "ADF4106", "ADF4106BRUZ", {"1": "PLL_RSET", "2": "CP", "3": G, "4": G, "5": "RFINB", "6": "RFINA",
                                       "7": "+2V8_SYN", "8": "REFIN", "9": G, "10": "+2V8_SYN", "11": "PLL_CLK",
-                                      "12": "PLL_DATA", "13": "PLL_LE", "14": "MUXOUT", "15": "+2V8_SYN", "16": "VP_PLL"},
+                                      "12": "PLL_DATA", "13": "PLL_LE", "14": "MUXOUT_P", "15": "+2V8_SYN", "16": "VP_PLL"},
      "Package_SO:TSSOP-16_4.4x5mm_P0.65mm", S1, mpn="ADF4106BRUZ", note="CE tied to +2.8 V SYN (not in PRD 07)")
 R("R101", "5.1k", "PLL_RSET", G, S1, note="R_SET, I_CP max 5 mA (PRD 01 §2)")
 C("C101", "100n", "+2V8_SYN", G, S1, note="AVDD")
@@ -248,6 +248,8 @@ R("R605", "270k", "V_CELL", "VRM_ENI", S6, note="EN divider: VRM held off below 
 R("R606", "100k", "VRM_ENI", G, S6, note="EN divider (start)")
 R("R607", "1k", "VRM_EN", "VRM_ENI", S6, note="MCU pulls EN low to turn the VRM off (start; PRD 06 open)")
 R("R608", "100k", "+2V8_DIG", "VRM_PG", S6, note="VRM PG pull-up (PRD 06 §2)")
+R("RJ7", "0", "MUXOUT_P", "MUXOUT", S1, size="1206", mpn="Yageo RC1206JR-070RL",
+  note="crossing jumper in the PLL lock line: the four MCU-PLL lines pass between its pads")
 R("RJ6", "0", "VRM_PG", "VRM_PG_G", S6, size="0603", mpn="Yageo RC0603JR-070RL",
   note="crossing jumper in the VRM PG line to the PA gate U11: +2.8 V DIG passes between its pads")
 R("RJ2", "0", "VRM_PG", "VRM_PG_J", S6, size="0603", mpn="Yageo RC0603JR-070RL",
@@ -322,8 +324,8 @@ part("U15", "SPST", "analog switch", {"1": "DRV_TRIM", "2": "DRV_TRIM_G", "3": G
 C("C627", "100n", "+5V0_VPB", G, S6, note="U15 decoupling")
 
 # --- 07 MCU (PRD 07); pin assignment proposed by this layout (task 07-DAT-1 is open) ----------------------------------
-MCU = {"1": "+2V8_DIG", "2": "PLL_LE", "3": "PLL_DATA", "4": "PLL_CLK", "5": "REF_MCU", "6": "MUXOUT", "7": "NRST",
-       "8": G, "9": "+2V8_DIG", "10": None, "11": None, "12": None,
+MCU = {"1": "+2V8_DIG", "2": "PLL_LE", "3": "PLL_DATA", "4": "PLL_CLK", "5": "REF_MCU", "6": None, "7": "NRST",
+       "8": G, "9": "+2V8_DIG", "10": None, "11": None, "12": "MUXOUT",
        "13": "PA_EN", "14": "VG_TRIM", "15": "DRV_TRIM", "16": "IDQ_SENSE", "17": "STREAM", "18": "VPA_SENSE",
        "19": "VCELL_SENSE", "20": "SMPS_LX", "21": "+2V8_DIG", "22": G, "23": "VDD11", "24": G,
        "25": "+2V8_DIG", "26": None, "27": None, "28": None, "29": "VRM_PG", "30": "VRM_EN", "31": "VRM_TRIM",

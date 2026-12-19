@@ -374,6 +374,7 @@ GND_VIA_AT = {"L1.2": [(0.6, 0.46)],    # the tank's ground end, beside the loop
               "U6.35": [(1.44, 0.0), (2.14, -0.5)], "U6.44": [(0.0, 1.41)],   # 44 (BOOT0): under the VDD11 run
               "U5.2": [(1.64, -0.2)],
               }         # the LDO's ground onto C621's ground pad: VRM_PG runs under the body
+FULL_PADS = {"L11.2"}   # ground pads joined solid to the L1 pour (too little room for thermal spokes)
 GND_PAD_LINK = {"U6.47": ("J5.2", 2.6), "C604.2": ("U9.4", 0.4)}  # ground pin joined to a ground pad that has a via: up, across at this
                                          # height above the target pad, up again
 
@@ -430,6 +431,8 @@ def gnd_vias(R):
                 n_ok += 1
                 continue
             key = f"{ref}.{pad.GetNumber()}"
+            if key in FULL_PADS:
+                pad.SetLocalZoneConnection(pcbnew.ZONE_CONNECTION_FULL)   # the +3.3 V feed passes close: solid to the pour
             if key in GND_PAD_LINK:
                 pad.SetLocalZoneConnection(pcbnew.ZONE_CONNECTION_FULL)   # no thermal spokes room: solid to the pour
                 tref, tnum = GND_PAD_LINK[key][0].split(".")
@@ -922,13 +925,14 @@ def trunks(R):
     yband, yif = 35.0, 34.1
     xr = max(pcbnew.ToMM(p_.GetBoundingBox().GetRight()) - OX for p_ in f["MX1"].Pads())
     xl = min(pcbnew.ToMM(p_.GetBoundingBox().GetLeft()) - OX for p_ in f["MX1"].Pads())
-    ylow = 36.3                                      # west of the mixer, below the PLL lines
+    ylow = 38.3                                      # west of the mixer, below the PLL lines and RJ7
     line("+3V3_RF", [(xu, yu), (xu, ylow - 0.35), (xu + 0.35, ylow), (xl - 0.4, ylow), (xl - 0.4, yband),
-                     (xr + 1.7, yband), (xr + 1.7 + (yband - yif), yif), (xc3 - (yif - yc3), yif), (xc3, yc3)], 0.35)
+                     (xr + 2.5, yband), (xr + 2.5 + (yband - yif), yif), (xc3 - (yif - yc3), yif), (xc3, yc3)], 0.35)
     # the MCU-PLL lines, drawn in their fixed order (U6 pins 2-5 = U1 pins 13, 12, 11 and R105): west of the MCU's
     # west caps, east to clear the mixer's top pads, down into the mixer body, west under C103/C104 and up into U1;
     # REF_MCU runs on to R105 below the +2V8_SYN loop. Each corner keeps the order (inner line turns first).
-    xs = [xl - 0.8 - 0.4 * (k + 1) for k in range(4)]          # west of the mixer: REF, CLK, DATA, LE
+    xs = [xl - 1.0 - 0.4 * (k + 1) for k in range(4)]          # west of the mixer: REF, CLK, DATA, LE
+    yj7 = max(pcbnew.ToMM(p_.GetBoundingBox().GetBottom()) - OY for p_ in f["RJ7"].Pads() if p_.GetNumber() == "1")
     for k, (net, pin, upin) in enumerate([("REF_MCU", "5", None), ("PLL_CLK", "4", "11"), ("PLL_DATA", "3", "12"),
                                           ("PLL_LE", "2", "13")]):
         x6, y6 = pad_xy(f, "U6", pin)
@@ -936,7 +940,7 @@ def trunks(R):
         ya_ = 24.0 + 0.4 * k                         # run east
         xb_ = xr + 1.6 - 0.4 * k                     # second column, east of the mixer
         yb_ = 34.05 - 0.4 * k                        # in the mixer body
-        yc_ = yb_ + 0.85                             # west of the mixer, under C104
+        yc_ = yj7 + 0.27 + 0.4 * (3 - k)            # west of the mixer, through the gap of RJ7 (under C104)
         pts = [(x6, y6), (xa_, y6), (xa_, ya_), (xb_, ya_), (xb_, yb_), (xs[k], yb_), (xs[k], yc_)]
         if upin:
             xp_, yp_ = pad_xy(f, "U1", upin)
@@ -945,6 +949,18 @@ def trunks(R):
             xp_, yp_ = pad_xy(f, "R105", "2")
             pts += [(xp_, yc_), (xp_, yp_)]
         line(net, pts)
+    # MUXOUT: U1 pin 14 lies inside the PLL lines; it crosses them through the gap of the 1206 jumper RJ7, runs east
+    # between them and the +3.3 V feed through the mixer body, up east of the run and west to MCU pin 12 (PA2); the
+    # router joins U11 to it
+    x14, y14 = pad_xy(f, "U1", "14")
+    xj1, yj1 = pad_xy(f, "RJ7", "1")
+    xj2, yj2 = pad_xy(f, "RJ7", "2")
+    x12, y12 = pad_xy(f, "U6", "12")
+    xm = xl - 0.88
+    xn = xr + 1.6 + 0.43
+    line("MUXOUT_P", [(x14, y14), (x14, yj1), (xj1, yj1)])
+    line("MUXOUT", [(xj2, yj2), (xm, yj2), (xm, 34.55), (xn, 34.55), (xn, 23.0), (x12 - 1.04, 23.0), (x12 - 1.04, y12),
+                    (x12, y12)])
     # +2.8 V SYN round the PLL: pin 15 to pin 10 under the body; from C108 down the west of Y1, through the gap of R105
     # (the MCU's reference resistor) and under pins 9/10 into pin 10. Pins 11-14 stay open to the south and R105's
     # REF_MCU pad lies outside the rail.
