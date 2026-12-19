@@ -37,8 +37,7 @@ gradient check passed. The step:
    is the least shortfall, then the least power from there. Then standard values one capacitor at a time (snap(): nearest to a stocked value first,
    at its nearest stocked value, every other unknown re-optimised, Z still linear in the lengths; the other neighbour too if the conditions are not
    met). Stock: stage 05's small capacitors the values with
-   Murata data (src/em/cap0402/fit.json), C_BLK and C_BYP the E24 list of input_stage.py; CB has one stocked value inside its bounds, 47 pF, and is
-   held there throughout (HELD).
+   Murata data (src/em/cap0402/fit.json); the owner's choice: C3 2.2 pF and C4 1.8 pF, held throughout (HELD), CB, C_BLK and C_BYP 33 or 47 pF.
    Geometry checked again at the step, picture results/lengths_step.png. The step logic is tested on a synthetic 21-port built from the circuit
    models of both stages: test_step.py, test_snap.py, test_shortfall.py.
 4. The step becomes the stored design: both field trims and the capacitor values are rewritten, and results/lengths.json records the start point
@@ -92,11 +91,12 @@ NC = len(CAPS)
 C_START = np.array([nw.SITES[n] for n in CAPS])                                         # the stored design's values (final_stage.field_parts)
 _BOUND = [(net.LO, net.HI, net.NAMES.index(n + "_pF")) for n in CAPS[:5]] + [(inp.LOB, inp.HIB, inp.NB.index(k)) for k in ("Cblk_pF", "Cbyp_pF")]
 C_LO, C_HI = np.array([a[i] for a, b, i in _BOUND]), np.array([b[i] for a, b, i in _BOUND])  # the design programs' bounds [pF]
-# what can be bought: stage 05's small capacitors the fitted Murata values (src/em/cap0402/fit.json, the stocked list output_network_printed.E24S), CB that
-# list too (inside its bounds only 47 pF), the input stage's two the E24 list of input_stage.py; all inside the bounds
-STOCK = {n: [v for v in (nw.FITTED if nw.SITES[n] <= nw.FITTED[-1] else net.E24S if n == "CB" else inp.E24) if lo - 1e-9 <= v <= hi + 1e-9]
-         for n, lo, hi in zip(CAPS, C_LO, C_HI)}
-HELD = {i: STOCK[n][0] for i, n in enumerate(CAPS) if len(STOCK[n]) == 1}           # a capacitor with one stocked value inside its bounds (CB: 47 pF) is held there
+# what can be bought: stage 05's small capacitors the fitted Murata values (src/em/cap0402/fit.json, the stocked list output_network_printed.E24S) inside
+# their bounds
+STOCK = {n: [v for v in nw.FITTED if lo - 1e-9 <= v <= hi + 1e-9] for n, lo, hi in zip(CAPS, C_LO, C_HI) if n in ("CH", "C2")}
+# the owner's choice (19 December 2026): C3 2.2 pF and C4 1.8 pF fixed; every large capacitor (CB, C_BLK, C_BYP) 33 or 47 pF, the copper carries the rest
+STOCK.update(C3=[2.2], C4=[1.8], **{n: [33.0, 47.0] for n in ("CB", "C_BLK", "C_BYP")})
+HELD = {i: STOCK[n][0] for i, n in enumerate(CAPS) if len(STOCK[n]) == 1}           # a capacitor with one value (C3, C4) is held there
 _CI = [nw.PORTS[2:].index(n) for n in CAPS]
 ZC0 = np.array([nw.terms(f * 1e9) for f in FREQ])                                       # the terminations at the stored design, at the 21 frequencies
 I0 = [7 * i for i in range(3)]                                                           # f0 of each channel in FREQ
