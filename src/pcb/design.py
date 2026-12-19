@@ -148,7 +148,7 @@ C("C114", "100p", "RF_FB", "RFINA", S1, note="RFIN A coupling (PRD 01 §3.3)")
 C("C115", "100p", "RFINB", G, S1, note="RFIN B AC ground (PRD 01 §3.3)")
 
 # --- 02 VCO, cascode buffer, LO stage (PRD 02) -----------------------------------------------------------------------
-SAV = "Package_TO_SOT_SMD:SOT-343_SC-70-4"
+SAV = "tx915:SOT-343_SAV541"   # pads 2 and 4 one source lead (jumper pad group)
 part("Q1", "SAV541", "SAV-541+", {"1": "+2V8_VCO", "2": "VCO_S", "3": "VCO_G", "4": "VCO_S"}, SAV, S2,
      mpn="Mini-Circuits SAV-541+", prd="Q1", note="common-drain Colpitts (Clapp)")
 part("L1", "TANK", "6.99n printed", {"1": "VCO_T", "2": G}, "tx915:VCO_TANK_LOOP", S2,
@@ -167,7 +167,7 @@ R("R204", "10k", "VTUNE", "VTUNE_D", S2, prd="R1 (PRD 02)", note="varactor feed"
 C("C205", "0.2p", "VCO_T", G, S2, mpn="Murata GJM1555C1HR20WB01D", prd="C4 (PRD 02)", note="trim, 0-0.5 pF select on test")
 C("C206", "100p", "+2V8_VCO", G, S2, note="Q1 drain decoupling")
 C("C207", "10n", "+2V8_VCO", G, S2, note="Q1 drain decoupling")
-C("C208", "1p", "VCO_S", "Q2A_G", S2, note="tap to the cascode (PRD 02 §2)")
+C("C208", "1p", "VCO_S", "Q2A_G", S2, size="0603", note="tap to the cascode (PRD 02 §2); 0603: +2V8_VCO passes between its pads")
 part("Q2", "SAV541", "SAV-541+", {"1": "Q2A_D", "2": "Q2A_S", "3": "Q2A_G", "4": "Q2A_S"}, SAV, S2,
      mpn="Mini-Circuits SAV-541+", prd="Q2a", note="cascode, common source")
 R("R205", "100k", "+2V8_VCO", "Q2A_G", S2, note="bias (start)")
@@ -182,7 +182,7 @@ C("C210", "100p", "Q2B_G", G, S2, note="common-gate bypass")
 L("L202", "47n", "Q2B_D", "+2V8_VCO", S2, note="drain choke (PRD 02 §3.2)")
 C("C211", "100p", "+2V8_VCO", G, S2, note="cascode decoupling (PRD 02 §3.2)")
 C("C212", "10n", "+2V8_VCO", G, S2, note="cascode decoupling (PRD 02 §3.2)")
-C("C213", "100p", "Q2B_D", "Q2C_G", S2, note="interstage coupling")
+C("C213", "100p", "Q2B_D", "Q2C_G", S2, size="0603", note="interstage coupling; 0603: +2V8_VCO passes between its pads")
 part("Q4", "SAV541", "SAV-541+", {"1": "Q2C_D", "2": "Q2C_S", "3": "Q2C_G", "4": "Q2C_S"}, SAV, S2,
      mpn="Mini-Circuits SAV-541+", prd="Q2c", note="LO stage, saturated")
 R("R210", "100k", "+2V8_VCO", "Q2C_G", S2, note="bias (start, 02-SIM-1)")
@@ -309,14 +309,14 @@ C("C627", "100n", "+5V0_VP", G, S6, note="U15 decoupling")
 # --- 07 MCU (PRD 07); pin assignment proposed by this layout (task 07-DAT-1 is open) ----------------------------------
 MCU = {"1": "+2V8_DIG", "2": "PLL_LE", "3": "PLL_DATA", "4": "PLL_CLK", "5": "REF_MCU", "6": "MUXOUT", "7": "NRST",
        "8": G, "9": "+2V8_DIG", "10": None, "11": None, "12": None,
-       "13": None, "14": "VG_TRIM", "15": "DRV_TRIM", "16": "IDQ_SENSE", "17": "STREAM", "18": "VPA_SENSE",
+       "13": "PA_EN", "14": "VG_TRIM", "15": "DRV_TRIM", "16": "IDQ_SENSE", "17": "STREAM", "18": "VPA_SENSE",
        "19": "VCELL_SENSE", "20": "SMPS_LX", "21": "+2V8_DIG", "22": G, "23": "VDD11", "24": G,
-       "25": "+2V8_DIG", "26": "PA_EN", "27": None, "28": None, "29": "VRM_TRIM", "30": "VRM_EN", "31": "VRM_PG",
+       "25": "+2V8_DIG", "26": None, "27": None, "28": None, "29": "VRM_TRIM", "30": "VRM_EN", "31": "VRM_PG",
        "32": "VRM_MODE", "33": None, "34": "SWDIO", "35": G, "36": "+2V8_DIG",
        "37": "SWCLK", "38": "VID_CS", "39": "VID_CLK", "40": "VID_MISO", "41": "VID_MOSI", "42": "UART_TX",
-       "43": "UART_RX", "44": G, "45": "VID_READY", "46": "VDD11", "47": G, "48": "+2V8_DIG"}
+       "43": "UART_RX", "44": None, "45": "VID_READY", "46": "VDD11", "47": G, "48": "+2V8_DIG"}
 part("U6", "STM32U545CETxQ", "STM32U545CET6Q", MCU, "Package_QFP:LQFP-48_7x7mm_P0.5mm", S7, mpn="ST STM32U545CET6Q",
-     prd="U6", note="pin assignment by this layout (07-DAT-1 open)")
+     prd="U6", note="pin assignment by this layout (07-DAT-1 open); PH3-BOOT0 (pin 44) not connected: option bit nSWBOOT0 = 0 (boot from nBOOT0) is set at the first SWD programming")
 C("C701", "100n", "+2V8_DIG", G, S7, note="VDD pin 25")
 C("C702", "100n", "+2V8_DIG", G, S7, note="VDD pin 36")
 C("C703", "100n", "+2V8_DIG", G, S7, note="VDD pin 48, VBAT pin 1")
@@ -325,11 +325,11 @@ C("C706", "4.7u", "+2V8_DIG", G, S7, size="0603", note="bulk")
 C("C707", "10u", "+2V8_DIG", G, S7, size="0805", note="VDDSMPS (DS14216)")
 L("L701", "2.2u", "SMPS_LX", "VDD11", S7, size="2016", note="SMPS inductor (DS14216), not selected")
 C("C708", "2.2u", "VDD11", G, S7, note="VDD11 pin 23 (DS14216)")
-C("C709", "2.2u", "VDD11", G, S7, note="VDD11 pin 46 (DS14216)")
+C("C709", "2.2u", "VDD11", G, S7, note="VDD11 (DS14216); at L701 with C708, pin 46 is reached under the body")
 C("C710", "100n", "NRST", G, S7, note="reset")
-part("J5", "CONN11", "video MCU, UART, SWD", {"1": "+2V8_DIG", "2": "VID_READY", "3": "UART_RX", "4": "UART_TX",
-                                              "5": "VID_MOSI", "6": "VID_MISO", "7": "VID_CLK", "8": "VID_CS",
-                                              "9": "SWCLK", "10": "SWDIO", "11": G},
+part("J5", "CONN11", "video MCU, UART, SWD", {"1": "+2V8_DIG", "2": G, "3": "VID_READY", "4": "UART_RX",
+                                              "5": "UART_TX", "6": "VID_MOSI", "7": "VID_MISO", "8": "VID_CLK",
+                                              "9": "VID_CS", "10": "SWCLK", "11": "SWDIO"},
      "tx915:PADS_1x11_P1.27mm", S7, note="video MCU SPI (PRD 07 §1.1), test UART (07-HIL) and SWD: wire / pogo pads (no part)")
 
 POWER_FLAGS = ["GND", "V_CELL", "+3V0_RF", "VP_PLL", "V_PA_F", "V_PA", "VDD11", "SMPS_LX"]

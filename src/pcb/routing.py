@@ -31,7 +31,7 @@ EDGE = 0.3                      # copper to board edge
 
 W_DEFAULT = 0.2
 WIDTH = {"V_CELL": 0.8, "V_PA_RAW": 0.5, "V_PA_F": 0.5, "V_PA": 0.5, "VRM_L1": 0.6, "VRM_L2": 0.6, "BUCK_SW": 0.5,
-         "+3V0_BUCK": 0.4, "+3V0_RF": 0.4, "SMPS_LX": 0.4, "VDD11": 0.3, "+2V8_DIG": 0.3, "+2V8_VCO": 0.3,
+         "+3V0_BUCK": 0.4, "+3V0_RF": 0.4, "SMPS_LX": 0.4, "VDD11": 0.3, "+2V8_DIG": 0.3, "+2V8_VCO": 0.2,
          "+2V8_SYN": 0.3, "+5V0_VP": 0.3, "VP_PLL": 0.3, "RF_FB": 0.3}
 TANK_NETS = {"VCO_T", "GND"}
 CORRIDOR_NETS = {"+3V0_RF", "GND"}
@@ -39,13 +39,18 @@ DETOUR = (2.5, 12.0)     # a connection longer than 2.5 x its straight distance 
 FINE = {"U6", "U1"}
 UNDER_BODY = {"U6": {"+2V8_DIG", "VDD11", "GND"}, "U1": {"+2V8_SYN", "GND"},
               # the passage under the mixer body, between its pad rows: the PLL lines, the MCU's reference and the IF
-              "MX1": {"PLL_CLK", "PLL_DATA", "PLL_LE", "MUXOUT", "REF_MCU", "IF"}}   # nets allowed under these ICs
+              "MX1": {"PLL_CLK", "PLL_DATA", "PLL_LE", "MUXOUT", "REF_MCU", "IF"},
+              # nothing between the pad rows of the SAV-541+ (its two source pads are one lead inside)
+              "Q1": set(), "Q2": set(), "Q3": set(), "Q4": set()}   # nets allowed under these ICs
 # nets that cross the LO line between the pads of a bridge part (design.py), and the order in which the rail's
 # pads join its tree (buck output first, then the power region, then the regions reached through a bridge or the
 # corridor)
-BRIDGES = {"C218": {"+5V0_VP", "+3V0_RF"}, "RJ1": {"+3V0_RF", "+5V0_VP"}}
-TREE_ORDER = {"+3V0_RF": ["L604.2", "C618.1", "U5.1", "U5.3", "C621.1", "U14.5", "C611.1", "PA1.4", "U10.5", "C301.1",
-                          "C302.1", "U3.1", "U3.3", "C219.1", "L203.2", "C215.1", "C216.1", "U4.1", "U4.3", "C619.1"]}
+BRIDGES = {"C218": {"+5V0_VP", "+3V0_RF"}, "RJ1": {"+3V0_RF", "+5V0_VP"}, "L701": {"+2V8_DIG"},
+           "C208": {"+2V8_VCO"}, "C213": {"+2V8_VCO"}}
+TREE_ORDER = {"+2V8_VCO": ["U3.5", "C220.1", "R210.1", "R208.1", "R205.1", "R201.1"],
+              "+3V0_RF": ["L604.2", "C618.1", "U5.1", "U5.3", "C621.1", "U14.5", "C611.1", "PA1.4", "U10.5", "C301.1",
+                          "C302.1", "U3.1", "U3.3", "C219.1", "L203.2", "C215.1", "C216.1", "U4.1", "U4.3", "C619.1"],
+              "+5V0_VP": ["U7.5", "C613.1", "C624.1", "U12.5", "C626.1", "U13.5", "C627.1", "U15.5", "R102.1"]}
 
 NX = int(round(pl.BOARD_W / RES)) + 1
 NY = int(round(pl.BOARD_H / RES)) + 1
@@ -242,10 +247,10 @@ class Router:
         return self.tcnt[r]
 
     def rip(self, net):
-        """Remove the routed tracks of a net."""
+        """Remove the routed tracks of a net (drawn copper stays)."""
         keep = []
         for tr in self.tracks.get(net, []):
-            if tr[6] is None and not tr[7]:
+            if not tr[7]:
                 keep.append(tr)
                 continue
             self.b.Remove(tr[5])
@@ -359,7 +364,10 @@ def pad_xy(fps, ref, num):
     raise KeyError((ref, num))
 
 
-GND_VIA_AT = {"L1.2": (0.6, 0.46)}     # fixed via offsets from the pad: the tank's ground end, beside the loop
+GND_VIA_AT = {"L1.2": (0.6, 0.46),      # fixed via offsets from the pad centre: the tank's ground end, beside the loop
+              # MCU ground pins whose neighbours leave no room: under the body (8, 22), outward (24, 35)
+              "U6.8": (1.31, -0.2), "U6.22": (0.0, -2.06), "U6.24": (0.6, 1.2), "U6.35": (1.74, -0.25)}
+GND_PAD_LINK = {"U6.47": "J5.2"}        # ground pin joined by a straight track to a ground pad that has a via
 
 
 def gnd_link(R, fp, pad, x, y):
@@ -414,6 +422,13 @@ def gnd_vias(R):
                 n_ok += 1
                 continue
             key = f"{ref}.{pad.GetNumber()}"
+            if key in GND_PAD_LINK:              # a straight track to the named ground pad
+                tref, tnum = GND_PAD_LINK[key].split(".")
+                tp = [q for q in R.fps[tref].Pads() if q.GetNumber() == tnum][0]
+                tx, ty = B(tp.GetPosition())
+                R.track("GND", x, y, tx, ty, 0.2)
+                n_ok += 1
+                continue
             if key in GND_VIA_AT:
                 vx, vy = x + GND_VIA_AT[key][0], y + GND_VIA_AT[key][1]
                 R.track("GND", x, y, vx, vy, 0.2)
@@ -457,6 +472,15 @@ def gnd_vias(R):
 
 
 # ------------------------------------------------------------------------------------------------------------------
+JUMPER_PADS = {"SOT-343_SAV541": ("2", "4")}    # footprint -> pads joined inside the package (gen_footprints.py)
+
+
+def jumper_group(R, pad_item):
+    """The jumper pad group (pads joined inside the package) a pad belongs to, or None."""
+    g = JUMPER_PADS.get(str(R.fps[pad_item.ref].GetFPID().GetLibItemName()))
+    return g if g and pad_item.shape.GetNumber() in g else None
+
+
 def route_net(R, net, w):
     """Connect every pad of the net, nearest component to the tree first."""
     pads = [it for it in R.items if it.net == net and it.kind == "pad"]
@@ -473,6 +497,18 @@ def route_net(R, net, w):
             new["pads"] += c["pads"]
             comps.remove(c)
         comps.append(new)
+    # pads of one jumper pad group (one lead inside the package) are one component
+    for c in list(comps):
+        if c not in comps:
+            continue
+        for o in list(comps):
+            if o is c or o not in comps:
+                continue
+            if any(p.ref == q.ref and jumper_group(R, p) and jumper_group(R, p) == jumper_group(R, q)
+                   for p in c["pads"] for q in o["pads"]):
+                c["cells"] |= o["cells"]
+                c["pads"] += o["pads"]
+                comps.remove(o)
     # start from the component with the most pads, or as TREE_ORDER says
     order = TREE_ORDER.get(net, [])
 
@@ -482,20 +518,22 @@ def route_net(R, net, w):
         return min(r) if r else len(order)
     comps.sort(key=lambda c: (rank(c), -len(c["pads"])))
     pre = [tr for tr in R.tracks.get(net, []) if not tr[7] and tr[6] is not None]
-    if pre:                                   # a drawn trunk: it and the pads it touches are the tree
-        pc = set()
-        for tr in pre:
-            pc |= set(tr[6].cells(0).tolist())
-        tree = {"cells": pc, "pads": []}
-        for c in list(comps):
-            if c["cells"] & pc:
-                tree["cells"] |= c["cells"]
-                tree["pads"] += c["pads"]
-                comps.remove(c)
-        if not tree["pads"]:
-            tree["pads"] = [min(pads, key=lambda p: 0)]
-    else:
-        tree = comps.pop(0)
+    for tr in pre:                            # drawn copper joins the components it touches
+        tc = set(tr[6].cells(0).tolist())
+        hit = [c for c in comps if c["cells"] & tc]
+        new = {"cells": tc, "pads": []}
+        for c in hit:
+            new["cells"] |= c["cells"]
+            new["pads"] += c["pads"]
+            comps.remove(c)
+        comps.append(new)
+    comps = [c for c in comps if c["pads"]] + [c for c in comps if not c["pads"]]
+    if any(not c["pads"] for c in comps):
+        comps = [c for c in comps if c["pads"]]   # a drawn piece touching no pad is left alone
+    comps.sort(key=lambda c: (rank(c), -len(c["pads"])))
+    if len(comps) < 2:
+        return []
+    tree = comps.pop(0)
     tree_cells = np.fromiter(tree["cells"], np.int64)
     ok = True
     fails = []
@@ -636,18 +674,21 @@ def emit(R, net, w, pts):
         for it in R.items:
             if it.net != net:
                 continue
-            if it.kind == "pad" and it.shape.HitTest(P(x, y)):
+            if it.kind == "pad" and it.shape.HitTest(P(x, y), mm(w / 2 + 0.08)):
                 cx, cy = B(it.shape.GetPosition())
-                if it.shape.HitTest(P(cx, cy)) and pad_link_clear(R, net, w, x, y, cx, cy):
-                    snap = (cx, cy)
-                else:
-                    snap = (x, y)
+                snap = (x, y)
+                # as far towards the pad centre as the clearance allows, and at least inside the pad
+                for f in (1.0, 0.75, 0.5, 0.35, 0.2, 0.1):
+                    qx, qy = x + f * (cx - x), y + f * (cy - y)
+                    if it.shape.HitTest(P(qx, qy)) and pad_link_clear(R, net, w, x, y, qx, qy):
+                        snap = (qx, qy)
+                        break
                 break
         if snap is None:
             for tr in R.tracks.get(net, []):
                 x1, y1, x2, y2, tw, t = tr[:6]
                 px, py, d = project(x, y, x1, y1, x2, y2)
-                if d <= tw / 2 + 1e-6:
+                if d <= tw / 2 + w / 2 + 0.08:
                     snap = (px, py)
                     split(R, net, tr, px, py)
                     break
@@ -747,6 +788,53 @@ def trunks(R):
     pts = [(x0, y0), (x0, e), (e, e), (e, yu4)]
     for (x1, y1), (x2, y2) in zip(pts[:-1], pts[1:]):
         R.track("+3V0_RF", x1, y1, x2, y2, w)
+    # VTUNE: from the loop filter's last resistor along the bottom of the VCO can to the varactor feed R204
+    xa, ya = pad_xy(f, "R108", "2")
+    xb, yb = pad_xy(f, "R204", "1")
+    yl = pl.CAN[3]
+    pts = [(xa, ya), (xa - 0.3, yl), (xb + 0.4, yl), (xb, yl - 0.4), (xb, yb)]
+    for (x1, y1), (x2, y2) in zip(pts[:-1], pts[1:]):
+        R.track("VTUNE", x1, y1, x2, y2, W_DEFAULT)
+
+
+def mcu_power(R):
+    """+2V8_DIG and VDD11 under the MCU body, drawn from the pads' inner ends (DS14216 pin-out, LQFP-48):
+    VDD11 from pin 23 up the middle and along the top to pin 46; +2V8_DIG group A (21, 9, 1, 48) along the bottom
+    and the left; group B (25, 36) along the right. A and B meet outside, under L701 (pin 21 -> C707 -> C701 -> 25)."""
+    f = R.fps
+    fp = f["U6"]
+    inner = {}
+    cx, cy = B(fp.GetPosition())
+    for pad in fp.Pads():
+        x, y = B(pad.GetPosition())
+        sx, sy = pcbnew.ToMM(pad.GetSize(pcbnew.F_Cu).x), pcbnew.ToMM(pad.GetSize(pcbnew.F_Cu).y)
+        if sx > sy:
+            inner[pad.GetNumber()] = (x - math.copysign(sx / 2 - 0.05, x - cx), y)
+        else:
+            inner[pad.GetNumber()] = (x, y - math.copysign(sy / 2 - 0.05, y - cy))
+    w = W_DEFAULT
+    x23, y23 = inner["23"]
+    x21, y21 = inner["21"]
+    x46, y46 = inner["46"]
+    x48, y48 = inner["48"]
+    x1, y1 = inner["1"]
+    x9, y9 = inner["9"]
+    x25, y25 = inner["25"]
+    x36, y36 = inner["36"]
+    xv = x23 + 0.35                       # VDD11 column, right of the pin-22 ground via
+    yt = y46 + 0.5                        # top run
+    xa = x9 + 1.3                         # group A column
+    ys = y21 - 0.45                       # group A bottom run
+    xb = x25 - 0.45                       # group B column
+    runs = [("VDD11", [(x23, y23), (x23, y23 - 0.37), (xv, y23 - 0.72), (xv, yt + 0.45), (xv - 0.45, yt), (x46 + 0.35, yt), (x46, y46 + 0.15), (x46, y46)]),
+            ("+2V8_DIG", [(x21, y21), (x21, ys), (xa + 0.35, ys), (xa, ys - 0.35), (xa, y1 + 0.35), (xa - 0.35, y1), (x1, y1)]),
+            ("+2V8_DIG", [(xa, y9), (x9, y9)]),
+            ("+2V8_DIG", [(x1, y1), (x48, y48)]),
+            ("+2V8_DIG", [(x25, y25), (xb, y25), (xb, y36), (x36, y36)])]
+    for net, pts in runs:
+        for (xa_, ya_), (xb_, yb_) in zip(pts[:-1], pts[1:]):
+            if abs(xa_ - xb_) + abs(ya_ - yb_) > 1e-6:
+                R.track(net, xa_, ya_, xb_, yb_, w)
 
 
 def prune_trunk(R):
@@ -835,7 +923,7 @@ def zones(R):
         ch.SetClosed(True)
         z.Outline().AddOutline(ch)
         z.SetLocalClearance(mm(0.25))
-        z.SetMinThickness(mm(0.2))
+        z.SetMinThickness(mm(0.3))
         z.SetPadConnection(pcbnew.ZONE_CONNECTION_THERMAL)
         z.SetThermalReliefGap(mm(0.25))
         z.SetThermalReliefSpokeWidth(mm(0.3))
@@ -973,6 +1061,7 @@ def run(b, nets, fps, fill=True):
         it = Item("__bridge__", "poly", box)
         R.keep.append((lambda r, it=it: it.cells(round(r, 3)), set(allowed)))
     trunks(R)
+    mcu_power(R)
     lines = rf_lines(R)
     nf = 0
     for net, pts, w in lines:
@@ -990,8 +1079,10 @@ def run(b, nets, fps, fill=True):
         order.append((span, net))
     order.sort()
     rails = ["+3V0_RF", "+5V0_VP", "V_CELL", "V_PA_RAW", "V_PA_F", "V_PA", "+2V8_DIG", "+2V8_SYN", "+2V8_VCO"]
-    seq = [n for sp, n in order if sp < 4.0 and n not in rails] + \
-          [n for sp, n in order if sp >= 4.0 and n not in rails] + [n for n in rails if n in allnets]
+    # local nets, then the power-stage rails (before the long control lines cut through the power region), then the rest
+    early = ["+5V0_VP", "V_CELL", "V_PA_RAW", "V_PA_F", "V_PA"]
+    seq = [n for sp, n in order if sp < 4.0 and n not in rails] + [n for n in early if n in allnets] + \
+          [n for sp, n in order if sp >= 4.0 and n not in rails] + [n for n in rails if n in allnets and n not in early]
     route_all(R, seq)
     prune_trunk(R)
     nc = can(R)

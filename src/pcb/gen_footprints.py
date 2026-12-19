@@ -18,6 +18,9 @@ Sources of the land patterns:
 - PA_BLOCK_15x15: keep-out of the power amplifier (GRF2013 + EPC2038 + printed output network), laid out on its own
   branch; pads only where its interfaces cross its edge.
 - PADS_CELL_2x3mm, PADS_1x11_P1.27mm: wire pads (no part).
+- SOT-343_SAV541: KiCad's SOT-343_SC-70-4 with pads 2 and 4 (both source leads of the SAV-541+) declared a jumper pad
+  group: one lead inside the package, so the board needs no track between them (to be confirmed on the
+  Mini-Circuits outline drawing).
 """
 import json
 import os
@@ -217,7 +220,17 @@ def pads_11():
     f.write()
 
 
+def sav541():
+    src = "/usr/share/kicad/footprints/Package_TO_SOT_SMD.pretty/SOT-343_SC-70-4.kicad_mod"
+    t = open(src).read()
+    t = t.replace('(footprint "SOT-343_SC-70-4"', '(footprint "SOT-343_SAV541"', 1)
+    i = t.index("\n", t.index("(tags "))
+    t = t[:i] + '\n\t(jumper_pad_groups ("2" "4"))' + t[i:]
+    with open(os.path.join(OUT, "SOT-343_SAV541.kicad_mod"), "w") as fh:
+        fh.write(t)
+
+
 if __name__ == "__main__":
-    for g in (tank, mca1, saw, rnm, dgr, pa_block, pads_cell, pads_11):
+    for g in (tank, mca1, saw, rnm, dgr, pa_block, pads_cell, pads_11, sav541):
         g()
     print("footprints written to", OUT)

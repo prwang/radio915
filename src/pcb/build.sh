@@ -11,6 +11,7 @@ python3 gen_schematic.py
 nice -n 19 python3 gen_board.py all
 kicad-cli sch erc --severity-all -o build/erc.rpt tx915_frontend.kicad_sch
 nice -n 19 kicad-cli pcb drc --schematic-parity --severity-all -o build/drc.rpt tx915_frontend.kicad_pcb
+nice -n 19 kicad-cli pcb drc --schematic-parity --severity-all --format json -o build/drc.json tx915_frontend.kicad_pcb
 python3 report.py
 python3 render.py pictures/top_copper_silk.png F.Cu,F.Silkscreen,F.Fab,Edge.Cuts 600
 python3 render.py pictures/l2_ground.png B.Cu,Edge.Cuts 150

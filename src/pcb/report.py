@@ -69,5 +69,30 @@ def main():
                   f"{'/'.join(sorted(own))} over {', '.join(sorted(crossing))}")
 
 
+def open_by_stage():
+    """The DRC's unconnected items (build/drc.json), by the stages of the two parts they join."""
+    import json
+    import re
+    path = os.path.join(HERE, "build", "drc.json")
+    if not os.path.exists(path):
+        return
+    stage = {p["ref"]: p["stage"][:2] for p in design.PARTS}
+    d = json.load(open(path))
+    pairs = collections.defaultdict(list)
+    for v in d.get("unconnected_items", []):
+        refs = []
+        for it in v["items"]:
+            m = re.search(r"of (\S+) on", it["description"])
+            refs.append(m.group(1) if m else "track")
+        net = re.search(r"\[([^\]]+)\]", v["items"][0]["description"]).group(1)
+        st = sorted({stage.get(r, "tr") for r in refs})
+        pairs["within " + st[0] if len(st) == 1 else "between " + "/".join(st)].append(f"{net} {'-'.join(refs)}")
+    n_in = sum(len(v) for k, v in pairs.items() if k.startswith("within"))
+    print(f"open connections: {sum(len(v) for v in pairs.values())}, within one stage {n_in}")
+    for k in sorted(pairs):
+        print(f"  {k} ({len(pairs[k])}): " + "; ".join(pairs[k]))
+
+
 if __name__ == "__main__":
     main()
+    open_by_stage()

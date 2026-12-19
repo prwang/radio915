@@ -59,7 +59,10 @@
         "lib_footprint_mismatch": "ignore",
         "footprint_symbol_mismatch": "error",
         "text_height": "warning",
-        "text_thickness": "warning"
+        "text_thickness": "warning",
+        "track_dangling": "error",
+        "via_dangling": "error",
+        "isolated_copper": "error"
       }
     }
   },
