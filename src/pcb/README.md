@@ -4,8 +4,8 @@ One board, all parts on the top side, signal copper on L1 only, L2 a solid groun
 KiCad 10.0.9. The project is generated: `design.py` (parts, pins and nets, named as in the PRDs) and `placement.py` are
 the sources; `build.sh` makes the schematic, the board and the checks from them.
 
-**Status (19 December 2026, BACKLOG #6, owner's narrow floor plan): the stage blocks are rigid routed units; 33 open
-connections (8 inside stage 06's bottom band, none inside the units), DRC 0 errors, parity 0, ERC 0 errors.**
+**Status (19 December 2026, BACKLOG #6, owner's narrow floor plan): the stage blocks are rigid routed units, J1 inside
+the PA block; 32 open connections (12 inside stage 06's bottom band, none inside the units), DRC 0 errors, parity 0, ERC 0.**
 The links between the units are not finished; what is left is under "Open connections" below.
 
 ## Files
@@ -32,11 +32,12 @@ Build: `./build.sh` (about 3 minutes). It needs `~/opt/ngsolve-venv` for the foo
   Net classes: Default 0.2 mm, PWR 0.4 mm, RF 2.08 mm. Router widths per net in `routing.py`.
 - Drawn RF copper: 2.08 mm (50 ohm) on RF_MIX, the LO drop out of the can and the antenna line; 1.2 mm into C218 and
   between C218 and RJ1; 0.76 mm into the mixer's LO pin; 0.6 mm at the SAW pads and from FL2 to the PA block; 1.0 mm
-  from the PA block's output pad and into J1, 2.08 mm (50 ohm) down the block's east side.
-- Antenna connector: **U.FL** (Hirose U.FL-R-SMT-1(10)), J1 in the bottom-right corner below the PA block's output; the
-  antenna line is a 2.08 mm (50 ohm) microstrip down the block's east side, 0.02 mm outside its keep-out and 0.31 mm from
-  the board edge. For it the mixer/IF unit sits 23.4 mm west and 0.15 mm up of its first-layout place and the PA block
-  centre at x = 43.19 mm (its west courtyard edge 0.01 mm from U10's).
+  none on the antenna (J1 is inside the PA block).
+- Antenna connector: **U.FL** (Hirose U.FL-R-SMT-1(10)), J1, **part of the PA block** (owner, 19 December 2026: "the PA
+  itself has the J1"): it sits inside the block at its output, its signal pad on the block's output pad 2 (moved to
+  (+5.5, 0) of the block centre), so no antenna line runs on the front-end board. The block's keep-out has a notch there for
+  J1's ground pads and vias; a DRC rule (`tx915_frontend.kicad_dru`, written by `gen_schematic.py`) lets J1's courtyard
+  lie inside the block's. The PA block's centre is at x = 44.35 mm, its east courtyard edge 0.05 mm from the board edge.
 
 ### Area per stage (bounding box of the courtyards / sum of the courtyards, `report.py`)
 
@@ -63,7 +64,7 @@ The owner's floor plan (`floorplan_owner.webp`, 19 December 2026), made in `plac
   (unchanged, "keep 3.3 here only"); the cell pads J3 at the right edge below it with the cell-voltage divider;
 - middle: mixer MX1, IF modulator U10 and the gate buffer U12 between the MCU and the PA block; SAWs FL1, FL2 on the RF
   line (y = 39.4 mm);
-- bottom right: the PA block keep-out (15 x 15 mm, centre (44.0, 37.4)), its DC pads on its top edge (VG_FINAL, DRV_TRIM, +3.3 V RF), V_PA
+- bottom right: the PA block keep-out (15 x 15 mm, centre (44.35, 37.4), J1 inside it at its output), its DC pads on its top edge (VG_FINAL, DRV_TRIM, +3.3 V RF), V_PA
   on its bottom edge; J1 below its output;
 - bottom middle ("+8.6 supply"): the V_PA converter U9 with L601 and its capacitors, the clamp D2, and under the PA
   block the V_PA filter L602/C610, the shunt R609/R610, the current sense U14, the V_PA divider and the VP LDO U7.
@@ -115,7 +116,7 @@ the mixer and IF modulator (03, without C301/C302, which carry no internal coppe
 +3.3 V converter U2 with its filter (06) are units. Each takes its footprints and the tracks of its internal nets (all
 pads on the unit) from the last build in which every stage was routed inside, commit 35890e7 (`units/copper_35890e7.json`,
 written by `extract_units.py`), under one rotation and translation: VCO a quarter turn clockwise, PLL a quarter turn
-anticlockwise, mixer/IF 23.4 mm west and 0.15 mm up, MCU and U2 22.6 mm west and 0.2 mm down. `placement.py` takes their positions from
+anticlockwise, mixer/IF 22.24 mm west and 0.15 mm up, MCU and U2 22.6 mm west and 0.2 mm down. `placement.py` takes their positions from
 `units.py`; `routing.lay_units()` lays their copper before anything else (as drawn copper, never ripped) and checks that
 every internal net is one piece with its pads: 46 nets, none broken. The router then routes only the rest.
 
@@ -154,7 +155,7 @@ The west and south-west pins take the lines that cross the RF chain through RJ1 
 
 ## Checks (`build/drc.rpt`, `build/drc.json`, `build/erc.rpt`)
 
-- DRC with schematic parity: **0 errors**; 33 unconnected items; parity 0. Warnings: 166 silkscreen over copper,
+- DRC with schematic parity: **0 errors**; 32 unconnected items; parity 0. Warnings: 166 silkscreen over copper,
   1 connection width.
 - ERC: 0 errors, 1 warning: U6 pin 44 (BOOT0) tied to ground, which has a power flag.
 
@@ -173,31 +174,31 @@ library `tx915.pretty`, made by `gen_footprints.py`:
 | PA_BLOCK_15x15 | PA keep-out | this layout: pads where the PA's interfaces cross its edge |
 | PADS_CELL_2x3mm, PADS_1x11_P1.27mm | cell pads J3, J5 | wire / pogo pads, no part |
 
-## Open connections (33; 8 inside stage 06, none inside the units)
+## Open connections (32; 12 inside stage 06, none inside the units)
 
 `report.py` (DRC ratsnest pairs; "tr" = a track of the net):
 
 | Stages | Open connections |
 |---|---|
 | 01 / 06 | +5V0_VP (RJ3-R102) |
-| 01 / 07 | PLL_LE, PLL_DATA, PLL_CLK, MUXOUT (U1-U6), REF_MCU (R105-U6) |
+| 01 / 07 | PLL_DATA, PLL_CLK, MUXOUT (U1-U6), REF_MCU (R105-U6) |
 | 02 / tr | +3V3_RF to U3 |
 | 03 / 07 | STREAM (U6-U10) |
 | 03 / tr | GND at U10 |
-| 06 / 07 | VRM_TRIM, VRM_EN, VRM_PG (x2), IDQ_SENSE, VG_TRIM, VCELL_SENSE |
-| 06 / tr | V_CELL, +2V8_SYN, V_PA_RAW, V_PA_F (x3), +5V0_VPB, VRM_FB |
-| 07 / tr | VPA_SENSE |
-| inside 06 | +3V3_RF (U4-RJ5), V_PA_RAW, V_PA_F, +5V0_VP, VAUX, VRM_FB |
+| 06 / 07 | VG_TRIM, VRM_TRIM, VRM_EN, VRM_PG (x2), IDQ_SENSE, VPA_SENSE |
+| 06 / tr | +2V8_SYN, V_PA_F, V_CELL, VRM_FB |
+| 07 / tr | VCELL_SENSE |
+| inside 06 | +3V3_RF (U4-RJ5), V_PA_F (x3), +5V0_VPB, V_PA_RAW (x3), VRM_FB, VAUX |
 | inside tr | +3V3_RF (x2) |
 
-**Why the MCU-PLL lines and the mixer-body lines are still open (topological):** U1's digital pins 11-14 face east;
-between them and the mixer the only way in is the strip between the PLL unit's east parts (C103/C104, x = 15.4 mm) and
-the mixer's west pads (x = 16.68 mm): 1.28 mm. The lines to U1 (PLL_LE, PLL_DATA, PLL_CLK after RJ1, the rest of the way
-blocked by the PLL unit's own VP and +2V8_SYN copper) and the lines leaving the mixer body westwards (REF_MCU, MUXOUT,
-VRM_EN, VRM_TRIM, VRM_PG, IDQ_SENSE, VPA_SENSE) need that strip together: 10 lines, 3.8 mm. The strip cannot grow inside
-52 mm: west of the PLL are the two edge lanes, east of the mixer/IF unit the PA block, whose 50 ohm antenna line now fixes
-its place. Ways out for the owner: the board 2.5 mm wider, the PA keep-out 2.5 mm narrower, or the edge lanes taken off
-the left edge.
+**Why most MCU-PLL lines and the mixer-body lines are still open (topological):** U1's digital pins 11-14 face east;
+the lines to them (PLL_LE, PLL_DATA, PLL_CLK after RJ1; the PLL unit's own VP and +2V8_SYN copper closes every other
+way) and the lines leaving the mixer body westwards (REF_MCU, MUXOUT, VRM_EN, VRM_TRIM, VRM_PG, IDQ_SENSE, VPA_SENSE)
+share the strip between the PLL unit's east parts (C103/C104, x = 15.4 mm) and the mixer's west pads (x = 17.84 mm).
+With J1 inside the PA block and the block moved 1.16 mm east, the mixer/IF unit moved east with it and the strip is
+2.44 mm: 6 lines; the 10 lines need 3.8 mm (PLL_LE is routed through it now). The strip cannot grow further inside
+52 mm: the PA block is at the board edge, the edge lanes are west of the PLL. Ways out for the owner: the board about
+1.4 mm wider, the PA keep-out about 1.4 mm narrower, or the edge lanes taken off the left edge.
 
 What is left (planned, not yet built):
 

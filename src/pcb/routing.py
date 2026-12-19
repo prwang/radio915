@@ -823,17 +823,11 @@ def rf_lines(R):
     xi2, yi2 = pad_xy(f, "FL2", "1")
     xo2, yo2 = pad_xy(f, "FL2", "3")
     xpa, ypa = pad_xy(f, "PA1", "1")
-    xpo, ypo = pad_xy(f, "PA1", "2")
-    xj, yj = pad_xy(f, "J1", "1")
     y = pl.Y_RF
     lines += [("RF_MIX", [(x5, y5), (x5, y)], 0.76), ("RF_MIX", [(x5 + 0.66, y), (xi1 - 2.3, y)], W50),
               ("RF_MIX", [(xi1 - 2.3, y), (xi1 - 0.6, yi1), (xi1, yi1)], 0.6)]
     lines += [("SAW_MID", [(xo1, yo1), (xo1 + 0.6, yo1), (xi2 - 0.6, yi2), (xi2, yi2)], 0.6)]
     lines += [("SAW_OUT", [(xo2, yo2), (xo2 + 0.5, yo2), (xpa - 0.5, ypa), (xpa, ypa)], 0.6)]
-    # antenna: from the PA block's output pad along its east side (outside the keep-out) down to J1
-    xc = pl.PA_C[0] + 6.4 + 0.02 + W50 / 2           # 50 ohm (2.08 mm) between the keep-out and the board edge
-    lines += [("ANT", [(xpo, ypo), (xc, ypo)], 1.0), ("ANT", [(xc, ypo), (xc, yj - 1.3)], W50),
-              ("ANT", [(xc, yj - 1.3), (xj, yj - 0.2), (xj, yj)], 1.0)]
     # LO line: L204 down out of the can, east along its bottom: C218 (DC block) -> RJ1 -> mixer LO pin 10; 1.2 mm
     # between the bridge parts, whose pad gaps other nets pass through (track ends 0.15 mm outward of the pad centres)
     xl, yl = pad_xy(f, "L204", "2")
@@ -846,7 +840,7 @@ def rf_lines(R):
               ("LO_M", [(xl, yg), lf(cA)], 1.2),
               ("LO_OUT", [rt(cB), lf(j1A)], 1.2), ("LO_MX", [rt(j1B), (x10, j1B[1]), (x10, y10)], 0.76)]
     xt, yt = pad_xy(f, "R213", "1")                  # the PLL tap off the LO line
-    lines += [("LO_OUT", [(xt, yt), (xt, yg)], 0.3)]
+    lines += [("LO_OUT", [(xt, yt), (cB[0], cB[1] + 0.6)], 0.3)]   # into C218's output pad
     for net, pts, w in lines:
         R.rf_nets.add(net)
         for (x1, y1), (x2, y2) in zip(pts[:-1], pts[1:]):

@@ -152,7 +152,7 @@ def rnm():
 
 PA_PADS = {  # number: (x, y, w, h) on the edges of the 15 x 15 mm block, centre at the origin
     "1": (-7.0, 0.0, 1.0, 2.08),     # RF in from FL2, left edge on the centre line
-    "2": (7.0, 0.0, 1.0, 2.08),      # 50 ohm RF out to the antenna, right edge on the centre line
+    "2": (5.5, 0.0, 1.0, 1.0),       # RF out at the load: J1's signal pad sits on it (J1 is part of the block)
     "3": (0.5, 7.0, 2.0, 1.0),       # V_PA, bottom edge: the end of the +8.6 V supply chain
     "4": (-2.5, -7.0, 1.0, 1.0),     # +3.3 V RF, top edge
     "5": (-5.5, -7.0, 1.0, 1.0),     # VG_FINAL, top edge, west of the others
@@ -176,7 +176,8 @@ def pa_block():
                    '(connect_pads (clearance 0)) (min_thickness 0.25) '
                    '(keepout (tracks not_allowed) (vias not_allowed) (pads allowed) (copperpour not_allowed) (footprints allowed)) '
                    '(fill (thermal_gap 0.5) (thermal_bridge_width 0.5)) '
-                   '(polygon (pts (xy -6.4 -6.4) (xy 6.4 -6.4) (xy 6.4 6.4) (xy -6.4 6.4))))')
+                   '(polygon (pts (xy -6.4 -6.4) (xy 6.4 -6.4) (xy 6.4 -3.0) (xy 2.4 -3.0) (xy 2.4 3.0) (xy 6.4 3.0) (xy 6.4 6.4) '
+                   '(xy -6.4 6.4))))')   # notch at the output: J1 and its ground vias
     f.write()
 
 

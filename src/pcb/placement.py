@@ -19,7 +19,7 @@ BOARD_W, BOARD_H = 52.0, 53.0
 
 Y_RF = 39.4                      # centre line of the mixer output and the SAWs (the PA block sits 2 mm higher)
 MX = (20.4, 34.2)                # mixer centre: LO pin 10 at (x - 2.54, y - 2.855), RF pin 5 at (x + 2.54, y + 2.855)
-PA_C = (43.19, 37.4)              # PA block centre (15 x 15 mm)
+PA_C = (44.35, 37.4)              # PA block centre (15 x 15 mm)
 CAN = (2.0, 1.9, 17.0, 28.7)    # VCO shield can outline (x0, y0, x1, y1)
 
 PLACE = {
@@ -29,10 +29,10 @@ PLACE = {
     "FL1": (28.0, 39.1, 0),
     "FL2": (33.2, 39.1, 0),
     "PA1": (PA_C[0], PA_C[1], 0),
-    "J1": (49.3, 50.3, 270),
-    "C218": (7.6, 31.6, 0),
-    "R213": (8.78, 33.96, 270),
-    "RJ1": (12.4, 31.6, 0),
+    "J1": (PA_C[0] + 5.5 - 1.52, PA_C[1], 180),
+    "C218": (8.76, 31.6, 0),
+    "R213": (8.79, 33.89, 270),
+    "RJ1": (13.56, 31.6, 0),
     # --- IF modulator: right of the mixer, above the RF line -----------------------------------------------------------
     # --- VCO can (stage 02), left column top, turned a quarter clockwise: tank at the top, LO stage at the bottom ------
     # --- PLL, loop filter and reference (stage 01) with the PLL's LDO, left column below the LO line, turned a quarter anticlockwise 
