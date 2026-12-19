@@ -1,6 +1,6 @@
 EPC2038 class F output network, all inductors printed. R_L = 48.0 ohm, C_OUT = 3.84 pF. 17 variables: 12 printed dimensions (continuous), 5 capacitors (standard values).
 Start point: CH 3, lH 3.22, l1 3.9, C2 1.8, l2 0.48, C3 2.2, l3 1.16, CB 47, LF 4.56, L2 4.12, L3 5.57, C4 2.2, l4 4.86, wF 0.58, w2 0.21, w3 0.24, w1 0.51
-Model compiled in 1.8 s (automatic differentiation: exact gradient of the loss, exact Jacobian of 26 conditions).
+Model compiled in 1.7 s (automatic differentiation: exact gradient of the loss, exact Jacobian of 26 conditions).
 Optimiser budget for the whole run: 45 s.
 
 Iteration 1: calibration of the loops (kL, kR, kC, lead length mm): LF 0.760 0.847 1.000 2.200; L2 0.681 0.922 1.000 2.255; L3 0.732 0.929 1.000 2.270
@@ -13,7 +13,7 @@ Iteration 1: calibration of the loops (kL, kR, kC, lead length mm): LF 0.760 0.8
   largest change of a calibration factor 4.9 %; conditions with the solved loops: not met
 
 Iteration 2: calibration of the loops (kL, kR, kC, lead length mm): LF 0.755 0.835 1.000 2.200; L2 0.648 0.892 1.000 2.290; L3 0.750 0.900 1.000 2.354
-  optimiser time this iteration 0.0 s; used so far 0.3 s of 45 s in 10 calls
+  optimiser time this iteration 0.1 s; used so far 0.3 s of 45 s in 10 calls
   LF drawn and solved: trace 0.687 mm, loop side 2.77 mm, L 4.28 nH, R 0.112 ohm, Q 220 smooth / 184 rough, stray 0.68 pF
   L2 drawn and solved: trace 0.277 mm, loop side 1.55 mm, L 3.18 nH, R 0.150 ohm, Q 122 smooth / 102 rough, stray 0.30 pF
   L3 drawn and solved: trace 0.414 mm, loop side 3.36 mm, L 6.15 nH, R 0.209 ohm, Q 169 smooth / 141 rough, stray 0.65 pF
@@ -39,10 +39,10 @@ Final design, evaluated with the field-solved loops:
     series resonance of each capacitor branch: CH 2.01 f0, C2 4.75 f0, C3 3.13 f0, C4 2.80 f0
     loss by element at 915 MHz [dB]: CH 0.022, LF 0.047, T1 0.018, C2 0.002, L2 0.024, CB 0.017, C3 0.005, L3 0.045, C4 0.007
     all conditions met: True
-As drawn, with the field trim: lH_mm 3.206, l1_mm 5.839, l2_mm 0.300, l3_mm 1.786, l4_mm 2.543; loop heights LF 2.758, L2 1.537, L3 3.383 mm
+As drawn, with the field trim: lH_mm 3.640, l1_mm 4.004, l2_mm 0.300, l3_mm 0.301, l4_mm 2.356; loop heights LF 2.069, L2 1.255, L3 3.706 mm
 
 Layout: clearance check at 0.1524 mm, 29 shapes and three inductors segment by segment: no violation
-  stage outline as drawn 11.90 x 10.92 mm: inside 12 x 12 mm
+  stage outline as drawn 11.90 x 10.67 mm: inside 12 x 12 mm
 
 Tolerance run, 2000 samples: reported for information, not a design constraint (src/CLAUDE.md rule 4):
     reflection 2.5 %     0.02   median     0.03   97.5 %     0.05 
@@ -64,6 +64,6 @@ Tolerance run, 2000 samples: reported for information, not a design constraint (
 Network loss 0.192 dB with rough copper on the loops; the efficiency budget allows 0.25 dB (efficiency_budget.py).
 |Z(3f)| at the die 240 ohm: final_stage_drive.py reads it from results/output_network_printed.json.
 
-Whole run: 12 s.
+Whole run: 11 s.
 
 RESULT: PASS: conditions met, no clearance violation, inside the outline

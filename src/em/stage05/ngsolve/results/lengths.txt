@@ -1,65 +1,65 @@
-Start point (mm, against the network program; the stored field trim): CH -0.215, T1 +0.010, C2 -0.155, C3 +0.125, C4 +0.785, LF height +0.420, L2 height +0.520, L3 height -0.105
-Mesh adapted at the start point: 179838 tetrahedra, 3400821 unknowns, order 3; frequencies 0.915, 1.830, 2.745, 3.660, 4.575, 5.490, 6.405 GHz
-Solution, 8 ports at 7 frequencies (assembly, ordering, 7 factorisations): 123 s
-Adjoint gradient, dZ of 8 x 8 ports at 7 frequencies: one unknown 5.0 s, all 8 31.2 s (3.9 s an unknown, no solution; one more solution would cost 123 s)
+Start point (mm, against the network program; the stored field trim): CH +0.434, T1 -1.835, C2 +0.000, C3 -1.486, C4 -0.187, LF height -0.688, L2 height -0.282, L3 height +0.323
+Mesh adapted at the start point: 115942 tetrahedra, 2202507 unknowns, order 3; frequencies 0.915, 1.830, 2.745, 3.660, 4.575, 5.490, 6.405, 0.902, 1.804, 2.706, 3.608, 4.510, 5.412, 6.314, 0.928, 1.856, 2.784, 3.712, 4.640, 5.568, 6.496 GHz
+Solution, 8 ports at the 7 frequencies of one channel (assembly, ordering, 7 factorisations): 67 s
+Adjoint gradient, dZ of 8 x 8 ports at the 7 frequencies of one channel: one unknown 4.1 s, all 8 19.6 s (2.5 s an unknown, no solution; one more solution would cost 67 s)
 
 Gradient check at 1.83 GHz, the mesh moved by +0.001 and -0.001 mm for each unknown: largest error of dZ against its size
-  CH: 3.7e-07
-  T1: 9.6e-04
-  C2: 1.4e-06
-  C3: 9.9e-07
-  C4: 7.1e-04
-  LF height: 1.0e-06
-  L2 height: 4.5e-06
-  L3 height: 1.9e-05
+  CH: 7.2e-08
+  T1: 7.1e-08
+  C2: 1.8e-07
+  C3: 1.6e-07
+  C4: 4.1e-04
+  LF height: 5.7e-08
+  L2 height: 3.6e-06
+  L3 height: 1.6e-05
 GRADIENT CHECK PASS
 
 Effect of +0.1 mm on each unknown alone, from the gradient
-  CH: reflection +0.00318  Z2f +0.903  Z3f -27.1  loss +0.000422  2f -3.93  3f +0.321  4f -0.275  5f +0.113  6f +0.0927  7f +0.101
-  T1: reflection -0.00192  Z2f +0.00885  Z3f -101  loss +0.000762  2f +0.285  3f -0.886  4f -0.235  5f -0.183  6f -0.127  7f -0.253
-  C2: reflection +0.000355  Z2f +0.00676  Z3f -120  loss -3.97e-06  2f +0.252  3f +4.3  4f -11.4  5f +1.79  6f +1.2  7f +1.46
-  C3: reflection -0.000833  Z2f +0.0385  Z3f -9.46  loss +0.000137  2f -4.45  3f +11.5  4f +1.72  5f +0.259  6f +0.426  7f +0.715
-  C4: reflection -0.000892  Z2f +0.00563  Z3f -0.00535  loss +0.00116  2f +7.13  3f +0.913  4f +0.0799  5f -0.0186  6f -0.0395  7f -0.067
-  LF height: reflection +0.0133  Z2f +0.00131  Z3f -4.66  loss -0.0017  2f +0.0357  3f -0.0217  4f +0.217  5f -0.0623  6f -0.1  7f -2.69
-  L2 height: reflection +0.00396  Z2f +0.0483  Z3f -21.7  loss +0.00271  2f -0.838  3f -0.962  4f -0.344  5f -0.0302  6f +0.0531  7f +0.322
-  L3 height: reflection +0.00958  Z2f +0.014  Z3f -0.0586  loss +0.000702  2f -1.69  3f -0.915  4f +0.0568  5f +0.0392  6f +0.125  7f +0.286
+  CH: reflection +0.000493  Z2f +0.961  Z3f -0.567  loss +0.000386  2f -2.1  3f -0.17  4f +0.053  5f +0.104  6f +0.0824  7f +0.0825
+  T1: reflection +0.00072  Z2f +0.0115  Z3f -0.0677  loss +1.26e-05  2f +0.153  3f +0.0594  4f -0.198  5f -0.0423  6f -0.0363  7f -0.0266
+  C2: reflection +0.000281  Z2f +0.00498  Z3f -1.08  loss -4.14e-06  2f +0.104  3f +0.397  4f -0.651  5f +1.46  6f +1.13  7f +0.985
+  C3: reflection +0.000571  Z2f +0.0135  Z3f -0.385  loss -8.14e-06  2f +0.282  3f -1.07  4f -2.08  5f +0.163  6f +0.687  7f +0.491
+  C4: reflection +6.49e-05  Z2f +0.00793  Z3f -0.0143  loss +0.000214  2f -0.0765  3f +4.95  4f +0.499  5f +0.122  6f -0.00301  7f -0.0698
+  LF height: reflection +0.00318  Z2f +0.00612  Z3f -0.172  loss -0.00334  2f +0.0043  3f +0.0273  4f -0.0105  5f -0.0255  6f -0.0181  7f +0.0583
+  L2 height: reflection -0.00451  Z2f +0.021  Z3f -0.885  loss +0.00154  2f +0.244  3f -0.163  4f -0.468  5f +0.0735  6f +0.14  7f -0.0953
+  L3 height: reflection -0.00648  Z2f +0.0204  Z3f -0.0275  loss +0.00157  2f +0.162  3f -0.0872  4f -0.0419  5f +0.2  6f +0.398  7f -0.246
 
 Range of each unknown (mm, change from the start point), and what ends it
-  CH: -2.105 (clearance or outline) to +0.246 (clearance or outline)
-  T1: -1.566 (tuning bound) to +0.089 (clearance or outline)
-  C2: -0.028 (tuning bound) to +2.155 (tuning bound)
-  C3: -0.984 (tuning bound) to +1.875 (tuning bound)
-  C4: -5.347 (tuning bound) to +0.246 (clearance or outline)
-  LF height: -1.297 (tuning bound) to +0.966 (clearance or outline)
-  L2 height: -1.240 (tuning bound) to +1.269 (clearance or outline)
-  L3 height: -1.262 (tuning bound) to +1.162 (clearance or outline)
+  CH: -2.738 (clearance or outline) to +1.330 (clearance or outline)
+  T1: +0.000 (clearance or outline) to +3.835 (tuning bound)
+  C2: -0.000 (tuning bound) to +2.000 (tuning bound)
+  C3: -0.001 (tuning bound) to +3.486 (tuning bound)
+  C4: -2.056 (tuning bound) to +2.187 (tuning bound)
+  LF height: -0.000 (tuning bound) to +1.331 (clearance or outline)
+  L2 height: -0.000 (tuning bound) to +4.039 (clearance or outline)
+  L3 height: -2.177 (tuning bound) to +1.451 (clearance or outline)
 
-Step without bounds (mm): CH +0.004, T1 -0.000, C2 -0.000, C3 +0.005, C4 -0.015, LF height -0.000, L2 height +0.001, L3 height +0.002; predicted violation 0.000 (linear model, far from the design an extrapolation)
-Step taken, inside the ranges (mm): CH +0.004, T1 -0.000, C2 -0.000, C3 +0.005, C4 -0.015, LF height -0.000, L2 height +0.001, L3 height +0.002; at the end of its range: none
-Geometry at the step: clearance at 0.1524 mm no violation; outline 11.91 x 11.74 mm inside 12 x 12 mm
+Step without bounds (mm): CH -0.142, T1 -0.214, C2 -0.515, C3 +0.453, C4 +0.071, LF height -0.247, L2 height -1.101, L3 height +0.307; predicted violation 8.496 (linear model, far from the design an extrapolation)
+Step taken, inside the ranges (mm): CH +0.002, T1 +0.000, C2 +0.000, C3 -0.001, C4 +0.001, LF height -0.000, L2 height -0.000, L3 height +0.022; at the end of its range: T1, C2, C3, LF height, L2 height
+Geometry at the step: clearance at 0.1524 mm no violation; outline 11.90 x 10.67 mm inside 12 x 12 mm
 Picture: results/lengths_step.png
 
-Same mesh moved by 0.89 of the step (the most it can follow with every element keeping half its volume; smallest ratio 0.50)
+Same mesh moved by 0.80 of the step (the most it can follow with every element keeping half its volume; smallest ratio 0.50)
 Mesh built and adapted after the step (em.py's adaption):
-  176389 tetrahedra, 3336990 unknowns
+  174319 tetrahedra, 3301137 unknowns
 
 Conditions (reflection at the die, |Z| at 2f and 3f in ohm, loss dB, harmonics at the load dBc) and the sum of squared violations
                                      reflection        Z2f        Z3f       loss         2f         3f         4f         5f         6f         7f  violation
-  start point                            0.0273      2.663      327.5     0.2393     -68.11     -71.41      -86.1     -75.38     -78.54     -61.13      0.396
-  0.89 of the step, predicted           0.02773      2.699      326.8     0.2392     -70.04     -72.06     -86.01     -75.37     -78.51     -61.08      0.000
-  0.89 of the step, moved mesh          0.02773      2.699      326.8     0.2392     -70.04     -72.06     -86.01     -75.37     -78.51     -61.08      0.000
-  step, predicted                       0.02778      2.704      326.7     0.2392      -70.3     -72.11        -86     -75.36     -78.51     -61.07      0.000
-  step, mesh built and adapted           0.0276      2.704      326.3     0.2391      -69.8     -72.07     -86.05     -75.34     -78.48     -60.63      0.004
-  step without bounds, predicted        0.02778      2.704      326.7     0.2392      -70.3     -72.11        -86     -75.36     -78.51     -61.07      0.000
-  limit                                    0.03      4.802      240.1       0.25        -70        -70        -70        -70        -70        -55
+  start point                           0.09135      9.406      21.95      0.202      -28.7     -70.31      -71.1     -75.26     -75.53      -61.1     13.394
+  0.80 of the step, predicted           0.09019      9.421      21.94     0.2022      -28.7     -70.29      -71.1     -75.23     -75.46     -61.15     13.393
+  0.80 of the step, moved mesh          0.09019      9.421      21.94     0.2022      -28.7     -70.29      -71.1     -75.23     -75.46     -61.15     13.393
+  step, predicted                        0.0899      9.424      21.94     0.2023     -28.69     -70.29      -71.1     -75.22     -75.44     -61.16     13.392
+  step, mesh built and adapted          0.08921      9.445       21.9     0.2012     -28.71     -70.25     -71.14     -75.24     -75.46     -61.16     13.405
+  step without bounds, predicted         0.1115      8.016      37.12     0.2006     -28.92      -70.3     -69.93     -70.67     -86.07      -64.8      8.496
+  limit                                    0.03      4.802      240.1       0.25        -30        -70        -70        -70        -70        -55
 
 Squared violations by condition (1 = clearly wrong: reflection 0.1 over, |Z(2f)| 10 % over, |Z(3f)| a factor 2 short, a harmonic 3 dB over, loss 0.05 dB over)
                                      reflection        Z2f        Z3f         2f         3f         4f         5f         6f         7f       loss
-  start point                             0.000      0.000      0.000      0.396      0.000      0.000      0.000      0.000      0.000      0.000
-  step, predicted                         0.000      0.000      0.000      0.000      0.000      0.000      0.000      0.000      0.000      0.000
-  step, mesh built and adapted            0.000      0.000      0.000      0.004      0.000      0.000      0.000      0.000      0.000      0.000
-  step without bounds, predicted          0.000      0.000      0.000      0.000      0.000      0.000      0.000      0.000      0.000      0.000
+  start point                             0.376      0.919     11.912      0.188      0.000      0.000      0.000      0.000      0.000      0.000
+  step, predicted                         0.359      0.926     11.918      0.189      0.000      0.000      0.000      0.000      0.000      0.000
+  step, mesh built and adapted            0.351      0.934     11.936      0.184      0.000      0.000      0.000      0.000      0.000      0.000
+  step without bounds, predicted          0.665      0.448      7.255      0.128      0.000      0.001      0.000      0.000      0.000      0.000
 
-ADOPTED: the step is the stored design now (data/stage05_field_trim.json)
+NOT ADOPTED: the solved step is not better than the start point
 
-Whole run 1189 s
+Whole run 1397 s
