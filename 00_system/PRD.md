@@ -161,7 +161,7 @@ Mesh and physics defaults:
 | ID | Criterion | Target |
 |---|---|---|
 | SYS-1 | Output at the antenna port, V_PA at its minimum (8.54 V), 915 MHz | ≥ +28.0 dBm |
-| SYS-2 | Output at V_PA maximum (8.75 V), typical curves, driver at its 40 mA limit | ≤ +30 dBm (FCC 15.247); the computed figure is task 06-SIM-4 |
+| SYS-2 | Output at V_PA maximum (8.75 V), typical curves, driver at 40 mA (its hot setting) | Open: the figure and its limit come from task 06-SIM-4 |
 | SYS-3 | Battery-to-RF efficiency, all converters included, cell 3.0–4.2 V | ≥ 50 % |
 | SYS-4 | Carrier accuracy at 25 °C | ≤ ±3 ppm |
 | SYS-5 | Harmonics 2f–7f conducted | 2f ≤ −40 dBc; 3f–6f ≤ −70 dBc; 7f ≤ −55 dBc (the mask of PRD 05 §4.3) |

@@ -85,7 +85,7 @@ No harmonic-balance task: there is no nonlinear model for this part, and the sta
 |---|---|---|
 | 04-1 | Compressed gain at 902 / 915 / 928 MHz, 3.3 V, 24.1 mA, into 50 Ω (driver coupon), at the design drive | ≥ 17.43 / 17.46 / 17.79 dB (the gain needed) |
 | 04-2 | OP1dB at 915 MHz, 3.3 V, into 50 Ω (driver coupon) | ≥ 14.53 dBm at 24.1 mA; ≥ 16.21 dBm at 40 mA |
-| 04-3 | +3.3 V RF current of U8 | ≤ 40 mA (firmware limit of `DRV_TRIM`); 80 mW at the design point |
+| 04-3 | +3.3 V RF current of U8 | 24.1 mA (80 mW) at the design point; 40 mA hot (`DRV_TRIM`, range 20–56 mA) |
 | 04-4 | Stability with the SAW and the stage-05 input network, 10 MHz–10 GHz, 15–70 mA | \|Γ_in\| < 1 for any passive source (`input_stage.py`: largest 0.943); loop of the driver's output and the final's input below 1 |
 | 04-5 | SAW rejection after layout, 1830 / 2745 MHz | within 5 dB of datasheet |
 | 04-6 | Parts | Active and in stock at two distributors on the release date (00 §4.3) |

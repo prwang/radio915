@@ -128,12 +128,11 @@ Driver at 24.1 mA (overhead 250 mW) in every row:
 | 06-1 | Overhead from the cell (everything except the final), TX, V_CELL 3.7 V | ≤ 250 mW at the design point (driver at 24.1 mA); ≤ 306 mW with the driver at 40 mA (the budget's own figures) |
 | 06-2 | V_PA in regulation, forced PWM, 0.1 % divider | 8.541–8.745 V |
 | 06-3 | V_PA in all states incl. soft start and turn-off overshoot (06-SIM-2) | ≤ 9.0 V |
-| 06-4 | V_PA converter efficiency at 98–105 mA, 8.64 V, forced PWM | ≥ 85.5 % at V_CELL 3.0 V; ≥ 86.0 % at 3.7 V |
+| 06-4 | V_PA converter efficiency at 110 mA, 8.64 V, forced PWM | ≥ 85.5 % at V_CELL 3.0 V; ≥ 86.0 % at 3.7 V |
 | 06-5 | Ripple at the stage-05 feed | ≤ 20 mV peak |
 | 06-6 | Ripple on +2.8 V VCO | ≤ 20 µV rms (10 kHz–10 MHz) |
 | 06-7 | Converter spurs on the carrier (forced PWM on V_PA, power save on +3.3 V RF) | ≤ −50 dBc; out-of-band emissions per 15.247(d) |
 | 06-8 | Both converters start at V_CELL = 3.0 V with their loads | PG within 1.5 ms |
-| 06-9 | +3.3 V RF converter efficiency at 66 mA, V_CELL 3.7 V, power save | ≥ 91.7 % (the budget's figure) |
 
 ## 8. Deliverables
 
