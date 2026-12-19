@@ -30,6 +30,18 @@ result, what is left) in the same commit as its work, and deletes it when the ta
    continuous along the left (LO from the can to the mixer, mixer to the SAWs to the PA block input; the PLL tap from the LO line to the PLL),
    then route the links between units and the bottom band; bridges 1206 or 0603/0805 where a crossing remains (stocked, parts-log row, screenshot,
    `src/CLAUDE.md` rule 11); L2 without tracks; dangling items are errors; DRC 0, ERC 0, parity 0. Board size: as small as this allows, report it.
+   Plan from the last run (frontend-layout 727c7d7, board not yet changed; README "Open connections" and this item are the record): the left
+   column needs about 58–59 mm (can 26.8, C218 vertical 4.6, mixer 8.7, SAWs 2.5, PA block 15.2), so the board grows to about 52 × 59.5 mm,
+   accepted ("as small as this allows"). Rigid units with `units.py`: VCO quarter turn clockwise, (x, y) → (22.0 − y, x − 9.6), can at x 1.0–16.0,
+   y 1.0–27.8; mixer + IF chain translated (−35.66, +1.9), MX1 at (7.34, 36.1), the IF chain running east (U10 about (21.8, 37.5)); MCU and U2 stay.
+   LO: L204 pad 2 (4.8, 25.8) straight down to C218 at (4.8, 30.0) rotated 270, on to MX1 pin 10; tap R213 at about (6.6, 31.9). SAWs both rotated
+   180 under the mixer, FL1 (11.5, 42.6), FL2 (7.5, 42.6): MX1 pin 5 → FL1 → FL2 → PA input. PA block quarter turn clockwise, centre (8.0, 51.8);
+   its placeholder pads: RF in on the top edge toward the SAWs, the DC pads and V_PA on the right edge, J1 inside. U9 and its chain at the bottom
+   right with J3 and the cell divider beside it (no cell lane). RJ1, RJ3, RJ5, the edge lanes and the channel keep-out lose their purpose: remove
+   them (rule 9). VTUNE: keep it short and guarded, as in the first layout (about 20 mm, inside the can's boundary at the can end): place the PLL
+   unit in the middle column against the can's east side and turn it so its VTUNE and RF_FB pins face the can and its digital pins face the MCU;
+   if the can's turn puts the varactor feed R204 on the far side, report the VTUNE length of each can orientation and take the shorter; the
+   tank's 3 mm keep-clear stays. Every MCU line (PLL, converter, bias DACs, sense) comes down the middle and right.
    Open for the owner, do not decide: U9 within 20 mm of the PLL and VCO (PRD 01 §3.2, PRD 06 §5); report the distances. Post first the placement
    picture with the open connections as black straight lines from pad to pad (as `/tmp/.../fe_open.png` was drawn: DRC unconnected items resolved
    to their pads or track ends, board coordinates, no crop offset), then the routed result the same way; commit on the branch; update this item.
