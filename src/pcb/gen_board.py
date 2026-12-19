@@ -78,16 +78,28 @@ def place_parts(b):
         fp.Reference().SetTextSize(pcbnew.VECTOR2I(mm(0.6), mm(0.6)))
         fp.Reference().SetTextThickness(mm(0.1))
         fp.SetPath(pcbnew.KIID_PATH("/" + sym_uuid(p["ref"])))
+        for k, v in (("Description", p["note"]), ("MPN", p["mpn"]), ("PRD_ref", p["prd"]), ("Stage", p["stage"])):
+            fp.SetField(k, v)
+            fp.GetField(k).SetVisible(False)
         if p["dnp"]:
             fp.SetDNP(True)
         x, y, rot = pl.PLACE[p["ref"]]
         b.Add(fp)
         fp.SetPosition(P(x, y))
         fp.SetOrientationDegrees(rot)
+        pin_names = {str(num): name for num, name, _ in (design.SYMS[p["sym"]]["pins"] or [])}
         for pad in fp.Pads():
-            n = p["nets"].get(pad.GetNumber())
+            num = pad.GetNumber()
+            n = p["nets"].get(num)
             if n:
                 pad.SetNet(nets[n])
+            elif num in p["nets"] and num in pin_names:
+                # a pin with a no-connect flag: the net name eeschema gives it, so that the parity check matches
+                nc = f"unconnected-({p['ref']}-{pin_names[num]}-Pad{num})"
+                if nc not in nets:
+                    nets[nc] = pcbnew.NETINFO_ITEM(b, nc)
+                    b.Add(nets[nc])
+                pad.SetNet(nets[nc])
         fps[p["ref"]] = fp
     return nets, fps
 

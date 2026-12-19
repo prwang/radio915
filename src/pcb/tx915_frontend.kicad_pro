@@ -138,10 +138,6 @@
       },
       {
         "netclass": "RF",
-        "pattern": "LO_J"
-      },
-      {
-        "netclass": "RF",
         "pattern": "LO_MX"
       },
       {

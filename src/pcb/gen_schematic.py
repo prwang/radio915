@@ -1,5 +1,5 @@
 """Writes the schematic of the TX915 front end from design.py: the project symbol library tx915.kicad_sym, the one-sheet
-schematic tx915_frontend.kicad_sch (every pin on a labelled wire stub, so the nets are the labels), the library tables
+schematic tx915_frontend.kicad_sch (every pin on a wire stub with a global label, so the nets are the labels), the library tables
 and the project file with the net classes and design rules. Run with the system python3 (no extra modules)."""
 import json
 import os
@@ -138,8 +138,8 @@ def schematic():
                 ex, ey, la, just = sx, sy + 2.54, 270, "right"
             items.append(f'(wire (pts (xy {f(sx)} {f(sy)}) (xy {f(ex)} {f(ey)})) (stroke (width 0) (type default)) '
                          f'(uuid "{uid("w", ref, num)}"))')
-            items.append(f'(label "{net}" (at {f(ex)} {f(ey)} {la}) (effects (font (size 1.27 1.27)) '
-                         f'(justify {just} bottom)) (uuid "{uid("l", ref, num)}"))')
+            items.append(f'(global_label "{net}" (shape passive) (at {f(ex)} {f(ey)} {la}) (fields_autoplaced yes) '
+                         f'(effects (font (size 1.27 1.27)) (justify {just})) (uuid "{uid("l", ref, num)}"))')
         return g
 
     for st in stages:
@@ -177,7 +177,7 @@ def schematic():
         fh.write(body)
 
 
-RF_NETS = ["LO_M", "LO_OUT", "LO_J", "LO_MX", "RF_MIX", "SAW_MID", "SAW_OUT", "ANT", "RF_FB"]
+RF_NETS = ["LO_M", "LO_OUT", "LO_MX", "RF_MIX", "SAW_MID", "SAW_OUT", "ANT", "RF_FB"]
 PWR_NETS = ["V_CELL", "V_PA_RAW", "V_PA_F", "V_PA", "VRM_L1", "VRM_L2", "BUCK_SW", "+3V0_BUCK", "+3V0_RF", "SMPS_LX",
             "VDD11", "+2V8_VCO", "+2V8_SYN", "+2V8_DIG", "+5V0_VP", "VP_PLL"]
 
@@ -232,7 +232,6 @@ def project():
 
 
 if __name__ == "__main__":
-    design.add_jumpers()
     write_library()
     schematic()
     project()

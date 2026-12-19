@@ -31,6 +31,8 @@ Rule (00 §4.3): a part is named here only if its page, opened in a live browser
 | CB | Murata GJM1555C1H470FB01D | 47 pF ±1 % C0G 0402, output network | Mouser, In Stock + Active filters | 85,799 in stock | 29 |
 | C3 (stage 02) | Murata GJM1555C1H3R0WB01D | 3.0 pF ±0.05 pF C0G 0402, VCO tank: couples the varactor | findchips.com (headless) | Newark 13,742; Avnet 10,000; **lifecycle not shown** | `findchips_GJM1555C1H3R0WB01D.png` |
 | C4 (stage 02) | Murata GJM1555C1HR20WB01D | 0.2 pF ±0.05 pF C0G 0402, VCO tank trim (nominal) | findchips.com (headless) | Newark 40,000 and 19,476; Avnet 300,000; **lifecycle not shown** | `findchips_GJM1555C1HR20WB01D.png` |
+| J1 | Hirose U.FL-R-SMT-1(10) | Antenna connector (U.FL), board edge after the PA block | findchips.com (headless) | Newark 12,500 and 117,462; Sager 37,500; **lifecycle not shown** | `findchips_U.FL-R-SMT-1_10_.png` |
+| RJ1 | Yageo RC0805JR-070RL | 0 ohm 0805 jumper, crossing in the LO line | findchips.com (headless) | Newark 160,000; Avnet 864,804; **lifecycle not shown** | `findchips_RC0805JR-070RL.png` |
 | LF, L2, L3, T1 | printed on layer 1 | Inductors of the output network (PRD 05 §4.3) | — | no part | — |
 | L1 | printed on layer 1 | VCO tank loop (PRD 02 §2) | — | no part | — |
 

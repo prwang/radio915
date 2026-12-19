@@ -2,9 +2,12 @@
 
 1. ground: a via next to every ground pad (L2 is the ground plane; nothing but ground vias goes through the board);
 2. the 50 ohm lines, drawn from the pad positions (2.08 mm, narrowed to the pad width at the pads), with via fences;
-3. every other net routed on L1 by an A* search on a 0.05 mm grid (astar.c), shortest connections first; where two
-   nets must cross, the schematic has a 0603 zero-ohm jumper and the crossing net runs between its pads;
-4. ground pour on L1 and a solid ground plane on L2, stitching vias, the VCO can's via fence.
+3. the +3.0 V RF trunk along the top and left board edges, drawn;
+4. every other net routed on L1 by an A* search on a 0.05 mm grid (astar.c): short connections first, then the long
+   ones, then the rails; a net that fails rips up the nets in its way and goes first. Where a net has to cross the LO
+   line it runs between the pads of a part in that line (C218, RJ1). A connection that still has no path is listed
+   with diagnose(): the first relaxation (detour limit, reservations, other nets' tracks) under which a path exists;
+5. ground pour on L1 and a solid ground plane on L2, stitching vias, the VCO can's via fence.
 """
 import ctypes
 import math
@@ -33,13 +36,14 @@ WIDTH = {"V_CELL": 0.8, "V_PA_RAW": 0.5, "V_PA_F": 0.5, "V_PA": 0.5, "VRM_L1": 0
 TANK_NETS = {"VCO_T", "GND"}
 CORRIDOR_NETS = {"+3V0_RF", "GND"}
 DETOUR = (2.5, 12.0)     # a connection longer than 2.5 x its straight distance + 12 mm counts as failed
+FINE = {"U6", "U1"}
 UNDER_BODY = {"U6": {"+2V8_DIG", "VDD11", "GND"}, "U1": {"+2V8_SYN", "GND"},
               # the passage under the mixer body, between its pad rows: the PLL lines, the MCU's reference and the IF
               "MX1": {"PLL_CLK", "PLL_DATA", "PLL_LE", "MUXOUT", "REF_MCU", "IF"}}   # nets allowed under these ICs
 # nets that cross the LO line between the pads of a bridge part (design.py), and the order in which the rail's
 # pads join its tree (buck output first, then the power region, then the regions reached through a bridge or the
 # corridor)
-BRIDGES = {"C218": {"+5V0_VP", "+3V0_RF"}, "RJ1": {"+3V0_RF", "+5V0_VP"}, "RJ2": {"+3V0_RF", "+5V0_VP"}}
+BRIDGES = {"C218": {"+5V0_VP", "+3V0_RF"}, "RJ1": {"+3V0_RF", "+5V0_VP"}}
 TREE_ORDER = {"+3V0_RF": ["L604.2", "C618.1", "U5.1", "U5.3", "C621.1", "U14.5", "C611.1", "PA1.4", "U10.5", "C301.1",
                           "C302.1", "U3.1", "U3.3", "C219.1", "L203.2", "C215.1", "C216.1", "U4.1", "U4.3", "C619.1"]}
 
@@ -170,9 +174,6 @@ class Router:
         self.tracks = {}            # net -> list of [x1, y1, x2, y2, w, PCB_TRACK]
         self.failed = []
         self.fail_detail = []
-        self.soft_keep = []         # indices into keep that the jumper pass may ignore
-        self.jumpers = []           # crossing jumpers added by jumper_pass
-        self.renets = {}            # "REF.PIN" -> net, pads beyond a jumper
         self.g = np.zeros(8 * NX * NY, np.float32)
         self.frm = np.zeros(8 * NX * NY, np.int32)
         self.out = np.zeros(200000, np.int32)
@@ -433,7 +434,21 @@ def route_net(R, net, w):
         r = [order.index(n) for n in names if n in order]
         return min(r) if r else len(order)
     comps.sort(key=lambda c: (rank(c), -len(c["pads"])))
-    tree = comps.pop(0)
+    pre = [tr for tr in R.tracks.get(net, []) if not tr[7] and tr[6] is not None]
+    if pre:                                   # a drawn trunk: it and the pads it touches are the tree
+        pc = set()
+        for tr in pre:
+            pc |= set(tr[6].cells(0).tolist())
+        tree = {"cells": pc, "pads": []}
+        for c in list(comps):
+            if c["cells"] & pc:
+                tree["cells"] |= c["cells"]
+                tree["pads"] += c["pads"]
+                comps.remove(c)
+        if not tree["pads"]:
+            tree["pads"] = [min(pads, key=lambda p: 0)]
+    else:
+        tree = comps.pop(0)
     tree_cells = np.fromiter(tree["cells"], np.int64)
     ok = True
     fails = []
@@ -446,6 +461,8 @@ def route_net(R, net, w):
         comps.sort(key=lambda c: (rank(c), dist(c)))
         src = comps.pop(0)
         wc = min(w, max(W_DEFAULT, min(pad_short(p.shape) for p in src["pads"] + tree["pads"])))
+        if any(p.ref in FINE for p in src["pads"] + tree["pads"]):
+            wc = W_DEFAULT                       # 0.5 / 0.65 mm pitch: only a 0.2 mm track escapes between pads
         path = search(R, net, wc, np.fromiter(src["cells"], np.int64), tree_cells, tree["pads"])
         if path is not None:
             L = sum(math.hypot(x2 - x1, y2 - y1) for (x1, y1), (x2, y2) in zip(path[:-1], path[1:]))
@@ -509,251 +526,6 @@ def route_all(R, order):
             R.fail_detail.append((net, f))
 
 
-# ------------------------------------------------------------------------------------------------------------------
-# crossing jumpers: a connection that has no free path takes the path that crosses the fewest other tracks, and at
-# each crossing an 0603 zero-ohm resistor carries it over the track, which runs between the resistor's pads
-# ------------------------------------------------------------------------------------------------------------------
-J_PITCH = 1.65              # R_0603_1608Metric: pad centres +-0.825 mm
-J_PAD = (0.8, 0.95)         # pad size along, across
-J_CRT = (1.48, 0.73)        # courtyard half sizes
-J_MAXW = 0.5                # widest track a jumper may cross (pad gap 0.85 mm)
-STDLIB = "/usr/share/kicad/footprints"
-
-
-def courtyard_mask(R):
-    m = np.zeros(NX * NY, bool)
-    for fp in R.fps.values():
-        cy = fp.GetCourtyard(pcbnew.F_CrtYd)
-        if cy.OutlineCount():
-            m[raster_polys(polyset_pts(cy))] = True
-    return m
-
-
-def rect(cx, cy, ux, uy, hl, hw):
-    vx, vy = -uy, ux
-    return [(cx + sx * hl * ux + sy * hw * vx, cy + sx * hl * uy + sy * hw * vy)
-            for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
-
-
-JWHY = {}
-
-
-def jumper_fits(R, net, cx, cy, ux, uy, crt):
-    pads = [rect(cx + k * J_PITCH / 2 * ux, cy + k * J_PITCH / 2 * uy, ux, uy, J_PAD[0] / 2, J_PAD[1] / 2)
-            for k in (-1, 1)]
-    for pd in pads:
-        if not R.free(net, Item(net, "poly", pd).cells(CLR + MARGIN), CLR + MARGIN):
-            JWHY["pad"] = JWHY.get("pad", 0) + 1
-            return None
-    cc = Item("__j__", "poly", rect(cx, cy, ux, uy, J_CRT[0], J_CRT[1])).cells(0)
-    if crt[cc].any():
-        JWHY["courtyard"] = JWHY.get("courtyard", 0) + 1
-        return None
-    e = EDGE + 0.5
-    if not (e < cx < pl.BOARD_W - e and e < cy < pl.BOARD_H - e):
-        return None
-    return cc
-
-
-def cross_search(R, net, wc, sc, dc, dp):
-    """Path from sc to dc that may cross routed tracks (at a high cost) but nothing else; with the crossing mask."""
-    keep0 = R.keep
-    R.keep = [k for i, k in enumerate(keep0) if i not in R.soft_keep]
-    r = round(wc / 2 + CLR + MARGIN, 3)
-    try:
-        bl = R.blocked(net, wc, 0.0, True)
-    finally:
-        R.keep = keep0
-    soft = np.zeros(NX * NY, bool)
-    owner = {}
-    for it in R.items:
-        if it.routed and it.net != net and it.kind == "seg":
-            cells = it.cells(r)
-            if it.net in R.rf_nets or it.shape[4] > J_MAXW + 1e-6:
-                bl[cells] = 1
-            else:
-                soft[cells] = True
-    bl[sc] = 0
-    pen = R.penalty.copy()
-    pen[soft] = 255
-    src = np.zeros(NX * NY, np.uint8); src[sc] = 1
-    dst = np.zeros(NX * NY, np.uint8); dst[dc] = 1
-    hp = [B(p.shape.GetPosition()) for p in dp][:64]
-    hx = np.array([int(round(x / RES)) for x, _ in hp], np.int32)
-    hy = np.array([int(round(y / RES)) for _, y in hp], np.int32)
-    n = lib().astar(NX, NY, bl, src, dst, pen, hx, hy, len(hp), 0.6, R.g, R.frm, R.out, len(R.out), 6_000_000)
-    if n < 0:
-        return None, None
-    cells = R.out[:n][::-1].copy()
-    if not src[int(cells[0])]:
-        cells = cells[::-1]
-    return cells, soft
-
-
-def crossed_track(R, net, x, y):
-    best = None
-    for it in R.items:
-        if it.routed and it.net != net and it.kind == "seg":
-            x1, y1, x2, y2, w = it.shape
-            px, py, d = project(x, y, x1, y1, x2, y2)
-            if d < w / 2 + 0.6 and (best is None or d < best[0]):
-                best = (d, it)
-    return best[1] if best else None
-
-
-def jumper_pass(R, stage_of):
-    crt = courtyard_mask(R)
-    fails, R.failed, R.fail_detail = R.fail_detail, [], []
-    R.jn = getattr(R, "jn", 3)                 # RJ1, RJ2 are the LO line jumpers of design.py
-    for net, f in fails:
-        src_names, sc, dc, dp, wc = f
-        cur_cells, cur_net, prevB, n_here, ok, why = sc, net, None, 0, False, ""
-        src_items = [it for it in R.items if it.kind == "pad" and f"{it.ref}.{it.shape.GetNumber()}" in src_names]
-        for _ in range(5):
-            cells, soft = cross_search(R, cur_net, wc, cur_cells, dc, dp)
-            if cells is None:
-                why = "no path"
-                break
-            ins = soft[cells]
-            if not ins.any():                    # the rest is free: last leg on the net itself
-                if prevB is not None:
-                    set_pad_net(R, prevB, net)
-                pts = [(int(c) % NX * RES, int(c) // NX * RES) for c in cells]
-                emit(R, net, wc, pts)
-                ok = True
-                break
-            # first crossing along the path
-            i0 = int(np.argmax(ins))
-            i1 = i0
-            while i1 + 1 < len(ins) and ins[i1 + 1]:
-                i1 += 1
-            mid = int(cells[(i0 + i1) // 2])
-            px, py = mid % NX * RES, mid // NX * RES
-            tr = crossed_track(R, cur_net, px, py)
-            if tr is None:
-                why = "crossing without a track"
-                break
-            x1, y1, x2, y2, _ = tr.shape
-            L = math.hypot(x2 - x1, y2 - y1) or 1.0
-            tx, ty = (x2 - x1) / L, (y2 - y1) / L
-            # jumper axis across the track, pointing along the path
-            a = int(cells[max(0, i0 - 10)])
-            b = int(cells[min(len(cells) - 1, i1 + 10)])
-            dx, dy = (b % NX - a % NX) * RES, (b // NX - a // NX) * RES
-            ux, uy = -ty, tx
-            if ux * dx + uy * dy < 0:
-                ux, uy = -ux, -uy
-            pp, _, _ = project(px, py, x1, y1, x2, y2)[0:3] if False else (None, None, None)
-            qx, qy, _ = project(px, py, x1, y1, x2, y2)
-            leg_net = f"{net}_JP{R.jn}"
-            placed = None
-            tries = 0
-            for off in sorted([k * 0.15 for k in range(-20, 21)], key=abs):
-                cx, cy = qx + off * tx, qy + off * ty
-                cc = jumper_fits(R, cur_net, cx, cy, ux, uy, crt)
-                if cc is None:
-                    continue
-                tries += 1
-                if tries > 12:
-                    break
-                ref = f"RJ{R.jn}"
-                # the leg up to the jumper's first pad is the new net
-                if prevB is not None:
-                    set_pad_net(R, prevB, leg_net)
-                else:
-                    for it in src_items:
-                        set_pad_net(R, it, leg_net)
-                fp = add_jumper_fp(R, ref, cx, cy, ux, uy, leg_net, "__pending__")
-                padA = [it for it in R.items if it.kind == "pad" and it.ref == ref and it.net == leg_net][0]
-                padB = [it for it in R.items if it.kind == "pad" and it.ref == ref and it.net != leg_net][0]
-                path = search(R, leg_net, wc, cur_cells, padA.cells(0), [padA])
-                if path is None:
-                    remove_jumper_fp(R, ref)
-                    continue
-                emit(R, leg_net, wc, path)
-                crossed = sorted({it.net for it in R.items if it.routed and it.kind == "seg"
-                                  and it.net not in (leg_net, net) and np.intersect1d(it.cells(0), Item(
-                                      "__j__", "poly", rect(cx, cy, ux, uy, 0.45, 0.4)).cells(0)).size})
-                R.jumpers.append(dict(ref=ref, x=round(cx, 3), y=round(cy, 3), net1=leg_net, net2=None,
-                                      crosses=crossed, stage=stage_of(src_names[0]), carries=net))
-                crt[cc] = True
-                placed = (padB, fp)
-                break
-            if placed is None:
-                why = f"no room for a jumper over {tr.net}"
-                if prevB is None:
-                    for it in src_items:
-                        set_pad_net(R, it, net)
-                break
-            prevB = placed[0]
-            cur_cells = prevB.cells(0)
-            cur_net = "__pending__"
-            n_here += 1
-            R.jn += 1
-        # fix up the pending net names: pad B of jumper k is the net of the next leg
-        for jj in R.jumpers:
-            if jj["net2"] is None:
-                fpj = R.fps[jj["ref"]]
-                for pad in fpj.Pads():
-                    if pad.GetNetname() == "__pending__":
-                        pass
-        if not ok:
-            R.failed.append((net, src_names)); R.fail_detail.append((net, f))
-            print(f"   JUMPER {net} {src_names}: {why} (after {n_here} jumper(s))")
-        else:
-            print(f"   JUMPER {net} {src_names}: {n_here} jumper(s)")
-    # record the nets of the jumper pads and of the moved pads
-    for jj in R.jumpers:
-        fpj = R.fps[jj["ref"]]
-        nets_ = {p.GetNumber(): p.GetNetname() for p in fpj.Pads()}
-        jj["net1"], jj["net2"] = nets_["1"], nets_["2"]
-        jj["rot"] = round(fpj.GetOrientationDegrees(), 1)
-
-
-def set_pad_net(R, it, name):
-    if name not in R.nets:
-        ni = pcbnew.NETINFO_ITEM(R.b, name); R.b.Add(ni); R.nets[name] = ni
-    it.shape.SetNet(R.nets[name])
-    it.net = name
-    if not it.ref.startswith("RJ") or it.ref in ("RJ1", "RJ2"):
-        R.renets[f"{it.ref}.{it.shape.GetNumber()}"] = name
-
-
-def remove_jumper_fp(R, ref):
-    fp = R.fps.pop(ref)
-    for it in [it for it in R.items if it.kind == "pad" and it.ref == ref]:
-        R.add(it, -1)
-    R.b.Remove(fp)
-
-
-def add_jumper_fp(R, ref, cx, cy, ux, uy, n1, n2):
-    fp = pcbnew.FootprintLoad(os.path.join(STDLIB, "Resistor_SMD.pretty"), "R_0603_1608Metric")
-    fp.SetFPID(pcbnew.LIB_ID("Resistor_SMD", "R_0603_1608Metric"))
-    fp.SetReference(ref)
-    fp.SetValue("0")
-    fp.Value().SetVisible(False)
-    fp.Reference().SetTextSize(pcbnew.VECTOR2I(mm(0.6), mm(0.6)))
-    fp.Reference().SetTextThickness(mm(0.1))
-    import gen_board
-    fp.SetPath(pcbnew.KIID_PATH("/" + gen_board.sym_uuid(ref)))
-    R.b.Add(fp)
-    fp.SetPosition(P(cx, cy))
-    fp.SetOrientationDegrees(math.degrees(math.atan2(-uy, ux)))
-    pads = sorted(fp.Pads(), key=lambda p: p.GetNumber())
-    # pad nearer the src side (cx - ux, cy - uy) gets n1
-    for pad in pads:
-        x, y = B(pad.GetPosition())
-        near_a = (x - cx) * ux + (y - cy) * uy < 0
-        n = n1 if near_a else n2
-        for nm in (n1, n2):
-            if nm not in R.nets:
-                ni = pcbnew.NETINFO_ITEM(R.b, nm); R.b.Add(ni); R.nets[nm] = ni
-        pad.SetNet(R.nets[n])
-        R.add(Item(n, "pad", pad, ref))
-    R.fps[ref] = fp
-    return fp
-
-
 def diagnose(R):
     """For each failed connection, the first relaxation under which a path exists."""
     keep0 = R.keep
@@ -775,19 +547,6 @@ def diagnose(R):
                                   and np.intersect1d(it.cells(0), cells).size})
                     res += f" crosses {hit}"
                 break
-        if res == "WALL" and os.environ.get("DIAG_DIR"):
-            R.keep = base
-            bl = R.blocked(net, wc, 0.0, True).reshape(NY, NX).copy()
-            bl.reshape(-1)[sc] = 0
-            from scipy_free_flood import flood
-            reach = flood(bl, sc)
-            img = np.zeros((NY, NX, 3), np.uint8)
-            img[bl > 0] = (90, 90, 90)
-            img[reach] = (40, 120, 220)
-            img.reshape(-1, 3)[sc] = (255, 0, 0)
-            img.reshape(-1, 3)[dc] = (0, 220, 0)
-            from PIL import Image
-            Image.fromarray(img).save(os.path.join(os.environ["DIAG_DIR"], f"wall_{net}_{f[0][0]}.png"))
         R.keep = keep0
         print(f"   DIAG {net} {f[0]}: {res}")
 
@@ -913,23 +672,34 @@ def rf_lines(R):
     lines += [("SAW_OUT", [(xo2, yo2), (xo2 + 0.6, yo2), (xo2 + 2.3, y)], 0.6),
               ("SAW_OUT", [(xo2 + 2.3, y), (xpa - 0.45, ypa)], W50)]
     lines += [("ANT", [(xpo + 0.45, ypo), (xj - 1.0, yj)], W50), ("ANT", [(xj - 1.0, yj), (xj, yj)], 1.0)]
-    # LO line: L204 -> C218 (DC block) -> RJ1 -> RJ2 -> mixer LO pin 10; 1.2 mm between the bridge parts, whose
+    # LO line: L204 -> C218 (DC block) -> RJ1 -> mixer LO pin 10; 1.2 mm between the bridge parts, whose
     # pad gaps other nets pass through (the track ends sit 0.15 mm outward of the pad centres to keep the gaps free)
     xl, yl = pad_xy(f, "L204", "2")
     x10, y10 = pad_xy(f, "MX1", "10")
     cA, cB = pad_xy(f, "C218", "1"), pad_xy(f, "C218", "2")
     j1A, j1B = pad_xy(f, "RJ1", "1"), pad_xy(f, "RJ1", "2")
-    j2A, j2B = pad_xy(f, "RJ2", "1"), pad_xy(f, "RJ2", "2")
     up, dn = (lambda p: (p[0], p[1] - 0.15)), (lambda p: (p[0], p[1] + 0.15))
     lines += [("LO_M", [(xl, yl), (xl + 1.3, yl)], 0.5), ("LO_M", [(xl + 1.3, yl), (x10, yl)], W50),
               ("LO_M", [(x10, yl), up(cA)], 1.2),
-              ("LO_OUT", [dn(cB), up(j1A)], 1.2), ("LO_J", [dn(j1B), up(j2A)], 1.2),
-              ("LO_MX", [dn(j2B), (x10, y10)], 0.76)]
+              ("LO_OUT", [dn(cB), up(j1A)], 1.2), ("LO_MX", [dn(j1B), (x10, y10)], 0.76)]
     for net, pts, w in lines:
         R.rf_nets.add(net)
         for (x1, y1), (x2, y2) in zip(pts[:-1], pts[1:]):
             R.track(net, x1, y1, x2, y2, w)
     return lines
+
+
+def trunks(R):
+    """+3.0 V RF from the buck's output filter up to the top edge, along it over the VCO can and down the left edge
+    to the PLL's LDO: the long run that would otherwise cut the board in two."""
+    f = R.fps
+    w = WIDTH["+3V0_RF"]
+    e = EDGE + w / 2 + 0.25
+    x0, y0 = pad_xy(f, "L604", "2")
+    _, yu4 = pad_xy(f, "U4", "1")
+    pts = [(x0, y0), (x0, e), (e, e), (e, yu4)]
+    for (x1, y1), (x2, y2) in zip(pts[:-1], pts[1:]):
+        R.track("+3V0_RF", x1, y1, x2, y2, w)
 
 
 def fence(R, net_line, pts, w, pitch=2.5, off=None):
@@ -1123,6 +893,7 @@ def run(b, nets, fps, fill=True):
             box = [(xs[0], pa[1] - half), (xs[1], pa[1] - half), (xs[1], pa[1] + half), (xs[0], pa[1] + half)]
         it = Item("__bridge__", "poly", box)
         R.keep.append((lambda r, it=it: it.cells(round(r, 3)), set(allowed)))
+    trunks(R)
     lines = rf_lines(R)
     nf = 0
     for net, pts, w in lines:
@@ -1143,12 +914,6 @@ def run(b, nets, fps, fill=True):
     seq = [n for sp, n in order if sp < 4.0 and n not in rails] + \
           [n for sp, n in order if sp >= 4.0 and n not in rails] + [n for n in rails if n in allnets]
     route_all(R, seq)
-    by_ref = {p["ref"]: p["stage"] for p in design.PARTS}
-    jumper_pass(R, lambda name: by_ref.get(name.split(".")[0], ""))
-    import json
-    os.makedirs(os.path.join(os.path.dirname(os.path.abspath(__file__)), "results"), exist_ok=True)
-    with open(design.JUMPERS_JSON, "w") as fh:
-        json.dump({"jumpers": R.jumpers, "renets": R.renets}, fh, indent=1)
     nc = can(R)
     ns = stitch(R)
     zones(R)

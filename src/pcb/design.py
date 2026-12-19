@@ -194,11 +194,9 @@ C("C215", "100p", "+3V0_RF", G, S2, note="LO stage decoupling")
 C("C216", "10n", "+3V0_RF", G, S2, note="LO stage decoupling")
 L("L204", "33n", "Q2C_D", "LO_M", S2, note="L-match series (PRD 02 §3.2 hand value 35 nH)")
 C("C217", "0.8p", "Q2C_D", G, S2, note="L-match shunt (PRD 02 §3.2)")
-C("C218", "100p", "LO_M", "LO_OUT", S2, size="1206",
-  note="DC block to RP_02_LO; 1206 so that +5.0 V VP, MUXOUT and PA_EN pass between its pads")
+C("C218", "100p", "LO_M", "LO_OUT", S2, size="1206", note="DC block to RP_02_LO; 1206, its pad gap is a crossing place")
 R("R213", "180", "LO_OUT", "RF_FB", S2, prd="R_tap", note="PLL tap, value from 01-EM-1 (hand estimate 180 ohm)")
-R("RJ1", "0", "LO_OUT", "LO_J", S2, size="0805", note="crossing jumper: VRM_EN passes between its pads")
-R("RJ2", "0", "LO_J", "LO_MX", S2, size="0805", note="crossing jumper: +3.0 V RF passes between its pads")
+R("RJ1", "0", "LO_OUT", "LO_MX", S2, size="0805", mpn="Yageo RC0805JR-070RL", note="crossing jumper in the LO line: +5.0 V VP passes between its pads")
 part("U3", "LDO5", "LP5907-2.8", {"1": "+3V0_RF", "2": G, "3": "+3V0_RF", "4": None, "5": "+2V8_VCO"},
      "Package_TO_SOT_SMD:SOT-23-5", S2, mpn="TI LP5907MFX-2.8/NOPB", prd="U3", note="+2.8 V VCO")
 C("C219", "1u", "+3V0_RF", G, S2, note="LDO input")
@@ -335,33 +333,6 @@ part("J5", "CONN11", "video MCU, UART, SWD", {"1": "+2V8_DIG", "2": "VID_READY",
      "tx915:PADS_1x11_P1.27mm", S7, note="video MCU SPI (PRD 07 §1.1), test UART (07-HIL) and SWD: wire / pogo pads (no part)")
 
 POWER_FLAGS = ["GND", "V_CELL", "+3V0_RF", "VP_PLL", "V_PA_F", "V_PA", "VDD11", "SMPS_LX"]
-
-
-JUMPERS_JSON = os.path.join(os.path.dirname(os.path.abspath(__file__)), "results", "jumpers.json")
-
-
-def add_jumpers():
-    """The crossing jumpers the router added (results/jumpers.json, written by gen_board.py): 0603 zero-ohm
-    resistors that a connection takes over other tracks; the pins beyond a jumper move to the jumper's net."""
-    if not os.path.exists(JUMPERS_JSON):
-        return []
-    with open(JUMPERS_JSON) as fh:
-        js = json.load(fh)
-    by_ref = {p["ref"]: p for p in PARTS}
-    for key, net in js["renets"].items():
-        ref, pin = key.split(".")
-        by_ref[ref]["nets"][pin] = net
-    for j in js["jumpers"]:
-        R(j["ref"], "0", j["net1"], j["net2"], j["stage"], size="0603",
-          note="crossing jumper: " + ", ".join(j["crosses"]) + " pass(es) between its pads")
-        base = j["net1"].split("_JP")[0]
-        for n in (j["net1"], j["net2"]):
-            if n != base and base in RAILS and n not in POWER_FLAGS:
-                POWER_FLAGS.append(n)
-    return js["jumpers"]
-
-
-RAILS = {"+3V0_RF", "+5V0_VP", "+2V8_DIG", "+2V8_SYN", "+2V8_VCO", "V_CELL", "V_PA", "V_PA_F", "VDD11", "VP_PLL"}
 
 
 def nets():

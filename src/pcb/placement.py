@@ -2,11 +2,13 @@
 the top-left corner of the board outline, y down (KiCad's convention). Floor plan:
 
 - the 50 ohm chain is one line: VCO (in its can, top left) -> LO line down to the mixer MX1 -> FL1 -> FL2 -> PA block
-  (15 x 15 mm keep-out) -> U.FL J1 at the right edge. On one copper layer it divides the board: the MCU region (left
-  and below the chain: MCU U6, PLL U1, TCXO Y1, IF modulator U10 under the mixer's IF pin) and the power region (top
-  right: cell pads J3, VRM U9, buck U2, VP LDO U7, sense, and the PA bias feeding the PA block's left edge).
-- the two regions meet only in the corridor along the top edge, above the VCO can, and down the left edge: rails and
-  slow control lines run there.
+  (15 x 15 mm keep-out) -> U.FL J1 at the right edge. On one copper layer it divides the board in two:
+  left / below the chain: PLL U1 with its loop filter, TCXO Y1 and the PLL LDO U4 (under the VCO can);
+  right of the LO line / above the RF line: the MCU U6 with the J5 pads at the top edge, the IF modulator U10 at
+  the mixer's right side, the power region (cell pads J3, VRM U9, buck U2, VP LDO U7, V_PA filter and sense) and
+  the PA bias next to the PA block's left edge.
+- crossings of the LO line: between the pads of C218 (1206) and RJ1 (0805), and under the mixer body (the gap
+  between its pad rows); the +3.0 V RF trunk runs along the top and left board edges around the VCO can.
 - the VRM and the buck are at least 20 mm from the VCO can and the PLL (PRD 01 §3.2, PRD 06 §5).
 """
 
@@ -27,8 +29,7 @@ PLACE = {
     # LO line, vertical from the can to the mixer's LO pin: DC block and two jumpers that other nets cross under
     "C218": (MX[0] - 2.54, 19.9, 270),
     "R213": (MX[0] - 3.7, 22.3, 180),
-    "RJ1": (MX[0] - 2.54, 24.3, 270),
-    "RJ2": (MX[0] - 2.54, 27.9, 270),
+    "RJ1": (MX[0] - 2.54, 27.9, 270),
     # --- IF modulator: right of the mixer; the IF runs under the mixer body to pin 3's inner end -----------------
     "C11": (48.7, 35.2, 90),
     "L11": (49.9, 35.2, 90),
@@ -117,7 +118,7 @@ PLACE = {
     "C620": (16.8, 28.8, 0),
     # --- MCU region: right of the LO line, above the RF line, J5 pads along the top edge ---------------------------
     "U6": (51.0, 11.5, 0),
-    "J5": (51.0, 1.8, 0),
+    "J5": (51.0, 2.4, 0),
     "C703": (47.4, 5.0, 90),
     "C704": (44.6, 13.0, 0),
     "C710": (44.6, 12.0, 0),
