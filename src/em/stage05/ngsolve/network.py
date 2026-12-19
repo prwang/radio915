@@ -34,7 +34,11 @@ Quantities:
                w q1 of the case; margin = input_stage.op1 at the case's quiescent current minus the drive [dB].
   stability    stability_j: the die's small-signal model at a bias point (g_m, g_ds; C_GS, C_GD, C_DS from the datasheet at V_PA; R_G, L_S_DIE,
                L_DIE - L_S_DIE) placed at G and P1; the two-port from RF_OUT to P2 with every other port terminated; Rollett's K and Edwards-Sinsky mu
-               (mu > 1: unconditionally stable for any passive source at RF_OUT and load at P2), and its input reflection, which loads the GRF2013.
+               (mu > 1: unconditionally stable for any passive source at RF_OUT and load at P2), and its input reflection S11. Judged in the stage's own
+               terminations: 50 ohm at P2 and the GRF2013 at RF_OUT, by the loop of the driver's output and the final's input, |S22_GRF| |S11| < 1
+               (grf_s22_max), and by the driver loaded by the final, |Gamma_in| of the GRF2013 < 1 (grf_gamma_in); mu is reported beside them.
+               The ports' view does not show a loop closed inside the final alone (gate network, die and drain network) whose mode does not reach
+               RF_OUT or P2; that needs a check of the determinant of the whole network (normalised determinant function), not made here.
 """
 import json, math, os, sys
 import numpy as np
@@ -172,23 +176,23 @@ def band_metrics(qc):
 
 # ---------------------------------------------------------------- input stage
 def case_of(r):
-    """Drive case of final_stage_drive.json (a typical-part operating point at 915 MHz): gate charge q1 [C] (c_in times the swing, as input_stage.gate_of
-    reads it) and the drain current's fundamental |I_1| [A] (from its P_LS = w L_S |I_1| w q1 / 2 with drain_hb.L_S)."""
+    """Drive case of final_stage_drive.json (a typical-part operating point at 915 MHz): its gate capacitance c_in [F], gate charge q1 [C] (c_in times
+    the swing, as input_stage.gate_of reads it) and the drain current's fundamental |I_1| [A] (from its P_LS = w L_S |I_1| w q1 / 2 with drain_hb.L_S)."""
     w = 2 * math.pi * F0
     q1 = r["c_in"] * r["amp"]
-    return dict(q1=q1, i1=2 * r["p_ls"] / (w * w * hb.L_S * q1))
+    return dict(c_in=r["c_in"], q1=q1, i1=2 * r["p_ls"] / (w * w * hb.L_S * q1))
 
 
 CASES = [(label, case_of(r)) for label, r in inp.drive_cases()]       # design point first, the hot case with V_PA low last (input_stage.I_DRV_MA)
 
 
-def input_j(z, f, zc, q1, i1):
+def input_j(z, f, zc, c_in, q1, i1):
     """Input stage at f [Hz] from the 21-port z with the terminations zc of PORTS[2:] (the entries of G and RF_OUT are not used: the die and the source
-    take their place) and a drive case (q1, i1). Returns |Gamma| at RF_OUT against 50 ohm, Z_in [ohm], match loss [dB], the drive for the case's gate
+    take their place) and a drive case (case_of: c_in, q1, i1). Returns |Gamma| at RF_OUT against 50 ohm, Z_in [ohm], match loss [dB], the drive for the case's gate
     current w q1 [W], and |I_G| per ampere at RF_OUT. JAX."""
     w = 2 * jnp.pi * f
     beta = i1 / (1j * w * q1)                                          # I_D / I_G: the drain current in phase with the gate charge
-    zd = hb.R_G + 1 / (1j * w * C_IN_GATE) + 1j * w * L_S_DIE * (1 + beta)
+    zd = hb.R_G + 1 / (1j * w * c_in) + 1j * w * L_S_DIE * (1 + beta)
     z, zc = jnp.asarray(z), jnp.asarray(zc)
     n = z.shape[0]
     iD, iP2, iG, iR, iRB = IP["P1"], IP["P2"], IP["G"], IP["RF_OUT"], IP["R_BIAS"]
@@ -212,13 +216,12 @@ def input_rows(z_at, zc_at):
     """Acceptance rows of the input stage; z_at(f), zc_at(f) give the 21-port and its terminations. |Gamma| and match loss on the three channels with the
     design point's case (as input_stage.py), the drive margin at F0 for the first and the last case (input_stage.I_DRV_MA). name -> (value, limit, kind)."""
     rows = {}
-    q, i1 = CASES[0][1]["q1"], CASES[0][1]["i1"]
     for c in CHANNELS:
-        gm, zin, loss, _, _ = input_j(z_at(c), c, zc_at(c), q, i1)
+        gm, zin, loss, _, _ = input_j(z_at(c), c, zc_at(c), **CASES[0][1])
         rows[f"|Gamma| at RF_OUT, {c / 1e6:.0f} MHz"] = (float(gm), inp.GAMMA_MAX, "max")
         rows[f"match loss, {c / 1e6:.0f} MHz"] = (float(loss), inp.LOSS_LIMIT_DB, "max")
     for (label, cs), i_ma in zip((CASES[0], CASES[-1]), inp.I_DRV_MA):
-        drive = float(input_j(z_at(F0), F0, zc_at(F0), cs["q1"], cs["i1"])[3])
+        drive = float(input_j(z_at(F0), F0, zc_at(F0), **cs)[3])
         rows[f"drive margin, {label} ({i_ma:.0f} mA)"] = (inp.op1(i_ma) - 10 * math.log10(drive * 1e3), 0.0, "min")
     return rows
 
@@ -287,18 +290,30 @@ def stability_j(z, f, zc, gm, gds):
     return mu, mu2, k, jnp.abs(det), s11
 
 
-def grf_gamma_in(f, s11_load):
-    """|Gamma_in| of the GRF2013 (measured 3.3 V S-parameters, data/grf2013_spars_3v3.json, interpolated in frequency) with the final's input
-    reflection as its load: the largest of the four bias sets, at each f [Hz]."""
-    d = json.load(open("data/grf2013_spars_3v3.json"))["sets"]
-    worst = np.zeros(len(f))
-    for sset in d.values():
+GRF = json.load(open("data/grf2013_spars_3v3.json"))["sets"]
+
+
+def grf_s(f):
+    """The GRF2013's measured S-parameters (3.3 V, data/grf2013_spars_3v3.json) at f [Hz], interpolated in frequency: bias set -> (S11, S21, S12, S22)."""
+    out = {}
+    for k, sset in GRF.items():
         fr, ri = np.array(sset["f_Hz"]), np.array(sset["ri"])
-        s = [np.interp(f, fr, ri[:, 2 * i]) + 1j * np.interp(f, fr, ri[:, 2 * i + 1]) for i in range(4)]
-        s11, s21, s12, s22 = s
-        gin = s11 + s12 * s21 * s11_load / (1 - s22 * s11_load)
-        worst = np.maximum(worst, np.abs(gin))
+        out[k] = [np.interp(f, fr, ri[:, 2 * i]) + 1j * np.interp(f, fr, ri[:, 2 * i + 1]) for i in range(4)]
+    return out
+
+
+def grf_gamma_in(f, s11_load):
+    """|Gamma_in| of the GRF2013 with the final's input reflection s11_load as its load: the largest of the four bias sets, at each f [Hz]."""
+    worst = np.zeros(len(f))
+    for s11, s21, s12, s22 in grf_s(f).values():
+        worst = np.maximum(worst, np.abs(s11 + s12 * s21 * s11_load / (1 - s22 * s11_load)))
     return worst
+
+
+def grf_s22_max(f):
+    """The largest |S22| of the GRF2013 over its bias sets at f [Hz]: with a matched source (the SAW, 50 ohm) its output reflection. The loop of the
+    driver's output and the final's input, |S22| |S11 of the final|, below 1 at every frequency keeps the cascade stable (no encirclement)."""
+    return np.max([np.abs(q[3]) for q in grf_s(f).values()], axis=0)
 
 
 def quasi_static(zs, fs, f):
@@ -329,7 +344,7 @@ def loaded(z, f):
     rhs = np.zeros((len(PORTS), 4), complex)
     rhs[0, 0], rhs[1, 1], rhs[2, 2], rhs[3, 3] = cd, 50.0, cg, 50.0
     i, j, ig, ir = np.linalg.solve(z + d, rhs).T
-    return dict(i=i, j=j, ig=ig, ir=ir, zi=cd * (1 - i[0]), t=-50.0 * j[1], zg=cg * (1 - ig[2]), zr=50.0 * (1 - ir[3]), tgd=-cg * i[2])
+    return dict(i=i, j=j, ig=ig, ir=ir, zi=cd * (1 - i[0]), t=-50.0 * i[1], zg=cg * (1 - ig[2]), zr=50.0 * (1 - ir[3]), tgd=-cg * i[2])
 
 
 def goal_values(q, f):

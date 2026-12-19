@@ -21,7 +21,8 @@ each run makes one step from there. The step:
    0.3 dB of margin both with the assumed harmonic currents and with the balance's own, the RDS(on)-maximum part at the lowest V_PA and a 60 C board
    inside the 6 V gate rating, the drive at or below the design program's limit, the drain efficiency at or above the budget's break-even; and the input
    stage (network.input_j): |Gamma| <= 0.10 at RF_OUT and match loss <= 0.3 dB on each channel, drive margin >= 0 at the design point and hot with
-   V_PA low, and mu >= 1 at the 21 frequencies (network.stability_j at the bias point; the whole sweep is analyse.py's). SLSQP with the exact gradient
+   V_PA low, and the loop of the GRF2013's output and the final's input below 1 at the 21 frequencies (network.stability_j at the bias point; the whole
+   sweep is analyse.py's). SLSQP with the exact gradient
    and Jacobian (JAX through the 21 x 21 inversion, the circuit, the input stage and the harmonic balance). Computed inside +-2 mm only (where the
    optimum lies) and inside the ranges (the step taken: a length that wants to go further stops at the end of its range; if all unknowns together fail
    the clearance check or the outline, the ranges are drawn in and the step made again). Geometry checked again at the step, picture results/lengths_step.png.
@@ -82,9 +83,13 @@ def motion(p, lay, info):
     win = ramp(x, x1 - w / 2 - 0.03 - fan, x1 - w / 2 - 0.03) * (1 - ramp(x, x2 + w / 2 + 0.03, x2 + w / 2 + 0.03 + fan))
     field = {"l1_mm": (1, -0.5 * ramp(-y, w / 2 + 0.03, dep - w / 2 - 0.03) * (1 - ramp(-y, dep + w / 2 + 0.03, dep + w / 2 + 1.0)) * win * up)}
     below_t1 = dep + w / 2 + 0.2                                        # CH's motion starts below the hairpin
-    # CH's window starts right of the input stage's copper that lies as low as CH moves (R_BIAS, the VG_FINAL feed)
+    # where the window of a tuning trace is zero again: 0.03 mm short of its neighbours in the band it moves (CH: the input stage's copper that lies as
+    # low as CH moves, R_BIAS and the VG_FINAL feed, and the L2 loop; C2: the LF loop and the C3 land; C3, C4: the lands beside them)
     low = [gg.bounds[2] for gg, nt in mine.values() if gg.bounds[1] < -(net.VIA_Y2 + 0.3)] + [f.bounds[2] for f in lay["feed_shapes"].values() if f.bounds[2] < 0]
-    side = {"CH": (max(low) + 0.03, 5.2), "C2": (1.65, 7.2), "C3": (5.7, 9.7), "C4": (8.6, 20.0)}             # where the window is zero again
+    land = lambda n, k: s[f"{n} ground land"].bounds[k]
+    side = {"CH": (max(low) + 0.03, s["L2"].bounds[0] - 0.03), "C2": (s["LF"].bounds[2] + 0.03, land("C3", 0) - 0.03),
+            "C3": (land("C2", 2) + 0.03, land("C4", 0) - 0.03), "C4": (land("C3", 2) + 0.03, 20.0)}
+    reach = {"LF": (-1e9, land("C2", 0) - 0.03), "L2": (land("CH", 2) + 0.03, s["L3"].bounds[0] - 0.03), "L3": (s["L2"].bounds[2] + 0.03, 1e9)}      # a loop's window
     for h, k in LOOP.items():                                           # the far side of the loop moves away from the axis, the loop's sides stretch
         pts, w = lay["paths"][k]
         loop = pts[1:-1] if k == "LF" else pts[2:-2]
@@ -94,11 +99,12 @@ def motion(p, lay, info):
         u, length = sg * (y - near), abs(far - near)
         beyond = 1 - (ramp(y, far + w / 2 + 0.03, info["y1"]) if k == "LF" else ramp(-y, -far + w / 2 + 0.03, -info["y0"]))
         xl, xr = min(xs) - w / 2 - 0.03, max(xs) + w / 2 + 0.03
-        fan = 0.4 + np.maximum(0, u - length)                           # 0.4 mm beside the loop (L2 to L3 0.53 mm); wider beyond it, where the board is empty
-        start = xl - fan
+        fan = 0.4 + np.maximum(0, u - length)                           # 0.4 mm beside the loop (L2 to L3 0.53 mm); wider beyond it, where the board is empty,
+        start = np.maximum(xl - fan, reach[k][0])                       # but never onto the neighbours' copper
+        end = np.minimum(xr + fan, reach[k][1])
         if k == "LF":                                                   # the V_PA feed rises 0.43 mm left of LF to its top: the window stops 0.03 mm short of it
             start = np.maximum(start, s["V_PA feed"].bounds[0] + net.VPA_W + 0.03)
-        win = ramp(x, start, xl) * (1 - ramp(x, xr, xr + fan))
+        win = ramp(x, start, xl) * (1 - ramp(x, xr, end))
         field[h] = (1, sg * ramp(u, w / 2 + 0.03, length - w / 2 - 0.03) * beyond * win * up)
     for nm, n in list(NAMES.items())[:5]:
         if n == "T1":
@@ -155,15 +161,15 @@ I0 = [7 * i for i in range(3)]                                                  
 GM, GDS = nw.bias_point()
 CASE_D, CASE_H = nw.CASES[0][1], nw.CASES[-1][1]                                         # drive cases: design point, hot with V_PA low (input_stage.I_DRV_MA)
 OP1 = jnp.asarray([inp.op1(i) for i in inp.I_DRV_MA])
-MU_MIN = 1.0
+S22_GRF = jnp.asarray(nw.grf_s22_max(np.array(FREQ) * 1e9))                              # the driver's output reflection, largest of its bias sets
 LIMS, IK = jnp.asarray([lim for k, r, lim in net.LIMITS]), jnp.asarray([r for k, r, lim in net.LIMITS])
 DRIVE_MAX = jnp.asarray(nw.RES["drive_max_mw"]) * 1e-3                             # the design program's drive limit [W], 915, 902, 928 MHz
 CH = [f"{c / 1e6:.0f} MHz" for c in nw.CHANNELS]
 COND = (["reflection " + c for c in CH] + ["Z2f", "Z3f"] + [f"{k}f {c}" for c in CH for k in KS[1:]] + [f"{k}f balance {c}" for c in CH for k in KS[1:]]
         + ["gate rating " + c for c in CH] + ["drive " + c for c in CH] + ["efficiency floor " + c for c in CH]
-        + ["RF_OUT Gamma " + c for c in CH] + ["match loss " + c for c in CH] + ["drive margin design", "drive margin hot"] + [f"mu {f:.3f}" for f in FREQ])
+        + ["RF_OUT Gamma " + c for c in CH] + ["match loss " + c for c in CH] + ["drive margin design point", "drive margin hot case"] + [f"loop {f:.3f}" for f in FREQ])
 GROUPS = (["reflection", "Z2f", "Z3f"] + [f"{k}f" for k in KS[1:]] + [f"{k}f balance" for k in KS[1:]] + ["gate rating", "drive", "efficiency floor"]
-          + ["RF_OUT Gamma", "match loss", "drive margin", "mu"])
+          + ["RF_OUT Gamma", "match loss", "drive margin", "loop"])
 TRUST = 2.0                                                                       # mm: the step without bounds is still held inside +-2 mm, the largest tuning increase
 
 
@@ -176,11 +182,11 @@ def view(zz):
 
 def input_view(zz):
     """Input stage from the 21-port Z at the 21 frequencies: |Gamma| at RF_OUT and match loss at f0 of each channel (design case), the drive [W] at
-    915 MHz for the design and the hot case, mu at every frequency (bias point)."""
-    gam, _, loss, _, _ = jax.vmap(nw.input_j, in_axes=(0, 0, 0, None, None))(zz[jnp.array(I0)], FJ[jnp.array(I0)], ZC[jnp.array(I0)], CASE_D["q1"], CASE_D["i1"])
-    drive = jnp.stack([nw.input_j(zz[0], FJ[0], ZC[0], c["q1"], c["i1"])[3] for c in (CASE_D, CASE_H)])
-    mu = jax.vmap(nw.stability_j, in_axes=(0, 0, 0, None, None))(zz, FJ, ZC, GM, GDS)[0]
-    return gam, loss, drive, mu
+    915 MHz for the design and the hot case, and at every frequency the loop of the GRF2013's output and the final's input, |S22_GRF| |S11| (bias point)."""
+    gam, _, loss, _, _ = jax.vmap(nw.input_j, in_axes=(0, 0, 0, None, None, None))(zz[jnp.array(I0)], FJ[jnp.array(I0)], ZC[jnp.array(I0)], CASE_D["c_in"], CASE_D["q1"], CASE_D["i1"])
+    drive = jnp.stack([nw.input_j(zz[0], FJ[0], ZC[0], **c)[3] for c in (CASE_D, CASE_H)])
+    loop = jnp.abs(jax.vmap(nw.stability_j, in_axes=(0, 0, 0, None, None))(zz, FJ, ZC, GM, GDS)[4]) * S22_GRF
+    return gam, loss, drive, loop
 
 
 def evaluate(zz, margin):
@@ -188,9 +194,9 @@ def evaluate(zz, margin):
     The conditions are those of output_network_printed.py: guard rails (reflection 0.10 on each channel, |Z(2f)| 0.1 R_L and |Z(3f)| 3 R_L at 915 MHz),
     the mask with the assumed harmonic currents and with the balance's own, the sizing case inside the 6 V gate rating, the drive at or below the
     design program's limit, the drain efficiency at or above the budget's break-even; and the input stage (input_view): |Gamma| at RF_OUT, match loss,
-    drive margin, mu >= 1. margin [dB] is asked of every harmonic."""
+    drive margin, the loop of the driver's output and the final's input below 1. margin [dB] is asked of every harmonic."""
     vi, pl, loss = view(zz)
-    gam, mloss, drive, mu = input_view(zz)
+    gam, mloss, drive, loop = input_view(zz)
     op = jax.vmap(hb._point, in_axes=(0, 0, 0, None))(vi, pl, net._HB_P, hb.U0)
     n = len(net.SIZING_CASES)
     rail = jax.vmap(hb._point, in_axes=(0, 0, 0, None))(jnp.tile(vi, (n, 1)), jnp.tile(pl, (n, 1)), net._RAIL_P, hb.U0)
@@ -201,7 +207,7 @@ def evaluate(zz, margin):
     m = jnp.concatenate([(net.G_MAX - refl) / 0.1, jnp.stack([(z2 - jnp.abs(vi[0, 1])) / z2, jnp.log2(jnp.abs(vi[0, 2]) / z3)]),
                          ((LIMS - margin - hd) / 3).ravel(), ((LIMS - margin - op["hd"]) / 3).ravel(), 10 * jnp.log10(rail["p_load"] / net.P_ANT_MIN) / 0.3,
                          10 * jnp.log10(DRIVE_MAX / op["drive"]) / 0.3, (op["eta_d"] - net.ETA_D_MIN) / 0.01,
-                         (inp.GAMMA_MAX - gam) / 0.1, (inp.LOSS_LIMIT_DB - mloss) / 0.1, (OP1 - 10 * jnp.log10(drive * 1e3)) / 0.3, (mu - MU_MIN) / 0.2])
+                         (inp.GAMMA_MAX - gam) / 0.1, (inp.LOSS_LIMIT_DB - mloss) / 0.1, (OP1 - 10 * jnp.log10(drive * 1e3)) / 0.3, (1 - loop) / 0.2])
     return m, jnp.mean(op["cell_mw"]), op, jnp.maximum(op["residual"].max(), rail["residual"].max())
 
 
@@ -360,13 +366,14 @@ def efficiency_rows(zs):
 
 
 def input_table(zs):
-    """The input stage for each solved or predicted Z: |Gamma| at RF_OUT and match loss per channel, drive margin, the least mu at the 21 frequencies."""
-    say(f"\nInput stage (network.input_j; limits |Gamma| {inp.GAMMA_MAX}, match loss {inp.LOSS_LIMIT_DB} dB, drive margin >= 0 dB, mu >= {MU_MIN}), channels " + ", ".join(CH))
-    say(f"  {'':34s}  |Gamma| at RF_OUT        match loss dB           drive margin dB (design, hot)   least mu")
+    """The input stage for each solved or predicted Z: |Gamma| at RF_OUT and match loss per channel, drive margin, the largest loop of the driver's
+    output and the final's input at the 21 frequencies."""
+    say(f"\nInput stage (network.input_j; limits |Gamma| {inp.GAMMA_MAX}, match loss {inp.LOSS_LIMIT_DB} dB, drive margin >= 0 dB, loop |S22 S11| < 1), channels " + ", ".join(CH))
+    say(f"  {'':34s}  |Gamma| at RF_OUT        match loss dB           drive margin dB (design, hot)   largest loop")
     for name, q in zs:
-        gam, loss, drive, mu = (np.asarray(v) for v in input_view(jnp.asarray(q)))
+        gam, loss, drive, loop = (np.asarray(v) for v in input_view(jnp.asarray(q)))
         say(f"  {name:34s}  " + " ".join(f"{v:6.3f}" for v in gam) + "    " + " ".join(f"{v:6.3f}" for v in loss) + "    "
-            + " ".join(f"{float(o) - 10 * math.log10(d * 1e3):+6.2f}" for o, d in zip(OP1, drive)) + f"            {mu.min():6.2f}")
+            + " ".join(f"{float(o) - 10 * math.log10(d * 1e3):+6.2f}" for o, d in zip(OP1, drive)) + f"            {loop.max():6.3f}")
 
 
 def adopt(start, new):
@@ -498,7 +505,7 @@ def main():
     eff = efficiency_rows(zs)
     input_table(zs)
     say("\nSquared violations by condition (1 = clearly wrong: reflection 0.1 over, |Z(2f)| 10 % over, |Z(3f)| a factor 2 short, a harmonic 3 dB over, the load power at 6 V gate\n"
-        "or the drive 0.3 dB off, the drain efficiency 1 point under its floor; |Gamma| at RF_OUT 0.1 over, the match loss 0.1 dB over, the drive margin 0.3 dB short, mu 0.2 under 1)")
+        "or the drive 0.3 dB off, the drain efficiency 1 point under its floor; |Gamma| at RF_OUT 0.1 over, the match loss 0.1 dB over, the drive margin 0.3 dB short, the loop 0.2 over 1)")
     say(f"  {'':34s}" + "".join(f"{k[:11]:>12s}" for k in GROUPS))
     for name, q in zs:
         say(f"  {name:34s}" + "".join(f"{v:12.3f}" for v in violation(q)[1].values()))

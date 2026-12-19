@@ -5,10 +5,10 @@ Acceptance rows (limit, circuit model, field):
   stage 05     reflection at the die (05-4), |Z(2f)|, |Z(3f)| (05-5), loss, 2f ... 7f against the mask (worst channel) as output_network_printed.LIMITS;
                drain efficiency on each channel at or above the budget's break-even (drain_hb.py on the network, typical part, design point)
   input stage  |Gamma| at RF_OUT and match loss on each channel, drive margin at the design point and hot with V_PA low (network.input_rows)
-  stability    the least mu of the final from RF_OUT to P2 with the die's small-signal model at the bias point, 10 MHz to the top of the sweep
-               (network.stability_j; below the lowest solved frequency the quasi-static extension network.quasi_static, judged where it holds:
-               its error at em.F_CHECK is printed), and the largest |Gamma_in| of the GRF2013 with the final as its load; information: mu at the largest
-               g_m of the design point's load line
+  stability    the final from RF_OUT to P2 with the die's small-signal model at the bias point, 10 MHz to the top of the sweep (network.stability_j;
+               below the lowest solved frequency the quasi-static extension network.quasi_static, whose error at em.F_CHECK is printed), in its own
+               terminations: the loop of the GRF2013's output and the final's input |S22_GRF| |S11| < 1, and |Gamma_in| of the GRF2013 loaded by the final
+               < 1; information: the least mu (unconditional stability) at the bias point and at the largest g_m of the design point's load line
   layout       both stages inside 15 x 15 mm, stage 05 inside 12 x 12 mm, no clearance violation (final_stage.check)
 Writes results/final_stage_acceptance.json, results/final_stage_acceptance.txt, results/stage05_network.json (read by stage05_end_to_end.py and
 test_drain_hb.py) and results/stage05.s2p.
@@ -91,12 +91,14 @@ for tag, (gm, gds) in (("bias point", (gm_b, gds_b)), ("largest g_m on the load 
     mu = np.array([float(q[0]) for q in r])
     s11 = np.array([complex(q[4]) for q in r])
     stab[tag] = dict(gm=gm, gds=gds, mu=mu.tolist(), mu_load=[float(q[1]) for q in r], k=[float(q[2]) for q in r], min_mu=float(mu.min()), f_min=float(fs[int(np.argmin(mu))]),
-                     grf=nw.grf_gamma_in(fs, s11).tolist())
-sb = stab["bias point"]
-rows.append(("stability", f"least mu, bias point (g_m {gm_b * 1e3:.0f} mS), 10 MHz - {fs[-1] / 1e9:.1f} GHz (at {sb['f_min'] / 1e9:.3f} GHz)", 1.0, "min", float("nan"), sb["min_mu"]))
+                     grf=nw.grf_gamma_in(fs, s11).tolist(), loop=(np.abs(s11) * nw.grf_s22_max(fs)).tolist())
+sb, sl = stab["bias point"], stab["largest g_m on the load line"]
+rows.append(("stability", f"loop GRF2013 output - final input |S22 S11|, bias point (g_m {gm_b * 1e3:.0f} mS), 10 MHz - {fs[-1] / 1e9:.1f} GHz", 1.0, "max", float("nan"),
+             max(sb["loop"])))
 rows.append(("stability", "GRF2013 |Gamma_in| with the final as its load, largest", 1.0, "max", max(r_["max_gin"] for r_ in IS["stability"]["B"].values()), max(sb["grf"])))
-sl = stab["largest g_m on the load line"]
-rows.append(("stability (information)", f"least mu at the largest g_m of the load line ({gm_l * 1e3:.0f} mS) (at {sl['f_min'] / 1e9:.3f} GHz)", 1.0, "info", float("nan"), sl["min_mu"]))
+rows.append(("stability", f"information: least mu at the bias point (at {sb['f_min'] / 1e9:.3f} GHz)", 1.0, "info", float("nan"), sb["min_mu"]))
+rows.append(("stability", f"information: least mu at the largest g_m of the load line, {gm_l * 1e3:.0f} mS (at {sl['f_min'] / 1e9:.3f} GHz)", 1.0, "info", float("nan"),
+             sl["min_mu"]))
 
 lay = g.layout()
 bad, s5, sa, fits = g.check(lay)
