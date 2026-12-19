@@ -48,7 +48,7 @@ These are assumptions inside the programs. Each has a task that replaces it; re-
 | VRM loop response at load release | 20–50 µs | `vrm_spec.py` | TI PSpice transient model (task 06-SIM-2) |
 | Effective output capacitance of 4 × 22 µF at 8.3 V | 66 µF (not re-checked for the higher voltage) | `vrm_spec.py` | Capacitor DC-bias curves |
 | Varactor capacitance, tank parasitics | MAVR-001350 typical table (11.4 pF at 0.5 V … 2.5 pF at 4 V), log-linear between the points, limits 9.5–13.5 pF at 0.5 V; transistor input and pads 0.61 pF (estimate) plus a third of the printed loop's stray capacitance | `vco_tank.py` | Tank EM (task 02-EM-1); measured C–V curve (02-SIM-1, 02-MEAS-1); the tolerance curve is the typical curve scaled, an assumption |
-| Kvco | 26.2–51.3 MHz/V at the LO frequencies (computed from the C–V table; up to 1.76 : 1 at one LO frequency over the varactor tolerance) | `pll_loop_filter.py`, `vco_tank.py` | Measured Kvco from stage 02 |
+| Kvco | 26.2–51.3 MHz/V at the LO frequencies over the varactor tolerance, 24.2–51.8 MHz/V with the L1 and parasitic cases of 02-1 (computed from the C–V table; up to 1.81 : 1 at one LO frequency) | `pll_loop_filter.py`, `vco_tank.py` | Measured Kvco from stage 02 |
 | Diode ring of the mixer | Generic Schottky ring (HSMS-282x parameters), output reduced by the difference between its conversion loss and the MCA1-24LH+ datasheet's 7.26 dB | `diode_ring.py`, `digital_if_chain.py` | Measured switched ring (03-MEAS-1) |
 | Driver gain at 915 MHz on 3.0 V | 20 dB expected | `diode_ring.py`, `digital_if_chain.py` | 04-DAT-1 |
 | IF filter inductors at 15 MHz | Data-sheet Q (at 25 and 250 MHz) scaled with √f: Q 12.1 and 8.3 | `if_filter.py` | Coilcraft Q curves or measurement (03-DAT-2) |
