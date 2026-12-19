@@ -124,7 +124,7 @@ Driver at 24.1 mA, LO +6 dBm (overhead 256 mW) in every row:
 
 | ID | Criterion | Target |
 |---|---|---|
-| 06-1 | Overhead from the cell (everything except the final), TX, V_CELL 3.7 V | ≤ 256 mW at the design point (driver at 24.1 mA, LO +6 dBm); ≤ 313 mW with the driver at 40 mA (the budget's own figures); both move with the driver current and LO level of PRD 04 task 04-SIM-2 |
+| 06-1 | Overhead from the cell (everything except the final), TX, V_CELL 3.7 V | ≤ 247 mW at the design point (driver at 24.1 mA); ≤ 304 mW with the driver at 40 mA; both move with the driver currents of PRD 04 task 04-SIM-2. **Not met by the budget:** 256 / 313 mW with the LO stage's drain swing held to its 5 V rating (5.3 mA, PRD 02 §2.1); the owner decides (BACKLOG item 8) |
 | 06-2 | V_PA in regulation, forced PWM, 0.1 % divider | 8.541–8.745 V |
 | 06-3 | V_PA in all states incl. soft start and turn-off overshoot (06-SIM-2) | ≤ 9.0 V |
 | 06-4 | V_PA converter efficiency at 110 mA, 8.64 V, forced PWM | ≥ 85.5 % at V_CELL 3.0 V; ≥ 86.0 % at 3.7 V |

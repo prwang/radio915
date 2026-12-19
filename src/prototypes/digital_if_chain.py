@@ -18,7 +18,7 @@ Inputs, all read from result files:
 - results/final_stage_drive.json (final_stage_drive.py): drive of the final at the design point and with the board at 60 C and V_PA
   at its minimum.
 Masks, at the chosen LO level: the chain of digital_if.py with the IF port as a soft limiter tanh(g x), g set so that its 3-IF product
-equals the ring's at that level; LO leaking through the mixer from its datasheet L-R isolation; two SAWs; hard-limiting final. The same check with one
+equals the ring's at that level; and the same at the top of the LO range (information: whether the masks bound the LO level); LO leaking through the mixer from its datasheet L-R isolation; two SAWs; hard-limiting final. The same check with one
 SAW shows why the chain has two.
 Writes results/digital_if_chain.json: the driver's input from the SAWs against the LO level at the mixer over the ring's table (typical
 buffer, typical SAW loss: drv_in_table) and the LO range of the design variable (+6 dBm to the MCA1-24LH+'s level 10, +10 dBm); at the
@@ -119,10 +119,21 @@ if __name__ == "__main__":
         masks[ch] = D.chain("buffer, LC, switched ring, 2 SAW", x, v, ch, F.lc, shape, leak, 2)[1]
     for ch in (920., 924., 927.):
         D.chain("buffer, LC, switched ring, 1 SAW", x, v, ch, F.lc, shape, leak, 1)
-    worst = lambda k: max(m[k] for m in masks.values())
-    masks_ok = worst(1) <= 10 and worst(2) <= -20 and worst(3) <= -69.2
-    print(f"Two SAWs, after the limiter, worst channel: EVM {worst(1):.1f} %, outside 902-928 MHz {worst(2):.1f} dB, "
-          f"from 960 MHz {worst(3):.1f} dBc/MHz ({'all pass' if masks_ok else 'FAIL'})")
+    worst = lambda ms, k: max(m[k] for m in ms.values())
+    ok_of = lambda ms: worst(ms, 1) <= 10 and worst(ms, 2) <= -20 and worst(ms, 3) <= -69.2
+    masks_ok = ok_of(masks)
+    print(f"Two SAWs, after the limiter, worst channel: EVM {worst(masks, 1):.1f} %, outside 902-928 MHz {worst(masks, 2):.1f} dB, "
+          f"from 960 MHz {worst(masks, 3):.1f} dBc/MHz ({'all pass' if masks_ok else 'FAIL'})")
+    lo_top = ring["lo_design_range_dbm"][1]                     # the top of the LO variable's range: do the masks bound the LO level?
+    out_t, h3_t, _ = ring_at(lo_top, ring["rows"])
+    out_t -= optimism
+    g_t, leak_t = brentq(lambda g_: h3_of(g_) - h3_t, 0.05, 50), lo_top - ISO_LR - out_t
+    print(f"\nAt the top of the LO range, {lo_top:+.1f} dBm: g = {g_t:.2f} (3-IF product {h3_t:.1f} dBc); LO through the mixer {leak_t:.1f} dBc")
+    top = {ch: D.chain(f"2 SAW, LO {lo_top:+.0f} dBm", x, v, ch, F.lc, lambda w: np.tanh(g_t * w / np.abs(w).max()), leak_t, 2)[1]
+           for ch in (903., 909., 915., 920., 921., 924., 927.)}
+    print(f"Two SAWs at LO {lo_top:+.1f} dBm, worst channel: EVM {worst(top, 1):.1f} %, outside 902-928 MHz {worst(top, 2):.1f} dB, "
+          f"from 960 MHz {worst(top, 3):.1f} dBc/MHz ({'all pass' if ok_of(top) else 'FAIL'}; information: the masks "
+          f"{'do not bound' if ok_of(top) else 'bound'} the LO level)")
 
     # supply of the buffer and the LO stage (efficiency_budget.py)
     buf = i_buf / math.pi * F.V_BUF * 1e3                       # rail current = half-wave of the IF current
