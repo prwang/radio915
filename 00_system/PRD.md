@@ -164,7 +164,7 @@ Mesh and physics defaults:
 | SYS-2 | Output at V_PA maximum (8.75 V), typical curves, driver at 40 mA (its hot setting) | Open: the figure and its limit come from task 06-SIM-4 |
 | SYS-3 | Battery-to-RF efficiency, all converters included, cell 3.0–4.2 V | ≥ 50 % |
 | SYS-4 | Carrier accuracy at 25 °C | ≤ ±3 ppm |
-| SYS-5 | Harmonics 2f–7f conducted | 2f ≤ −40 dBc; 3f–6f ≤ −70 dBc; 7f ≤ −55 dBc (the mask of PRD 05 §4.3) |
+| SYS-5 | Harmonics 2f–7f conducted | ≤ −69 dBc |
 | SYS-6 | PSD | ≤ 8 dBm / 3 kHz |
 | SYS-7 | O-QPSK EVM with a reference receiver | ≤ 10 % |
 | SYS-8 | V_PA at any time, including turn-off overshoot | ≤ 9.0 V |
