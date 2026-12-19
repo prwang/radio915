@@ -138,8 +138,9 @@ result, what is left) in the same commit as its work, and deletes it when the ta
    y 2.4–7.0) holds J1 without growth, but its feed would cross the C4 stub. These are estimates, not yet a drawn layout check. Asked the owner
    which placement (coordinator, 19 December 2026). Left: that
    decision, J1 in `final_stage.py` (pads, ground vias, same-plane port P2, laminate past J1, field.motion's +x ramps), its picture, the solves
-   (≤ 3), the propagation of the 21.3 mW drive into PRD 04 / 06 / 07 and INPUT_STAGE.md tables (efficiency_budget.py, input_stage.py runs that
-   move copper wait for the field-step design), `test_step.py` over 45 s at the stored step (24 s at d80f09a1; at the step its first try fails the layout check and the SLSQP after the
+   (≤ 3), `input_stage.py` with the calibrated gate model (it redesigns the copper the field holds: waits for the field-step design), and with it the
+   figures it produces: INPUT_STAGE.md's drive table, PRD 07's hot margin +1.38 dB, `results/input_stage.json` / `.txt` (PRD 04 / 05 / 06 drive
+   tables and `efficiency_budget.py` are rerun with 0.164 nH), `test_step.py` over 45 s at the stored step (24 s at d80f09a1; at the step its first try fails the layout check and the SLSQP after the
    ranges are drawn in does not end inside the limit, cause not found). Control of the item-4 scratch run: with L_S 0.25 nH the same copy gives the
    committed FAIL (928 MHz −0.16 dB).
 26. **V_PA converter in power save (PFM) unless a real limit bites** (owner, 19 December 2026: "if the converter spur doesn't break the frequency

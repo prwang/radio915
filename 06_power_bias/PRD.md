@@ -88,16 +88,16 @@ Driver at 24.1 mA, LO +6 dBm (overhead 256 mW) in every row:
 
 | Operating point (+28.0 dBm, typical curves unless stated) | Drain efficiency | Drive | Driver OP1dB margin (14.53 dBm at 24.1 mA) | Battery-to-RF at a 3.0 / 3.7 / 4.2 V cell |
 |---|---|---|---|---|
-| **Design point: 8.64 V, board 25 °C, quiescent current 10 mA** | 77.9 % | 24.3 mW (13.9 dBm) | +0.68 dB | **50.1 / 50.3 / 50.5 %** |
-| Board 60 °C | 77.2 % | 29.4 mW | −0.14 dB | 49.7 / 49.9 / 50.1 % |
-| Board 60 °C, V_PA 8.54 V | 77.8 % | 31.0 mW | −0.38 dB | 50.1 / 50.3 / 50.5 % |
-| Board −20 °C | 78.7 % | 20.7 mW | +1.37 dB | 50.5 / 50.7 / 50.9 % |
-| Quiescent current 2 mA, 25 °C | 79.9 % | 32.5 mW | −0.59 dB | 51.1 / 51.3 / 51.5 % |
-| Quiescent current 30 mA, 25 °C | 74.9 % | 18.4 mW | +1.88 dB | 48.6 / 48.8 / 49.0 % |
-| Limit case: RDS(on) maximum, same current (R only), 25 °C | 76.4 % | 46.2 mW | −2.12 dB | 49.3 / 49.6 / 49.8 % |
-| Limit case: RDS(on) maximum, less current (R and I), 25 °C | 76.5 % | 52.3 mW | −2.65 dB | 49.4 / 49.6 / 49.8 % |
-| Limit case, R only, 60 °C | 75.3 % | 63.0 mW | −3.46 dB | 48.8 / 49.0 / 49.2 % |
-| Limit case, R and I, 60 °C | 75.5 % | 72.1 mW | −4.04 dB | 48.9 / 49.1 / 49.3 % |
+| **Design point: 8.64 V, board 25 °C, quiescent current 10 mA** | 77.9 % | 21.3 mW (13.3 dBm) | +1.24 dB | **50.1 / 50.3 / 50.5 %** |
+| Board 60 °C | 77.2 % | 26.1 mW | +0.37 dB | 49.7 / 49.9 / 50.1 % |
+| Board 60 °C, V_PA 8.54 V | 77.8 % | 27.6 mW | +0.12 dB | 50.1 / 50.3 / 50.5 % |
+| Board −20 °C | 78.7 % | 18.0 mW | +1.97 dB | 50.5 / 50.7 / 50.9 % |
+| Quiescent current 2 mA, 25 °C | 79.9 % | 29.0 mW | −0.10 dB | 51.1 / 51.3 / 51.5 % |
+| Quiescent current 30 mA, 25 °C | 74.9 % | 15.9 mW | +2.51 dB | 48.6 / 48.8 / 49.0 % |
+| Limit case: RDS(on) maximum, same current (R only), 25 °C | 76.4 % | 41.9 mW | −1.68 dB | 49.3 / 49.6 / 49.8 % |
+| Limit case: RDS(on) maximum, less current (R and I), 25 °C | 76.5 % | 47.6 mW | −2.24 dB | 49.4 / 49.6 / 49.8 % |
+| Limit case, R only, 60 °C | 75.3 % | 57.8 mW | −3.09 dB | 48.8 / 49.0 / 49.2 % |
+| Limit case, R and I, 60 °C | 75.5 % | 66.4 mW | −3.69 dB | 48.9 / 49.1 / 49.3 % |
 
 - **Design point: 50.3 % at a 3.7 V cell, 50.1 % at 3.0 V**, with the 0.25 dB allowance for the output network, the driver at 24.1 mA and the LO at +6 dBm. Break-even: drain efficiency × converter efficiency ≥ 66.4 %, which is 77.25 % drain efficiency at 86.0 % (`results/efficiency_budget.json`). With the output network's computed loss (0.270 dB): 49.9 / 50.2 / 50.3 %.
 - At 24.1 mA the driver does not give the gain it needs from −5.60 dBm (PRD 04 §3). Overhead against the driver's quiescent current: 241 / 259 / 277 / 313 / 370 mW at 20 / 25 / 30 / 40 / 56 mA, break-even η_d × η_VRM 65.5 / 66.7 / 67.9 / 70.4 / 74.9 % (`efficiency_budget.txt` section 3). Every 10 mA of driver current costs about 36 mW from the cell. The output network design (`output_network_printed.py`) chooses the driver current and the LO level with the network and finds no point at which the driver's gain and SYS-3 hold together: with every other condition held, 928 MHz stays 0.16 dB short of compressed gain at LO +9.70 dBm and 25.9 mA, SYS-3 binding at 902 MHz (task 04-SIM-2).

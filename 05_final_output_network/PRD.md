@@ -145,7 +145,7 @@ What moves the gain at +28.0 dBm, and where each figure comes from:
 | C_ISS at its maximum (×1.2) | 13.7 dB | 28.4 mW | Datasheet limit |
 | Quiescent current 2 / 30 mA | 13.6 / 16.2 dB | 29.0 / 15.9 mW | Design choice: drain efficiency 79.9 / 74.9 % |
 | +28.7 dBm instead of +28.0 dBm | 12.5 dB | 43.9 mW | Design choice: more saturation |
-| **Limit case:** R_DS(on) maximum, same current (R only) / less current (R and I), 25 °C | 11.6 / 11.1 dB | 46.2 / 52.3 mW | Datasheet maxima, plus an assumption about the transfer curve of such a part. Not evidence that such parts exist |
+| **Limit case:** R_DS(on) maximum, same current (R only) / less current (R and I), 25 °C | 12.0 / 11.5 dB | 41.8 / 47.6 mW | Datasheet maxima, plus an assumption about the transfer curve of such a part. Not evidence that such parts exist |
 | Limit case, board at 60 °C | 10.3 / 9.7 dB | 63.0 / 72.0 mW | Same |
 | Limit case, board at 60 °C and V_PA at 8.54 V | 9.8 / 9.2 dB | 70.7 / 80.5 mW | Same |
 
@@ -335,6 +335,6 @@ These are device-bound corners. Under the nominal-mask rule they are reported, a
 2. Which corner must the +28.0 dBm hold at? The load is sized for a 3.3 Ω part at 8.54 V, and the design holds that part inside the 6 V gate rating; with the datasheet curves it then needs 68.6–105.7 mW of drive at a 60 °C board, above the GRF2013's measured range (62 mW at 56 mA). Parts on the typical curves need 24.7–36.0 mW. Until samples are measured (05-MEAS-1) the requirement is stated for the typical curves, and a part at both datasheet limits is not covered.
 3. The part-to-part spread of the transfer curve and of C_OSS is not in the datasheet. C_OSS has a production limit of 2.4 pF at 50 V against 1.6 pF typical; if the whole curve scaled by that ratio, C_OUT would be 5.8 pF, outside the 4.98 pF that §4.6 covers with a capacitor change.
 4. Peak drain current is 62–66 % of the 0.5 A rating, which the datasheet gives as both the continuous and the pulsed limit. Is that margin acceptable?
-5. Bias feed resistor: 470 Ω costs 2.1 mW of drive; 2.2 kΩ would need 22.5 mW of drive instead of 24.3 mW (`final_stage_drive.py`), but the gate leakage limit (0.5 mA at 5 V) could then shift the bias by 0.2 V. Decide after measuring the leakage of samples at the operating swing.
+5. Bias feed resistor: 470 Ω costs 2.1 mW of drive; 2.2 kΩ would need 19.5 mW of drive instead of 21.3 mW (`final_stage_drive.py`), but the gate leakage limit (0.5 mA at 5 V) could then shift the bias by 0.2 V. Decide after measuring the leakage of samples at the operating swing.
 6. The mask is 2f −40 dBc, 3f–6f −70 dBc and 7f −55 dBc. 2f and 7f are outside the FCC restricted bands; 8f to 10f, partly inside them, are not yet in the program's harmonic list (05-EM-2 adds them). Confirm the limits for 8f to 10f.
 7. Shield-can lid height over this stage (it lowers the inductance of the loops and affects 4f–7f). Antenna connector type.
