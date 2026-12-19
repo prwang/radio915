@@ -4,7 +4,7 @@ The harmonic balance is drain_hb.py (k = 1 ... 7, self-heating, gate swing for +
 not idealised here: at f0 to 7f0 the drain sees the complex impedance of the field solution at the intrinsic drain (C_OUT and the die inductance
 included), and the power at the load follows from the drain current of each harmonic and the solved transfer. So the loss, the detuning and the
 harmonic currents are results, not assumptions. The drive is computed at the channel's own frequency.
-Reads ../em/stage05/ngsolve/results/stage05_network.json (em.py, analyse.py) and the mask from results/output_network_printed.json. The typical part runs on
+Reads ../em/stage05/ngsolve/results/stage05_network.json (analyse.py) and the mask from results/output_network_printed.json. The typical part runs on
 the 915 MHz channel at every corner and on the 902 and 928 MHz channels at the design point; the mask is judged on all three. The gate swing is set for +28.0 dBm at the load.
 Run: timeout 45 python3 stage05_end_to_end.py
 """

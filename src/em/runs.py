@@ -26,7 +26,8 @@ def _db():
     return c
 
 
-def _digest(h, v):
+def digest(h, v):
+    """Feed v into the hash h: a function by its source, an existing file by its contents, arrays, dicts, lists and other values by their bytes or repr."""
     if callable(v) and not isinstance(v, type):
         h.update(inspect.getsource(v).encode())
     elif isinstance(v, str) and os.path.isfile(v):
@@ -35,12 +36,35 @@ def _digest(h, v):
         h.update(str((v.dtype, v.shape)).encode()); h.update(np.ascontiguousarray(v).tobytes())
     elif isinstance(v, dict):
         for k in sorted(v):
-            h.update(str(k).encode()); _digest(h, v[k])
+            h.update(str(k).encode()); digest(h, v[k])
     elif isinstance(v, (list, tuple)):
         for q in v:
-            _digest(h, q)
+            digest(h, q)
     else:
         h.update(repr(v).encode())
+
+
+def key(name, code, inputs):
+    """The key of a step: hash of its name, code and inputs."""
+    h = hashlib.sha256(name.encode())
+    digest(h, code)
+    digest(h, inputs)
+    return h.hexdigest()[:20]
+
+
+def stored(name, code, inputs):
+    """The stored result of a step, read only (no run is recorded): a Result, or None if the step is not in the database with its files."""
+    k = key(name, code, inputs)
+    path = os.path.join(DIR, k)
+    if not os.path.isfile(DB):
+        return None
+    with _db() as c:
+        row = c.execute("select seconds from steps where key = ?", (k,)).fetchone()
+    if not (row and os.path.isfile(os.path.join(path, "done"))):
+        return None
+    r = Result(Run._read(path))
+    r.key = k
+    return r
 
 
 class Result(dict):
@@ -57,16 +81,13 @@ class Run:
             self.id = c.execute("insert into runs (program, started, status) values (?, ?, 'running')", (program, time.time())).lastrowid
 
     def step(self, name, code, inputs, compute):
-        h = hashlib.sha256(name.encode())
-        _digest(h, code)
-        _digest(h, inputs)
-        key = h.hexdigest()[:20]
-        path = os.path.join(DIR, key)
+        k = key(name, code, inputs)
+        path = os.path.join(DIR, k)
         with _db() as c:
-            row = c.execute("select seconds from steps where key = ?", (key,)).fetchone()
+            row = c.execute("select seconds from steps where key = ?", (k,)).fetchone()
         if row and os.path.isfile(os.path.join(path, "done")):
             out = self._read(path)
-            print(f"[checkpoint] {name}: read back (computed in {row[0]:.0f} s, key {key})", flush=True)
+            print(f"[checkpoint] {name}: read back (computed in {row[0]:.0f} s, key {k})", flush=True)
             computed = 0
         else:
             t = time.time()
@@ -75,13 +96,13 @@ class Run:
             self._write(path, out)
             out = self._read(path)                                         # the run goes on with what a resumed run would read
             with _db() as c:
-                c.execute("insert or replace into steps values (?, ?, ?, ?, ?, ?, ?)", (key, self.id, self.program, name, time.time() - t, time.time(),
+                c.execute("insert or replace into steps values (?, ?, ?, ?, ?, ?, ?)", (k, self.id, self.program, name, time.time() - t, time.time(),
                                                                                      sum(os.path.getsize(os.path.join(path, f)) for f in os.listdir(path))))
             computed = 1
         with _db() as c:
-            c.execute("insert into uses values (?, ?, ?, ?)", (self.id, key, time.time(), computed))
+            c.execute("insert into uses values (?, ?, ?, ?)", (self.id, k, time.time(), computed))
         r = Result(out)
-        r.key = key
+        r.key = k
         return r
 
     def finish(self, ok=True):

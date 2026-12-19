@@ -602,7 +602,7 @@ VPA_W, VPA_CLEAR = 0.30, 0.43                                     # V_PA feed wi
 def vpa_feed(p_lf, wf, side):
     """V_PA feed: from the island left at y 2.0 ... 2.3, then up beside the LF loop to the top of the square loop of the network design (side
     'side'), where it leaves the stage upward; a field trim of the loop height does not move it. The riser keeps VPA_CLEAR from the loop's
-    left side: outside the 0.4 mm band beside the loop that the loop-height field of src/em/stage05/ngsolve/lengths.py moves. The left of
+    left side: outside the 0.4 mm band beside the loop that the loop-height field of src/em/stage05/ngsolve/field.py moves. The left of
     the stage is left free for the input stage (input_stage.py)."""
     xl, top = min(px for px, py in p_lf) - wf / 2, 2.55 + 0.225 + wf + side
     xv = xl - VPA_CLEAR - VPA_W

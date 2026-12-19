@@ -7,10 +7,11 @@
      (results/input_stage.json): |Gamma| at RF_OUT and match loss on the three channels, Z_in, the drive of each case and the margins. The source
      inductance is counted once: L_S_DIE in the die plus the synthetic's mutual term equal the L_S of input_stage.py's r_ls; with the whole L_S
      lumped in the die as well the drive would differ (printed).
-  3. The goals of the adaption: the first-order changes of Z at the intrinsic drain, the transfer to the load, Z at the intrinsic gate, at RF_OUT and the
-     drain-to-gate transfer for a small change dZ equal i' dZ j with the currents of network.loaded (relative error below 1e-4).
+  3. The goals of the field layer's adaption (field.py, the 21-port in its reference termination set): the first-order changes of the impedance at the
+     drain node, the transfer to P2, the impedance at the gate node, at RF_OUT and the drain-to-gate transfer for a small change dZ equal i' dZ j with
+     the currents of field.loaded (relative error below 1e-4).
   4. Stability: the die's admittance (network.die_y) is reciprocal with g_m = 0 and gives g_m as its transadmittance at low frequency; the final
-     with g_m = 0 is passive, so mu > 1 at every frequency of em.F_GRID; network.quasi_static recovers an exact A / jw + B + jw C. The bias-point
+     with g_m = 0 is passive, so mu > 1 at every frequency of field.F_GRID; network.quasi_static recovers an exact A / jw + B + jw C. The bias-point
      mu and the GRF2013's |Gamma_in| of the synthetic final are printed (information: the synthetic has no couplings).
 Run: timeout 45 nice -n 19 ~/opt/ngsolve-venv/bin/python test_network.py
 """
@@ -19,7 +20,7 @@ import numpy as np
 import jax.numpy as jnp
 import synthetic as S
 import network as nw
-import em
+import field
 t0, ok = time.time(), True
 inp, hb = nw.inp, nw.hb
 P0 = jnp.zeros(10)
@@ -67,23 +68,27 @@ print(f"   largest difference {worst:.1e} (|Gamma|, relative Z_in and drive, dB)
 
 rng = np.random.default_rng(3)
 e3 = 0.0
+lay = field.g.layout()
+z0 = field.feed_z0(lay)
 for f in (nw.F0, 2 * nw.F0):
     z = np.asarray(S.synthetic(P0, f))
     dz = rng.normal(size=z.shape) + 1j * rng.normal(size=z.shape)
     dz = (dz + dz.T) * 1e-9 * np.abs(z).max()
-    q0, q1 = nw.loaded(z, f), nw.loaded(z + dz, f)
-    pred = np.array([i @ dz @ j for i, j in nw.goal_pairs(q0, f)])
-    real = nw.goal_values(q1, f) - nw.goal_values(q0, f)
+    t = field.ref_terms(f, z0)
+    q0, q1 = field.loaded(z, f, t), field.loaded(z + dz, f, t)
+    pred = np.array([i @ dz @ j for i, j in field.goal_pairs(q0, f)])
+    real = field.goal_values(q1, f) - field.goal_values(q0, f)
     e3 = max(e3, float(np.max(np.abs(real - pred) / np.maximum(np.abs(pred), 1e-30))))
 ok &= e3 < 1e-4
-print(f"3. goals of the adaption: first-order change i' dZ j against the change of the quantities, 915 and 1830 MHz: largest relative error {e3:.1e}")
+print(f"3. goals of the field layer's adaption (reference terminations): first-order change i' dZ j against the change of the quantities, 915 and 1830 MHz: "
+      f"largest relative error {e3:.1e}")
 
 y0 = np.asarray(nw.die_y(1e3, 0.0, 1e-5))
 yl = np.asarray(nw.die_y(1e3, 0.05, 1e-5))
 e4 = abs(y0[0, 1] - y0[1, 0]) / abs(y0).max()
 e5 = abs((yl[1, 0] - yl[0, 1]) / 0.05 - 1)
 mus = []
-for fg in em.F_GRID:
+for fg in field.F_GRID:
     f = fg * 1e9
     mus.append(float(nw.stability_j(np.asarray(S.synthetic(P0, f)), f, nw.terms(f), 0.0, 1e-5)[0]))
 a, b, c = (rng.normal(size=(21, 21)) + 1j * rng.normal(size=(21, 21)) for _ in range(3))
@@ -94,10 +99,10 @@ ok &= e4 < 1e-12 and e5 < 1e-3 and min(mus) > 1 and e6 < 1e-9
 print(f"4. die admittance with g_m = 0: reciprocity error {e4:.1e}; with g_m = 50 mS, (Y21 - Y12) / g_m at 1 kHz off by {e5:.1e}; "
       f"final with g_m = 0: least mu {min(mus):.3f} (> 1, passive); quasi-static extension at 10 MHz: error {e6:.1e}")
 gm, gds = nw.bias_point()
-st = [nw.stability_j(np.asarray(S.synthetic(P0, fg * 1e9)), fg * 1e9, nw.terms(fg * 1e9), gm, gds) for fg in em.F_GRID]
+st = [nw.stability_j(np.asarray(S.synthetic(P0, fg * 1e9)), fg * 1e9, nw.terms(fg * 1e9), gm, gds) for fg in field.F_GRID]
 mu = np.array([float(q[0]) for q in st])
-grf = nw.grf_gamma_in(np.array(em.F_GRID) * 1e9, np.array([complex(q[4]) for q in st]))
-print(f"   information, the synthetic final at the bias point (g_m {gm * 1e3:.1f} mS): least mu {mu.min():.3f} at {em.F_GRID[int(np.argmin(mu))]:.3f} GHz; "
+grf = nw.grf_gamma_in(np.array(field.F_GRID) * 1e9, np.array([complex(q[4]) for q in st]))
+print(f"   information, the synthetic final at the bias point (g_m {gm * 1e3:.1f} mS): least mu {mu.min():.3f} at {field.F_GRID[int(np.argmin(mu))]:.3f} GHz; "
       f"GRF2013 |Gamma_in| at most {grf.max():.3f}")
 print(f"Whole test {time.time() - t0:.0f} s")
 print("RESULT: " + ("PASS" if ok else "FAIL"))
