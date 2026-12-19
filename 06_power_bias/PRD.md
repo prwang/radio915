@@ -33,7 +33,7 @@ Design values. Source: `vrm_spec.py` → `results/vrm_spec.txt` (tolerance stack
 | Operating region | Always boosting: V_CELL ≤ 4.2 V < V_PA | — |
 | Inductor current at 121 mA out | 370 / 300 / 264 mA at V_CELL 3.0 / 3.7 / 4.2 V | Below the power-save threshold: the part runs power-save unless PS/SYNC is low |
 | Conduction loss | 17.8 / 11.4 / 8.7 mW (1.8 / 1.1 / 0.9 % of the output) | On-resistances + 14.4 mΩ inductor; switching loss is not published |
-| Efficiency | **86.5 % at a 3.0 V cell, 88.2 % at 3.7 V, 89.2 % at 4.2 V**, at 100–120 mA | Read on 11 December 2026 from TI datasheet SLVSC58B Figure 13 (V_OUT = 9 V, PS/SYNC low, 25 °C, TI's 1.5 µH inductor). The plot is a small bitmap: ±1 point. V_OUT = 8.28 V lies between Figure 11 (7 V) and Figure 13; the 9 V figure is the lower one. Forced PWM (Figure 14) was not read. Task 06-MEAS-1 confirms it with the chosen inductor |
+| Efficiency | Power save: **86.5 % at a 3.0 V cell, 88.2 % at 3.7 V, 89.2 % at 4.2 V** (the values of `efficiency_budget.py`; the vector curves give 86.6 / 88.0 / 89.0 % at 110 mA, within 0.2 points); forced PWM: **85.5 / 86.0 / 86.4 %** at 110 mA (84.6–86.5 / 85.0–87.0 / 85.3–87.5 % over 100–121 mA) | Read on 19 December 2026 from the vector curves of TI datasheet SLVSC58B (revised March 2019) page 21: Figure 13 (V_OUT = 9 V, PFM, PS/SYNC high) and Figure 14 (V_OUT = 9 V, PWM, PS/SYNC low), 25 °C, TI's 1.5 µH inductor; 3.7 V interpolated between the 3.0 and 4.2 V curves. V_OUT = 8.28 V lies between Figure 11/12 (7 V) and Figure 13/14; the 9 V figures are the lower ones. Forced PWM costs 1.1 / 2.0 / 2.6 points at 3.0 / 3.7 / 4.2 V. Task 06-MEAS-1 confirms both with the chosen inductor |
 | Mode in TX | Default forced PWM (PS/SYNC low, or an external 2.1–2.8 MHz clock); power save is the alternative | Decide on measured efficiency and spectrum (task 06-MEAS-1) |
 | Inductor | 1.5 µH, I_sat ≥ 3 A, low DCR (datasheet example XFL4020-152ME, 14.4 mΩ) | Datasheet |
 | Output capacitors | 4 × 22 µF X7R, ≥ 16 V rated (66 µF effective assumed; the DC-bias derating at 8.3 V must be confirmed) | ΔV = I·t/C: 37–91 mV for a 121 mA release and a 20–50 µs response |
@@ -116,7 +116,7 @@ Source: `efficiency_budget.py` → `results/efficiency_budget.txt`.
 
 ## 9. Open questions
 
-1. TPS63070 efficiency at 8.28 V out with the chosen inductor and in forced PWM: the budget uses the power-save curve for 9 V out (86.5–89.2 %). Measure both modes (06-MEAS-1). Every point of VRM efficiency is 0.45 points of battery-to-RF efficiency.
+1. TPS63070 efficiency at 8.28 V out with the chosen inductor, both modes (06-MEAS-1). The budget uses the power-save curve for 9 V out (86.5–89.2 %); the TX mode default above is forced PWM, whose curve is 85.5–86.4 % at 110 mA, so the mode decides up to 2.6 points of VRM efficiency. Every point of VRM efficiency is 0.45 points of battery-to-RF efficiency.
 2. **06-CHK-1:** the TPS63070 absolute maximum output voltage and its behaviour above 9 V; the BD50FA1MG-M datasheet (quiescent current over load and temperature, dropout, stability with 10 µF); the MMSZ5239B leakage at 8.3–8.8 V.
 3. **06-CHK-2:** TPS62842 datasheet: VSET resistor for 3.0 V, efficiency at 40–80 mA from 3.0–4.2 V in forced PWM, behaviour at 100 % duty, switching frequency (for the post-filter and for spurs on the LO).
 4. **06-CHK-3:** LP5907 datasheet: dropout at 30 mA (0.2 V of headroom is available), noise and PSRR at the buck's switching frequency.
