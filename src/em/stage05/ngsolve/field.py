@@ -222,7 +222,7 @@ def motion(p, lay):
     low = [gg.bounds[2] for gg, nt in mine.values() if gg.bounds[1] < -(net.VIA_Y2 + 0.3)] + [f.bounds[2] for f in lay["feed_shapes"].values() if f.bounds[2] < 0]
     land = lambda n, k: s[f"{n} ground land"].bounds[k]
     side = {"CH": (max(low) + 0.03, s["L2"].bounds[0] - 0.03), "C2": (s["LF"].bounds[2] + 0.03, land("C3", 0) - 0.03),
-            "C3": (land("C2", 2) + 0.03, land("C4", 0) - 0.03), "C4": (land("C3", 2) + 0.03, 20.0)}
+            "C3": (land("C2", 2) + 0.03, land("C4", 0) - 0.03), "C4": (land("C3", 2) + 0.03, lay["j1"]["J1 ground pad +y"].bounds[0] - 0.03)}
     reach = {"LF": (-1e9, land("C2", 0) - 0.03), "L2": (max(land("CH", 2), x2 + w / 2) + 0.03, s["L3"].bounds[0] - 0.03),       # a loop's window; L2's
              "L3": (s["L2"].bounds[2] + 0.03, 1e9)}                                                                                 # ends at T1's right leg too
     for h, k in LOOP.items():                                           # the far side of the loop moves away from the axis, the loop's sides stretch
@@ -257,7 +257,7 @@ def motion(p, lay):
     field["hD_mm"] = (1, ramp(y, lo_y, q["p"] - wd / 2 - 0.03) * (1 - ramp(y, ytop + 0.03, info["y1"])) * (1 - ramp(x, q["xr"] + 0.03, xv - 0.03)) * up)
     # gate trace: the die and the whole of stage 05 move to +x, the input stage stays. The ramp from a(y) to b(y) lies between the input stage's copper
     # (C_BLK, R_BIAS, the VG_FINAL feed, the island) and stage 05's (gate bump, source pads, CH, the V_PA feed), each 0.03 mm away; it dies out toward
-    # the outer face on +x, in the air beyond the board edge
+    # the outer face on +x, beyond J1 (which moves with stage 05)
     src, srm, isl = s["source pad +y"].bounds, s["source pad -y"].bounds, mine["VDD island"][0].bounds
     blk, rbg, rbv = mine["C_BLK land G"][0].bounds, mine["R_BIAS land G"][0].bounds, mine["R_BIAS land VG"][0].bounds
     reach = g.B + g.PAR["bump_pad_mm"] / math.sqrt(2)                   # the bump lands reach this far from the die centre
@@ -268,12 +268,12 @@ def motion(p, lay):
     ak = [rbg[2] + 0.03, rbg[2] + 0.03, blk[2] + 0.03, blk[2] + 0.03, isl[2] + 0.03, isl[2] + 0.03]       # left end: R_BIAS (its wide land ends at y -0.55,
     #                                                                   input_stage.build_b), C_BLK, then the island
     a_, b_ = np.interp(y, ak_y, ak), np.interp(y, yk, bk)
-    field["lg_mm"] = (0, ramp(x, a_, b_) * (1 - ramp(x, xe + 1.0, info["x1"])) * up)
+    field["lg_mm"] = (0, ramp(x, a_, b_) * (1 - ramp(x, lay["x_cu"] + 1.0, info["x1"])) * up)
     # T1 fold at constant length: the hairpin's bottom moves down by the change (its legs stretch, in the window of the T1 length), node A and everything
     # of stage 05 beyond it move to -x by twice the change (the bottom run shortens: the ramp lies inside it, 0.03 mm from the legs; above and below the
-    # run the band x1 + w/2 ... x2 - w/2 is empty board, between the LF loop and the C2 land, the CH land and L2), dying out in the air beyond the edge
+    # run the band x1 + w/2 ... x2 - w/2 is empty board, between the LF loop and the C2 land, the CH land and L2), dying out beyond J1
     w1 = lay["paths"]["T1"][1]
-    fold_x = -2 * ramp(x, x1 + w1 / 2 + 0.03, x2 - w1 / 2 - 0.03) * (1 - ramp(x, xe + 1.0, info["x1"])) * up
+    fold_x = -2 * ramp(x, x1 + w1 / 2 + 0.03, x2 - w1 / 2 - 0.03) * (1 - ramp(x, lay["x_cu"] + 1.0, info["x1"])) * up
     field["d1_mm"] = {0: fold_x, 1: 2 * field["l1_mm"][1]}
     return {n: (field[n] if isinstance(field[n], dict) else {field[n][0]: field[n][1]}) for n in NAMES}
 

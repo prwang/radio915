@@ -37,8 +37,7 @@ gradient check passed. The step:
    is the least shortfall, then the least power from there. Then standard values one capacitor at a time (snap(): nearest to a stocked value first,
    at its nearest stocked value, every other unknown re-optimised, Z still linear in the lengths; the other neighbour too if the conditions are not
    met). Stock: stage 05's small capacitors the values with
-   Murata data (src/em/cap0402/fit.json), C_BLK and C_BYP the E24 list of input_stage.py; CB has one stocked value inside its bounds, 47 pF, and is
-   held there throughout (HELD).
+   Murata data (src/em/cap0402/fit.json); the owner's choice: C3 2.2 pF and C4 1.8 pF, held throughout (HELD), CB, C_BLK and C_BYP 33 or 47 pF.
    Geometry checked again at the step, picture results/lengths_step.png. The step logic is tested on a synthetic 21-port built from the circuit
    models of both stages: test_step.py, test_snap.py, test_shortfall.py.
 4. The step becomes the stored design: both field trims and the capacitor values are rewritten, and results/lengths.json records the start point
@@ -92,11 +91,12 @@ NC = len(CAPS)
 C_START = np.array([nw.SITES[n] for n in CAPS])                                         # the stored design's values (final_stage.field_parts)
 _BOUND = [(net.LO, net.HI, net.NAMES.index(n + "_pF")) for n in CAPS[:5]] + [(inp.LOB, inp.HIB, inp.NB.index(k)) for k in ("Cblk_pF", "Cbyp_pF")]
 C_LO, C_HI = np.array([a[i] for a, b, i in _BOUND]), np.array([b[i] for a, b, i in _BOUND])  # the design programs' bounds [pF]
-# what can be bought: stage 05's small capacitors the fitted Murata values (src/em/cap0402/fit.json, the stocked list output_network_printed.E24S), CB that
-# list too (inside its bounds only 47 pF), the input stage's two the E24 list of input_stage.py; all inside the bounds
-STOCK = {n: [v for v in (nw.FITTED if nw.SITES[n] <= nw.FITTED[-1] else net.E24S if n == "CB" else inp.E24) if lo - 1e-9 <= v <= hi + 1e-9]
-         for n, lo, hi in zip(CAPS, C_LO, C_HI)}
-HELD = {i: STOCK[n][0] for i, n in enumerate(CAPS) if len(STOCK[n]) == 1}           # a capacitor with one stocked value inside its bounds (CB: 47 pF) is held there
+# what can be bought: stage 05's small capacitors the fitted Murata values (src/em/cap0402/fit.json, the stocked list output_network_printed.E24S) inside
+# their bounds
+STOCK = {n: [v for v in nw.FITTED if lo - 1e-9 <= v <= hi + 1e-9] for n, lo, hi in zip(CAPS, C_LO, C_HI) if n in ("CH", "C2")}
+# the owner's choice (19 December 2026): C3 2.2 pF and C4 1.8 pF fixed; every large capacitor (CB, C_BLK, C_BYP) 33 or 47 pF, the copper carries the rest
+STOCK.update(C3=[2.2], C4=[1.8], **{n: [33.0, 47.0] for n in ("CB", "C_BLK", "C_BYP")})
+HELD = {i: STOCK[n][0] for i, n in enumerate(CAPS) if len(STOCK[n]) == 1}           # a capacitor with one value (C3, C4) is held there
 _CI = [nw.PORTS[2:].index(n) for n in CAPS]
 ZC0 = np.array([nw.terms(f * 1e9) for f in FREQ])                                       # the terminations at the stored design, at the 21 frequencies
 I0 = [7 * i for i in range(3)]                                                           # f0 of each channel in FREQ
@@ -235,9 +235,10 @@ def step(z, dz, lo, hi, start=None, fixed=None):
     con = lambda x: fgc(x)[2]
     conj = lambda x: np.asarray(_conj(jnp.asarray(x), z, dz))
 
-    def short(x):                                                         # squared shortfall of the conditions with MARGIN, and its exact gradient
-        v, g = _short(jnp.asarray(x), z, dz)
-        return float(v), np.asarray(g)
+    def short(x):                                                         # squared shortfall of the conditions with MARGIN and of the outline width,
+        v, g = _short(jnp.asarray(x), z, dz)                              # and its exact gradient
+        e = max(0.0, width_both(x) - inp.OUTLINE) / W_UNIT
+        return float(v) + e * e, np.asarray(g) - 2 * e / W_UNIT * gw         # gw: the gradient of 15 mm less the width
 
     def near_enough(intermediate_result):                                 # the squared shortfall vanishes slowly near zero: a hundredth of ADOPT_TOL is
         if intermediate_result.fun < 0.01 * ADOPT_TOL:                     # close enough for SLSQP to start from
@@ -247,11 +248,12 @@ def step(z, dz, lo, hi, start=None, fixed=None):
         # the least shortfall of the conditions inside the bounds (none if the start meets them), then the least power from there; if no point that meets
         # every condition is found, the one with the least shortfall
         q = minimize(short, x0, jac=True, method="L-BFGS-B", bounds=list(zip(lo_, hi_)), options=dict(maxiter=500), callback=near_enough).x
-        cons = [dict(type="ineq", fun=con, jac=conj), dict(type="ineq", fun=lambda x_: np.array([inp.OUTLINE - width_both(x_)]), jac=lambda x_: gw[None, :])]
+        w_max = max(inp.OUTLINE, width_both(q))                           # the width the least shortfall reached, if the outline is out of reach
+        cons = [dict(type="ineq", fun=con, jac=conj), dict(type="ineq", fun=lambda x_: np.array([w_max - width_both(x_)]), jac=lambda x_: gw[None, :])]
         r = minimize(f, q, jac=True, method="SLSQP", bounds=list(zip(lo_, hi_)), options=dict(maxiter=300, ftol=1e-6), constraints=cons)
         x = r.x if np.all(np.isfinite(con(r.x))) and short(r.x)[0] <= max(short(q)[0], ADOPT_TOL) else q
-        _, bad, _, fits = geometry(x[:N])
-        if not bad and fits:
+        _, bad, size, _ = geometry(x[:N])
+        if not bad and inside(size):
             return x, lo_[:N], hi_[:N]
         p = x[:N]
         hi_[:N], lo_[:N] = np.where(p > 0, np.minimum(hi_[:N], 0.8 * p), hi_[:N]), np.where(p < 0, np.maximum(lo_[:N], 0.8 * p), lo_[:N])
@@ -262,7 +264,7 @@ def step(z, dz, lo, hi, start=None, fixed=None):
 def rank(x, z, dz):
     """(shortfall of the conditions with MARGIN, counted as none below ADOPT_TOL; power from the cell [mW]) at x: the order of two steps."""
     v, _, c = _fgc(jnp.asarray(x), jnp.asarray(z), jnp.asarray(dz))
-    s = float(np.sum(np.minimum(np.asarray(c), 0.0) ** 2))
+    s = float(np.sum(np.minimum(np.asarray(c), 0.0) ** 2)) + outline_violation(x)
     return (s if s > ADOPT_TOL else 0.0, float(v))
 
 
@@ -309,7 +311,7 @@ def ranges():
         for end, tune in ((-1, LO[n] - BASE[n] - START[i]), (1, HI[n] - START[i])):
             def ok(d):
                 _, bad, (s5, sa), fits = geometry(np.eye(N)[i] * d)
-                return not bad and (max(s5) <= net.OUTLINE + 1e-6 and sa[1] <= inp.OUTLINE + 1e-6 if n in W_SLOPE else fits)
+                return not bad and inside((s5, sa))
             if ok(tune):
                 ends.append((tune, "tuning bound"))
                 continue
@@ -327,6 +329,19 @@ def ranges():
 def width0():
     """Width of both stages at the start point [mm]."""
     return geometry(np.zeros(N))[2][1][0]
+
+
+W_UNIT = 0.3                                                                      # mm of outline width over 15 mm counted as 1 (clearly wrong)
+
+
+def inside(size):
+    """Stage 05 inside 12 x 12 mm and both stages (with J1) at most 15 mm high; their width is the step's linear condition (width_both)."""
+    return max(size[0]) <= net.OUTLINE + 1e-6 and size[1][1] <= inp.OUTLINE + 1e-6
+
+
+def outline_violation(x):
+    """Squared shortfall of the width of both stages (with J1) against 15 mm, in units of W_UNIT."""
+    return (max(0.0, width_both(x) - inp.OUTLINE) / W_UNIT) ** 2
 
 
 def width_both(x):
@@ -473,6 +488,7 @@ def main():
     if c_start is None:
         sys.exit("harmonic balance has no solution at the start point: +28.0 dBm is out of reach of the solved network")
     r0, (c0, _), cell0 = met(z), violation(z), c_start[1]
+    c0 += outline_violation(np.zeros(N + NC))                            # the outline width counts in the violation (both stages with J1)
     caps_of = lambda c: {n: float(v) for n, v in zip(CAPS, c)}
     last = json.load(open(OUT)) if os.path.isfile(OUT) else {}
     if "rejected" in last and last["start"]["geometry"] == key and all(abs(last["start"]["capacitors_pf"][n] - v) < 1e-9 for n, v in caps_of(C_START).items()):
@@ -514,11 +530,11 @@ def main():
     say("Step taken: " + steps_line(xs) + "; length at the end of its range: " + (", ".join(at) or "none"))
     lay, bad, size, fits = geometry(p)
     say(f"Geometry at the step: clearance at {net.MIN} mm " + ("no violation" if not bad else "VIOLATION: " + "; ".join(f"{a} -- {b} {d:.3f} mm" for a, b, d in bad))
-        + f"; stage 05 {size[0][0]:.2f} x {size[0][1]:.2f} mm, both stages {size[1][0]:.2f} x {size[1][1]:.2f} mm "
+        + f"; stage 05 {size[0][0]:.2f} x {size[0][1]:.2f} mm, both stages with J1 {size[1][0]:.2f} x {size[1][1]:.2f} mm (start {width0():.2f} mm wide) "
         + ("inside 12 x 12 and 15 x 15 mm" if fits else "OUTSIDE 12 x 12 or 15 x 15 mm"))
     picture(lay0, lay, p, bad, size, os.path.join(HERE, "results/lengths_step.png"))
     say("Picture: results/lengths_step.png")
-    if bad or not fits:
+    if bad or not inside(size):
         sys.exit(2)
     zs = [("start point (field)", z, C_START), ("step, predicted", lin_(p), cs), ("step, capacitors continuous, predicted", lin_(xc[:N]), np.asarray(caps(jnp.asarray(xc))))]
     rows, eff = report(zs)
@@ -534,7 +550,7 @@ def main():
     open(os.path.join(HERE, "results/lengths.txt"), "w").write("\n".join(LINES) + "\n")
     json.dump(dict(design_mm={n: BASE[k] for k, n in NAMES.items()},
                    start=dict(trims_mm=dict(zip(NAMES, START.tolist())), capacitors_pf=caps_of(C_START), geometry=key, violation=c0, cell_mw=cell0),
-                   **(dict(point=dict(trims_mm=trims, capacitors_pf=caps_of(cs), geometry=field.geometry_key(lay)), predicted=dict(violation=rows[1][2], cell_mw=eff[1]["cell_mw"]))
+                   **(dict(point=dict(trims_mm=trims, capacitors_pf=caps_of(cs), geometry=field.geometry_key(lay)), predicted=dict(violation=rows[1][2] + outline_violation(xs), cell_mw=eff[1]["cell_mw"]))
                       if moves else {}),
                    range_mm={n: [a, b] for n, a, b in zip(NAMES.values(), lo.tolist(), hi.tolist())}, step_mm=dict(zip(NAMES.values(), p.tolist())),
                    capacitors_pf=dict(continuous=caps_of(np.asarray(caps(jnp.asarray(xc)))), step=caps_of(cs), order_of_rounding=log),
