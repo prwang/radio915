@@ -85,7 +85,7 @@ DIE = Polygon([(0.636, 0), (0, 0.636), (-0.636, 0), (0, -0.636)]); BODY_GAP = 0.
 T_GAP = 0.30                                                      # clear gap between the two terminals of a loop
 HF = 0.94                                                         # 915 MHz inductance over the uniform-current estimate (meander_inductor.py)
 B = 0.45 / math.sqrt(2)                                           # bump offset of the die rotated by 45 degrees
-X_A, T1_FAN, T1_DEPTH_MIN = 3.7, 0.15, 0.65                       # node A [mm] fixed; T1 folds into a hairpin on -y between the drain pad and node A, its legs T1_FAN clear of both, at least T1_DEPTH_MIN deep
+T1_DEPTH, T1_DEPTH_MIN, T1_FAN = 0.9, 0.65, 0.15                   # T1 is a hairpin on -y: its design length sets node A (x_a), its field trim changes only the depth (at least T1_DEPTH_MIN), so a change of T1 moves no other part; legs T1_FAN clear of the drain pad and node A
 CAP, OVL = 1.0, 0.3                                               # 0402 body length; overlap of each capacitor end on copper
 for _a in sys.argv[1:]:                                           # optional: "2f=-70" sets the limit of one harmonic [dBc]
     if _a[1:3] == "f=":
@@ -99,8 +99,8 @@ DESIGN_MARGIN_DB = 1.0                                          # harmonic margi
 OUTLINE, OUTLINE_DESIGN = 12.0, 11.9                           # requirement, and the value the optimiser is held to (0.1 mm for the model's error)
 
 NAMES = ["CH_pF", "lH_mm", "l1_mm", "C2_pF", "l2_mm", "C3_pF", "l3_mm", "CB_pF", "LF_nH", "L2_nH", "L3_nH", "C4_pF", "l4_mm", "wF_mm", "w2_mm", "w3_mm", "w1_mm"]
-X0 = [3.0, 3.22, 3.9, 1.8, 0.48, 2.2, 1.16, 47.0, 4.56, 4.12, 5.57, 2.2, 4.86, 0.58, 0.21, 0.24, 0.51]
-LO = [2.7, 0.3, 3.9, 1.5, 0.3, 1.20, 0.3, 12.0, 2.0, 2.0, 3.0, 1.8, 0.3, 0.20, 0.20, 0.20, 0.30]      # tuning traces from 0.3 mm (PRD 05 section 4.6); loop traces from 0.20 mm: the 6 mil process limit is kept as a reserve
+X0 = [3.0, 3.22, 4.6, 1.8, 0.48, 2.2, 1.16, 47.0, 4.56, 4.12, 5.57, 2.2, 4.86, 0.58, 0.21, 0.24, 0.51]
+LO = [2.7, 0.3, 4.4, 1.5, 0.3, 1.20, 0.3, 12.0, 2.0, 2.0, 3.0, 1.8, 0.3, 0.20, 0.20, 0.20, 0.30]      # tuning traces from 0.3 mm (PRD 05 section 4.6); loop traces from 0.20 mm: the 6 mil process limit is kept as a reserve
 HI = [5.1, 3.5, 6.5, 3.3, 2.5, 2.70, 2.5, 47.0, 6.0, 6.0, 6.5, 4.7, 5.5, 1.00, 0.60, 0.60, 0.55]
 HEIGHT = {"LF": "hF_mm", "L2": "h2_mm", "L3": "h3_mm"}           # height of each loop away from the axis, as a change against its side
 CAPS, CB_I = [0, 3, 5, 11], 7
@@ -184,7 +184,8 @@ def network(x, cal, kl, tol, f, field=None, damp=(0.0, 0.0, 0.0, 0.0)):
     a, b, c, d = loop_line(lf * tol[5] * fc[5], wf, cal[0], f, kl[1], cs)
     zt = 1j * 2 * jnp.pi * f * L_COLD
     m = cas(m, (one, zero, (c * zt + d) / (a * zt + b), one))
-    m = cas(m, tline(w1 * 1e-3, l1 * 1e-3 + tol[11], f, kl[2]))
+    lp1 = per_length(w1 * 1e-3)[0]                                   # T1, a hairpin: a line calibrated on its field solution like the loops (its legs cancel part of its inductance)
+    m = cas(m, loop_line(cal[3][0] * lp1 * (l1 * 1e-3 + tol[11]) * 1e9, w1, cal[3], f, kl[2], fc[8]))
     m = cas(m, (one, 2j * jnp.pi * f * fc[4] * 1e-9, zero, one))
     m = cas(m, (one, zero, branch_y(c2 * tol[1], l2, tol[12], f, kl[3], esl + fc[1] * 1e-9, damp[1]), one))
     m = cas(m, loop_line(ls2 * tol[6] * fc[6], w2, cal[1], f, kl[4], cs))
@@ -217,7 +218,7 @@ def extent(x, cal):
     """Width and height of the stage outline [mm] from the placement rules of build()."""
     ch, lh, l1, c2, l2, c3, l3, cb, lf, ls2, ls3, c4, l4, wf, w2, w3, w1 = x
     af, a2, a3 = loop_side_mm(lf, wf, cal[0]), loop_side_mm(ls2, w2, cal[1]), loop_side_mm(ls3, w3, cal[2])
-    xa = X_A
+    xa = x_a(l1)
     xg2 = xa + 0.5 + 0.30 + w2 / 2 + (w2 + T_GAP) / 2
     xb = xg2 + (w2 + T_GAP) / 2 + 0.35 - OVL + CAP - OVL
     xg3 = xb + 1.2 + 0.30 + w3 / 2 + (w3 + T_GAP) / 2
@@ -227,7 +228,7 @@ def extent(x, cal):
     right = jnp.maximum(x50 + 0.3, xc + 0.5 + 0.65)
     left = jnp.minimum(-0.7, 0.85 - (wf + T_GAP) / 2 - af / 2 - wf / 2)
     top = jnp.max(jnp.stack([2.55 + 0.225 + wf + af, 1.6 + l2, 1.6 + l3, 1.6 + l4]))
-    bottom = jnp.min(jnp.stack([-(1.5 + lh), -(0.9 + w2 + a2), -(0.9 + w3 + a3), -((l1 - (X_A - 1.1)) / 2 + w1 / 2)]))
+    bottom = jnp.min(jnp.stack([-(1.5 + lh), -(0.9 + w2 + a2), -(0.9 + w3 + a3), -(T1_DEPTH + w1 / 2)]))
     return jnp.stack([right - left, top - bottom])
 
 
@@ -287,7 +288,7 @@ def _both(kind, x, extra=0.0):
 
 _evaluate = jax.jit(evaluate)
 _evaluate_tol = jax.jit(jax.vmap(evaluate, in_axes=(None, None, None, 0)))
-CAL = {"v": jnp.array([[0.80, 1.0, 1.0, 3.0], [0.80, 1.0, 1.0, 3.0], [0.80, 1.0, 1.0, 3.0]])}     # kL, kR, kC, lead length [mm]; set by calibrate()
+CAL = {"v": jnp.array([[0.80, 1.0, 1.0, 3.0], [0.80, 1.0, 1.0, 3.0], [0.80, 1.0, 1.0, 3.0], [1.0, 1.0, 1.0, 0.0]])}     # LF, L2, L3, T1: kL, kR, kC, lead length [mm]; set by calibrate()
 
 
 def margins(x, extra=0.0):
@@ -367,13 +368,13 @@ def snap(x):
 
 
 def calibrate(x, sol):
-    """Set kL, kR, kC and the lead length of each loop so that the line model equals the field solution of the loop as drawn.
+    """Set kL, kR, kC and the lead length of each loop, and kL, kR, kC of the T1 hairpin, so that the line model equals the field solution as drawn.
     Returns the largest relative change of a calibration factor."""
     v, new = dict(zip(NAMES, x)), []
-    for k, wk in (("LF", "wF_mm"), ("L2", "w2_mm"), ("L3", "w3_mm")):
+    for k, wk in (("LF", "wF_mm"), ("L2", "w2_mm"), ("L3", "w3_mm"), ("T1", "w1_mm")):
         lp, cp, rp = (float(q) for q in per_length(v[wk] * 1e-3))
         ln = sol[k]["length_mm"] * 1e-3
-        new.append([sol[k]["L_nH"] * 1e-9 / (lp * ln), sol[k]["R_ohm"] / (rp * ln), sol[k]["C_pF"] * 1e-12 / (cp * ln), sol[k]["length_mm"] - 4 * sol[k]["side_mm"]])
+        new.append([sol[k]["L_nH"] * 1e-9 / (lp * ln), sol[k]["R_ohm"] / (rp * ln), sol[k]["C_pF"] * 1e-12 / (cp * ln), sol[k]["length_mm"] - 4 * sol[k]["side_mm"] if k != "T1" else 0.0])
     new = np.array(new)
     moved = float(np.max(np.abs(new[:, :3] / np.asarray(CAL["v"])[:, :3] - 1)))
     CAL["v"] = jnp.asarray(new)
@@ -461,19 +462,25 @@ def size_loop(path_fn, w, l_target):
     raise ValueError(f"no loop for {l_target*1e9:.2f} nH at {w} mm")
 
 
-def t1_path(l1, w1):
-    """Centre line of T1 from the drain pad edge to node A: a hairpin on -y whose depth takes the length beyond the straight X_A - 1.1 mm (lengths count
-    from the drain pad centre), so that a change of T1 moves no other part. Legs T1_FAN clear of the drain pad and of node A, 1.4 - 2 w1 apart."""
-    h, x1, x2 = (l1 - (X_A - 1.1)) / 2, 1.6 + T1_FAN + w1 / 2, X_A - 0.4 - T1_FAN - w1 / 2
-    return [(1.6, 0.0), (x1, 0.0), (x1, -h), (x2, -h), (x2, 0.0), (X_A - 0.4, 0.0)]
+def x_a(l1):
+    """Node A [mm] for the design length of T1 (lengths count from the drain pad centre): a hairpin T1_DEPTH deep takes 2 T1_DEPTH of it."""
+    return 1.1 + l1 - 2 * T1_DEPTH
 
 
-def build(x, geo):
-    """Copper and component outlines of the stage for the values x and the loops geo = {name: (width a, folded, height b)}."""
+def t1_path(l1, w1, xa):
+    """Centre line of T1 from the drain pad edge to node A at xa: a hairpin on -y whose depth takes the length beyond the straight xa - 1.1 mm.
+    Legs T1_FAN clear of the drain pad and of node A. The shallow depth keeps the legs' cancellation and the coupling to the CH trace small."""
+    h, x1, x2 = (l1 - (xa - 1.1)) / 2, 1.6 + T1_FAN + w1 / 2, xa - 0.4 - T1_FAN - w1 / 2
+    return [(1.6, 0.0), (x1, 0.0), (x1, -h), (x2, -h), (x2, 0.0), (xa - 0.4, 0.0)]
+
+
+def build(x, geo, xa=None):
+    """Copper and component outlines of the stage for the values x and the loops geo = {name: (width a, folded, height b)}; xa: node A, by default
+    that of the design length of T1 in x."""
     v = dict(zip(NAMES, x))
     WIDTH.update(LF=v["wF_mm"], L2=v["w2_mm"], L3=v["w3_mm"])
-    xa, w1 = X_A, v["w1_mm"]
-    p_t1 = t1_path(v["l1_mm"], w1)
+    xa, w1 = x_a(v["l1_mm"]) if xa is None else xa, v["w1_mm"]
+    p_t1 = t1_path(v["l1_mm"], w1, xa)
     p_lf = lf_path(geo["LF"][0], WIDTH["LF"], geo["LF"][1], geo["LF"][2])
     p_l2 = series_path(geo["L2"][0], WIDTH["L2"], xa + 0.5, 0.0, geo["L2"][1], geo["L2"][2])
     cb_x = p_l2[-1][0] - OVL                                           # CB sits on the end of the L2 exit trace
@@ -511,7 +518,7 @@ def drawn(values, side, folded, change=None):
     the loop heights [mm] found on the 3D field solution, src/em/stage05/ngsolve/lengths.py), or plus 'change' in its place. Returns values and build()."""
     t = json.load(open(DATA + "stage05_field_trim.json")) if change is None else change
     v = {n: q + t.get(n, 0.0) for n, q in values.items()}
-    return v, build([v[n] for n in NAMES], {k: (side[k], folded[k], side[k] + t.get(h, 0.0)) for k, h in HEIGHT.items()})
+    return v, build([v[n] for n in NAMES], {k: (side[k], folded[k], side[k] + t.get(h, 0.0)) for k, h in HEIGHT.items()}, x_a(values["l1_mm"]))
 
 
 def stage_box(s):
@@ -602,6 +609,9 @@ def field_solutions(x):
         a, notched, l, r, q, c = size_loop(fn, WIDTH[name], v[f"{name}_nH"] * 1e-9)
         geo[name] = (a, notched, a)
         sol[name] = dict(side_mm=a, folded=notched, L_nH=l * 1e9, R_ohm=r, Q=q, C_pF=c * 1e12, width_mm=WIDTH[name], length_mm=mi.length_of(fn(a, WIDTH[name], notched)))
+    p1, w1 = t1_path(v["l1_mm"], v["w1_mm"], x_a(v["l1_mm"])), v["w1_mm"]
+    l, r, q = mi.lq(mi.segments(to_m(p1), w1 * 1e-3))
+    sol["T1"] = dict(L_nH=l * 1e9, R_ohm=r, Q=q, C_pF=mi.capacitance(to_m(p1), w1 * 1e-3) * 1e12, width_mm=w1, length_mm=mi.length_of(p1))
     return geo, sol
 
 
