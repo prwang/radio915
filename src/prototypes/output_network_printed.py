@@ -45,7 +45,10 @@ Guard rails, the acceptance values of PRD 05: reflection at the die against R_L 
 |Z(3f)| >= 3 R_L at 915 MHz (05-5). One guard rail is tighter, because the efficiency optimum needs it: the load was sized so that the RDS(on)-
 maximum part reaches +28.0 dBm at the lowest V_PA (epc2038_sizing.py), and the typical part's optimum spends that headroom on a higher load
 resistance; so for the RDS(on)-maximum part of final_stage_drive.CORNERS (the "R and I" reading, which needs the larger gate swing of the two) at the
-lowest V_PA and a 60 C board, on each channel, the peak gate voltage for +28.0 dBm stays inside the datasheet's 6 V rating. The run reports which conditions are active at the optimum.
+lowest V_PA and a 60 C board, on each channel, the peak gate voltage for +28.0 dBm stays inside the datasheet's 6 V rating. Two more, set by the
+owner: the drive the final needs at the design point stays at or below what the start point needs, on each channel (the driver has little margin
+against its compression point); and the drain efficiency at the design point is at least the break-even of the efficiency budget on each channel
+(results/efficiency_budget.json). The run reports which conditions are active at the optimum.
 
 The mask is a design goal at nominal values (src/CLAUDE.md rule 4). The unit-to-unit spread is computed and reported at the
 end as information for the first samples; it is not a constraint. The stray-capacitance cases are kept because the owner
