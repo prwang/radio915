@@ -16,15 +16,17 @@ result, what is left) in the same commit as its work, and deletes it when the ta
    RF_OUT, drive margin, 6 V gate rating, stability, 15 × 15 mm and the layout rules (PRD 05).
 5. **Mesh refinement stops at its unknowns cap** before its two-pass criterion (remaining error 0.8–1.3 tolerances at 3.3–3.6 M unknowns; the
    port-level goals of `field.py` behave the same, 0.95 at 3.34 M). Resolve before acceptance.
-6. **Front-end KiCad layout, between-stage routing** (after item 23) (branch `frontend-layout`, worktree /home/ubuntu/tx915_frontend, `src/pcb/`). State after
-   round 4: 11 open between stages (README "Open connections"), 0 inside stages, DRC 0, parity 0, ERC 0, no dangling copper, L2 without tracks; the
-   four PLL lines closed through the mixer body, MUXOUT on PA2 through the 1206 bridge RJ7. Owner (19 December 2026): the floorplan stays; bridges are
-   the way, 1206 allowed (several tracks in one pad gap) and 0603/0805 as before, each a stocked part with a parts-log row and screenshot
-   (`src/CLAUDE.md` rule 11). Close the 9 open connections that do not go to the PA block (+5V0_VP to R102, STREAM, VG_TRIM, DRV_TRIM, IDQ_SENSE,
-   VRM_EN, VRM_TRIM, VCELL_SENSE, VPA_SENSE) with as few bridges as possible; reorientation and MCU pin swaps inside one peripheral function first
-   (each logged, checked against ST's pin database). DRV_TRIM_G and VG_FINAL wait for the PA block. Post the top-copper picture on the desktop
-   (`DISPLAY=:10`, `src/env/post.py`); commit on the branch, no merge to main; update this item (in `drain-connection`'s BACKLOG.md, merged in).
-   Then the field-solved PA block in place of its keep-out (later item).
+6. **Front-end KiCad layout: narrower floorplan, then the between-stage routing** (after item 23; branch `frontend-layout`, worktree
+   /home/ubuntu/tx915_frontend, `src/pcb/`). Owner (19 December 2026), marked on `src/pcb/floorplan_owner.webp` (the board picture with the new
+   outline in blue): the board becomes as narrow as the blue box, about 57 % of today's width, same height. Inside it, left column top to bottom:
+   the VCO block (stage 02 with its shield can) rotated −90°, then the PLL (stage 01, U1 and its loop filter) rotated −90°, with the PLL tap and
+   LO path running to the mixer MX1 (green stroke). Top right: the +3.3 V RF converter U2 and its parts stay where they are ("keep 3.3 here
+   only"). The V_PA converter U9 and its parts (today right of U2, crossed out) move to the bottom middle ("+8.6 supply"). The PA block moves
+   left into the bottom right of the box, J1 brought to it. U11/U13/U15 are gone (item 23). MCU, mixer, SAWs and the IF filter stay roughly where
+   they are. Then route: 0 open connections inside stages, as few between stages as reachable; bridges 1206 (several tracks in one pad gap) or
+   0603/0805, each a stocked part with a parts-log row and screenshot (`src/CLAUDE.md` rule 11); L2 without tracks; dangling items are errors;
+   DRC 0, ERC 0, parity 0. DRV_TRIM_G / VG_FINAL wait for the PA block. Report the board size and the open connections by stage pair; post the
+   top-copper picture on the desktop (`DISPLAY=:10`, `src/env/post.py`, detached: it stays open); commit on the branch; update this item.
 
 ## Decisions (owner)
 
