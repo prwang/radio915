@@ -1,4 +1,4 @@
-"""Stage 05: one Gauss-Newton step of the printed lengths from exact shape gradients of the field solution.
+"""Stage 05: one step of the printed lengths toward the least power from the cell, from exact shape gradients of the field solution.
 
 Unknowns: the five tuning lengths of PRD 05 section 4.6 (CH, T1, C2, C3, C4) and the heights of the three loops LF, L2, L3 away from the axis (a loop
 keeps its side along the axis and becomes a rectangle). For each, a velocity field moves the mesh: the end of a tuning trace with its ground land and
@@ -11,21 +11,31 @@ from there. The step:
    so the gradient needs no solution beyond step 1, whatever the number of unknowns. Checked against a moved mesh at 1.83 GHz, +-0.0002 mm.
 3. Range of each unknown: the tuning bounds of PRD 05 section 4.6 for the lengths, an opening of at least 0.7 mm for a loop (section 4.3),
    narrowed to what the layout allows (clearance check and 12 x 12 mm outline).
-4. Step: Z linear in the lengths, the circuit on top of it exact; the smallest change of length that removes the violations of the conditions
-   (reflection, |Z(2f)|, |Z(3f)|, 2f to 7f against the mask with 0.3 dB of margin, loss). Computed without bounds (where the optimum lies) and inside the ranges (the step taken:
-   a length that wants to go further stops at the end of its range). Geometry checked again at the step, picture results/lengths_step.png.
+4. Step: Z linear in the unknowns, the circuit on top exact (network.two_port), the drain on top of that by drain_hb.py: the least power from the cell
+   for +28.0 dBm at the load (typical part, 8.28 V, 25 C board, mean of the three channels), the objective of output_network_printed.py, subject to
+   its conditions: reflection <= 0.10 on each channel, |Z(2f)| <= 0.1 R_L and |Z(3f)| >= 3 R_L (PRD 05, 05-4 and 05-5), 2f to 7f against the mask with
+   0.3 dB of margin both with the assumed harmonic currents and with the balance's own, the RDS(on)-maximum part at the lowest V_PA and a 60 C board
+   inside the 6 V gate rating, the drive at or below the design program's limit, the drain efficiency at or above the budget's break-even. SLSQP with
+   the exact gradient and Jacobian (JAX through the 8 x 8 inversion, the circuit and the harmonic balance). Computed inside +-2 mm only (where the
+   optimum lies) and inside the ranges (the step taken: a length that wants to go further stops at the end of its range; if all unknowns together fail
+   the clearance check or the outline, the ranges are drawn in and the step made again). Geometry checked again at the step, picture results/lengths_step.png.
+   The step logic is tested without a field solution on a synthetic 8-port built from the circuit model: test_step.py.
 5. Solve again, twice. (a) The same mesh moved along the step as far as every element keeps half of its volume: prediction against result on one
    mesh, a test of the gradient. (b) A mesh built and adapted at the full step as em.py does: the conditions there are the result of the step.
-If the solved step has less violation than the start point it becomes the stored design: the field trim is rewritten. Run: python3 lengths.py   (FEM: outside the 45 s limit of src/CLAUDE.md rule 1)
+If the solved step has less violation than the start point, or both have none and the step needs less power from the cell, it becomes the stored
+design: the field trim is rewritten. Run: python3 lengths.py   (FEM: outside the 45 s limit of src/CLAUDE.md rule 1)
 Every computation longer than a pass of the solver is a checkpoint (runs.py, src/CLAUDE.md rule 10): a run that stopped resumes after its last
 good step. Writes results/lengths.json and results/lengths.txt."""
 import json, math, os, sys, time
 import numpy as np
 import ngsolve as ng
-from scipy.optimize import least_squares
+import jax
+import jax.numpy as jnp
+from scipy.optimize import minimize
 import em, fem, runs
 import network as nw
 from network import HERE
+import drain_hb as hb
 g, net = nw.g, nw.net
 NAMES = {"lH_mm": "CH", "l1_mm": "T1", "l2_mm": "C2", "l3_mm": "C3", "l4_mm": "C4", "hF_mm": "LF height", "h2_mm": "L2 height", "h3_mm": "L3 height"}
 LOOP = {v: k for k, v in net.HEIGHT.items()}                                       # height name -> loop
@@ -97,33 +107,93 @@ def met(z):
     return nw.band_metrics({c: dict(zip(KS, q[7 * i:7 * i + 7])) for i, c in enumerate(nw.CHANNELS)})
 
 
-def residual(z, margin=0.0):
-    """Violations only, scaled so that 1 is clearly wrong: reflection 0.1, |Z| at 2f 0.1 R_L, |Z| at 3f a factor 2, harmonics 3 dB, loss 0.05 dB."""
-    r = met(z)
-    h = lambda v: max(0.0, v)
-    out = [h(r["reflection"][0] - r["reflection"][1]) / 0.1, h(r["Z2f"][0] - r["Z2f"][1]) / r["Z2f"][1], h(math.log2(r["Z3f"][1] / r["Z3f"][0]))]
-    return np.array(out + [h(r[f"{k}f"][0] - r[f"{k}f"][1] + margin) / 3 for k in KS[1:]] + [h(r["loss"][0] - r["loss"][1]) / 0.05])
+# ---------------------------------------------------------------- the step's model, in JAX: Z linear in the unknowns, the circuit on top exact, the drain by drain_hb
+FJ = jnp.asarray(FREQ) * 1e9
+ZC = jnp.asarray([[nw.z_cap(n, f * 1e9) for n in nw.PORTS[2:]] for f in FREQ])           # the capacitors attached, at the 21 frequencies
+LIMS, IK = jnp.asarray([lim for k, r, lim in net.LIMITS]), jnp.asarray([r for k, r, lim in net.LIMITS])
+DRIVE_MAX = jnp.asarray(nw.RES["drive_max_mw"]) * 1e-3                             # the design program's drive limit [W], 915, 902, 928 MHz
+CH = [f"{c / 1e6:.0f} MHz" for c in nw.CHANNELS]
+COND = (["reflection " + c for c in CH] + ["Z2f", "Z3f"] + [f"{k}f {c}" for c in CH for k in KS[1:]] + [f"{k}f balance {c}" for c in CH for k in KS[1:]]
+        + ["gate rating " + c for c in CH] + ["drive " + c for c in CH] + ["efficiency floor " + c for c in CH])
+GROUPS = ["reflection", "Z2f", "Z3f"] + [f"{k}f" for k in KS[1:]] + [f"{k}f balance" for k in KS[1:]] + ["gate rating", "drive", "efficiency floor"]
+TRUST = 2.0                                                                       # mm: the step without bounds is still held inside +-2 mm, the largest tuning increase
 
 
-TERMS = ["reflection", "Z2f", "Z3f"] + [f"{k}f" for k in KS[1:]] + ["loss"]
+def view(zz):
+    """From the 8-port Z at the 21 frequencies: Z at the intrinsic drain and power at the load per A^2 (channels x f0..7f0), loss at f0 per channel."""
+    m = jax.vmap(nw.two_port)(zz, FJ, ZC)
+    zp, vi, loss, pl = jax.vmap(nw.quantities_j)(m, FJ)
+    return vi.reshape(3, 7), pl.reshape(3, 7), loss.reshape(3, 7)[:, 0]
 
 
-def step(z, dz, lo=-np.inf, hi=np.inf, start=None):
-    """Smallest change of the lengths that removes the violations, Z linear in the lengths, inside [lo, hi]; with bounds also with the lengths
-    together inside the outline and the clearance (the ranges hold for one length alone). start: the step without bounds moved into the ranges, so
-    that a length that wants to go further starts at the end of its range."""
-    def layout_misfit(p):
-        _, bad, size, _ = geometry(p)
-        return 100 * (max(0.0, max(size) - net.OUTLINE) + sum(net.MIN - d for _, _, d in bad))
-    bounded = np.all(np.isfinite(lo))
-    def lin_residual(p):                                              # far from the start the linear model can turn active: no loss to take a logarithm of
-        try:
-            return residual(z + np.einsum("p,kpij->kij", p, dz), MARGIN)
-        except ValueError:
-            return np.full(len(TERMS), 100.0)
-    f = lambda p: np.r_[lin_residual(p), 0.03 * p, layout_misfit(p) if bounded else 0.0]
-    x0 = np.zeros(N) if start is None else np.clip(start, lo + 1e-9, hi - 1e-9)
-    return least_squares(f, x0, bounds=(lo, hi), x_scale=0.1, diff_step=1e-4, xtol=1e-10, ftol=1e-10).x
+def evaluate(zz, margin):
+    """Conditions as margins (>= 0 when met; 1 = clearly wrong, as in the violation measure), the objective [mW] and the drain's operating points.
+    The conditions are those of output_network_printed.py: guard rails (reflection 0.10 on each channel, |Z(2f)| 0.1 R_L and |Z(3f)| 3 R_L at 915 MHz),
+    the mask with the assumed harmonic currents and with the balance's own, the sizing case inside the 6 V gate rating, the drive at or below the
+    design program's limit, the drain efficiency at or above the budget's break-even. margin [dB] is asked of every harmonic."""
+    vi, pl, loss = view(zz)
+    op = jax.vmap(hb._point, in_axes=(0, 0, 0, None))(vi, pl, net._HB_P, hb.U0)
+    n = len(net.SIZING_CASES)
+    rail = jax.vmap(hb._point, in_axes=(0, 0, 0, None))(jnp.tile(vi, (n, 1)), jnp.tile(pl, (n, 1)), net._RAIL_P, hb.U0)
+    refl = jnp.abs((vi[:, 0] - net.R_L) / (vi[:, 0] + net.R_L))
+    clamp = jnp.minimum(1.0, (jnp.abs(vi[:, :1]) / 3) / (IK * jnp.abs(vi[:, 1:])))
+    hd = 20 * jnp.log10(IK * clamp) + 10 * jnp.log10(pl[:, 1:] / pl[:, :1])
+    z2, z3 = net.Z2_MAX * net.R_L, net.Z3_MIN * net.R_L
+    m = jnp.concatenate([(net.G_MAX - refl) / 0.1, jnp.stack([(z2 - jnp.abs(vi[0, 1])) / z2, jnp.log2(jnp.abs(vi[0, 2]) / z3)]),
+                         ((LIMS - margin - hd) / 3).ravel(), ((LIMS - margin - op["hd"]) / 3).ravel(), 10 * jnp.log10(rail["p_load"] / net.P_ANT_MIN) / 0.3,
+                         10 * jnp.log10(DRIVE_MAX / op["drive"]) / 0.3, (op["eta_d"] - net.ETA_D_MIN) / 0.01])
+    return m, jnp.mean(op["cell_mw"]), op, jnp.maximum(op["residual"].max(), rail["residual"].max())
+
+
+_evaluate = jax.jit(evaluate)
+lin = lambda z, dz, p: z + jnp.einsum("p,kpij->kij", p, dz)
+_obj = jax.jit(jax.value_and_grad(lambda p, z, dz: evaluate(lin(z, dz, p), MARGIN)[1]))
+_con = jax.jit(lambda p, z, dz: evaluate(lin(z, dz, p), MARGIN)[0])
+_conj = jax.jit(jax.jacfwd(lambda p, z, dz: evaluate(lin(z, dz, p), MARGIN)[0]))
+
+
+def conditions(z, margin=0.0):
+    """Margins, power from the cell [mW] and operating points for the 8-port Z (21 frequencies); stops the run if the balance did not converge."""
+    m, cell, op, res = _evaluate(jnp.asarray(z), margin)
+    if not float(res) < hb.TOL_A:
+        sys.exit(f"harmonic balance not converged: residual {float(res):.1e} A")
+    return np.asarray(m), float(cell), jax.tree_util.tree_map(np.asarray, op)
+
+
+def violation(z):
+    """Sum of squared violations of the conditions (no margin), and by group."""
+    v = np.minimum(conditions(z)[0], 0.0) ** 2
+    return float(v.sum()), {gr: float(sum(q for c, q in zip(COND, v) if c.rsplit(" ", 2)[0] == gr or c == gr)) for gr in GROUPS}
+
+
+def step(z, dz, lo=None, hi=None, start=None):
+    """The step: least power from the cell (the design program's objective), Z linear in the unknowns, subject to the conditions with MARGIN on every
+    harmonic; SLSQP with the exact gradient and Jacobian through the circuit and the harmonic balance (JAX). Without lo, hi: inside +-TRUST only
+    (where the optimum lies). With them: inside the ranges, and with all unknowns together inside the clearance check and the outline; the ranges hold
+    for one unknown alone, so if the step fails that check the ranges on the side it moved are drawn in to 0.8 of it and the step is made again.
+    start: the start of the optimiser (the step without bounds moved into the ranges)."""
+    z, dz = jnp.asarray(z), jnp.asarray(dz)
+    bounded = lo is not None
+    lo_, hi_ = (np.array(lo, float), np.array(hi, float)) if bounded else (np.full(N, -TRUST), np.full(N, TRUST))
+    x0 = np.zeros(N) if start is None else np.array(start, float)
+
+    def f(p):
+        v, g = _obj(jnp.asarray(p), z, dz)
+        return float(v) * 1e-3, np.asarray(g) * 1e-3                     # in W: steps of the size of the conditions
+    for _ in range(8):
+        x0 = np.clip(x0, lo_ + 1e-9, hi_ - 1e-9)
+        r = minimize(f, x0, jac=True, method="SLSQP", bounds=list(zip(lo_, hi_)), options=dict(maxiter=300, ftol=1e-9),
+                     constraints=[dict(type="ineq", fun=lambda p: np.asarray(_con(jnp.asarray(p), z, dz)), jac=lambda p: np.asarray(_conj(jnp.asarray(p), z, dz)))])
+        p = r.x
+        conditions(lin(z, dz, jnp.asarray(p)), MARGIN)                    # stops the run if the balance has no solution there
+        if not bounded:
+            return p
+        _, bad, _, fits = geometry(p)
+        if not bad and fits:
+            return p
+        hi_, lo_ = np.where(p > 0, np.minimum(hi_, 0.8 * p), hi_), np.where(p < 0, np.maximum(lo_, 0.8 * p), lo_)
+        x0 = 0.8 * p
+    return p
 
 
 def ranges():
@@ -186,6 +256,29 @@ def picture(lay0, lay, p, bad, size, fname):
     fig.tight_layout(); fig.savefig(fname, dpi=130); plt.close(fig)
 
 
+def efficiency_rows(zs):
+    """The objective and the drain for each solved or predicted Z: power from the cell (mean of the channels), and per channel drain efficiency,
+    drive, power at the load at 6 V gate in the sizing case."""
+    out = []
+    say(f"\nEfficiency (drain_hb.py, typical part, 8.28 V, 25 C, +28.0 dBm at the load; floor {net.ETA_D_MIN*100:.2f} %, drive limit "
+        + ", ".join(f"{float(q)*1e3:.2f}" for q in DRIVE_MAX) + " mW), channels " + ", ".join(CH))
+    say(f"  {'':34s}  from the cell   drain efficiency %       drive mW               load power at 6 V gate, sizing case, dB over +28.0 dBm")
+    for name, q in zs:
+        m, cell, op = conditions(q)
+        rail = m[COND.index("gate rating " + CH[0]):][:3] * 0.3
+        out.append(dict(row=name, cell_mw=cell, eta_d=op["eta_d"].tolist(), drive_mw=(op["drive"] * 1e3).tolist(), rail_db=rail.tolist()))
+        say(f"  {name:34s}  {cell:8.1f} mW   " + " ".join(f"{e*100:6.2f}" for e in op["eta_d"]) + "   " + " ".join(f"{d*1e3:6.2f}" for d in op["drive"])
+            + "   " + " ".join(f"{r:+6.2f}" for r in rail))
+    return out
+
+
+def adopt(start, new):
+    """Adopt the solved step: (violation, power from the cell) of the start point and of the step on the rebuilt mesh. Less violation is better;
+    with no violation at the step, less power from the cell is better."""
+    (v0, p0), (v1, p1) = start, new
+    return v1 < v0 - 1e-9 or (v1 <= 1e-9 and v0 <= 1e-9 and p1 < p0)
+
+
 def table(rows):
     keys = list(rows[0][1])
     say(f"  {'':34s}" + "".join(f"{k:>11s}" for k in keys) + f"{'violation':>11s}")
@@ -217,7 +310,7 @@ def main():
     say(f"Solution, 8 ports at the 7 frequencies of one channel (assembly, ordering, 7 factorisations): {T['solve']:.0f} s")
     say(f"Adjoint gradient, dZ of 8 x 8 ports at the 7 frequencies of one channel: one unknown {T['grad1']:.1f} s, all {N} {T['grad_all']:.1f} s "
         f"({T['grad_all'] / N:.1f} s an unknown, no solution; one more solution would cost {T['solve']:.0f} s)")
-    r0, c0 = met(z), float((residual(z) ** 2).sum())
+    r0, (c0, _), cell0 = met(z), violation(z), conditions(z)[1]
 
     say(f"\nGradient check at 1.83 GHz, the mesh moved by +{H} and -{H} mm for each unknown: largest error of dZ against its size")
     def moved_solutions(i):
@@ -243,19 +336,19 @@ def main():
     sens = {}
     for i, n in enumerate(NAMES.values()):
         q = met(z + 0.1 * dz[:, i])
-        sens[n] = {k: q[k][0] - r0[k][0] for k in r0}
+        sens[n] = {**{k: q[k][0] - r0[k][0] for k in r0}, "cell mW": conditions(z + 0.1 * dz[:, i])[1] - cell0}
         say(f"  {n}: " + "  ".join(f"{k} {v:+.3g}" for k, v in sens[n].items()))
 
     lo, hi, why = ranges()
     say("\nRange of each unknown (mm, change from the start point), and what ends it")
     for n, a, b, (wa, wb) in zip(NAMES.values(), lo, hi, why):
         say(f"  {n}: {a:+.3f} ({wa}) to {b:+.3f} ({wb})")
-    lin = lambda p: z + np.einsum("p,kpij->kij", p, dz)
+    lin_ = lambda p: np.asarray(lin(jnp.asarray(z), jnp.asarray(dz), jnp.asarray(p)))
     pu = step(z, dz)
-    say("\nStep without bounds (mm): " + ", ".join(f"{n} {v:+.3f}" for n, v in zip(NAMES.values(), pu))
-        + f"; predicted violation {float((residual(lin(pu)) ** 2).sum()):.3f} (linear model, far from the design an extrapolation)")
+    say(f"\nStep without bounds (inside +-{TRUST} mm): " + ", ".join(f"{n} {v:+.3f}" for n, v in zip(NAMES.values(), pu))
+        + f"; predicted {conditions(lin_(pu))[1]:.1f} mW from the cell (start {cell0:.1f} mW), violation {violation(lin_(pu))[0]:.3f} (linear model, far from the design an extrapolation)")
     p = step(z, dz, lo, hi, start=pu)
-    zp = lin(p)
+    zp = lin_(p)
     at = [n for n, v, a, b in zip(NAMES.values(), p, lo, hi) if min(v - a, b - v) < 2e-3]
     say("Step taken, inside the ranges (mm): " + ", ".join(f"{n} {v:+.3f}" for n, v in zip(NAMES.values(), p)) + "; at the end of its range: " + (", ".join(at) or "none"))
     lay, bad, size, fits = geometry(p)
@@ -290,26 +383,28 @@ def main():
     em.adapt(m2, lay2, run, lengths)
     s2 = fem.stored_solve(run, "solution at the step, 21 frequencies", m2, FREQ, lengths, em.model_code(), order=em.ORDER)
     say(f"  {m2.mesh.ne} tetrahedra, {s2['ndof']} unknowns")
-    v = lambda q: float((residual(q) ** 2).sum())
-    rows = [("start point", r0, c0), (f"{frac:.2f} of the step, predicted", met(lin(frac * p)), v(lin(frac * p))), (f"{frac:.2f} of the step, moved mesh", met(zm), v(zm)),
-            ("step, predicted", met(zp), v(zp)), ("step, mesh built and adapted", met(s2["z"]), v(s2["z"])), ("step without bounds, predicted", met(lin(pu)), v(lin(pu)))]
-    say("\nConditions (reflection at the die, |Z| at 2f and 3f in ohm, loss dB, harmonics at the load dBc) and the sum of squared violations")
+    zs = [("start point", z), (f"{frac:.2f} of the step, predicted", lin_(frac * p)), (f"{frac:.2f} of the step, moved mesh", zm), ("step, predicted", zp),
+          ("step, mesh built and adapted", s2["z"]), ("step without bounds, predicted", lin_(pu))]
+    rows = [(name, met(q), violation(q)[0]) for name, q in zs]
+    say("\nConditions (reflection at the die, |Z| at 2f and 3f in ohm, loss dB, harmonics at the load dBc; harmonics the worst channel, assumed currents) and the sum of squared violations")
     table(rows)
-    say("\nSquared violations by condition (1 = clearly wrong: reflection 0.1 over, |Z(2f)| 10 % over, |Z(3f)| a factor 2 short, a harmonic 3 dB over, loss 0.05 dB over)")
-    say(f"  {'':34s}" + "".join(f"{k:>11s}" for k in TERMS))
-    for name, q in (("start point", z), ("step, predicted", zp), ("step, mesh built and adapted", s2["z"]), ("step without bounds, predicted", lin(pu))):
-        say(f"  {name:34s}" + "".join(f"{v * v:11.3f}" for v in residual(q)))
-    better = rows[4][2] < c0
+    eff = efficiency_rows(zs)
+    say("\nSquared violations by condition (1 = clearly wrong: reflection 0.1 over, |Z(2f)| 10 % over, |Z(3f)| a factor 2 short, a harmonic 3 dB over, the load power at 6 V gate\n"
+        "or the drive 0.3 dB off, the drain efficiency 1 point under its floor)")
+    say(f"  {'':34s}" + "".join(f"{k[:11]:>12s}" for k in GROUPS))
+    for name, q in zs:
+        say(f"  {name:34s}" + "".join(f"{v:12.3f}" for v in violation(q)[1].values()))
+    better = adopt((c0, cell0), (rows[4][2], eff[4]["cell_mw"]))
     if better:
         json.dump(lengths, open(TRIM, "w"), indent=1)
-    say("\n" + ("ADOPTED: the step is the stored design now (data/stage05_field_trim.json)" if better else "NOT ADOPTED: the solved step is not better than the start point"))
+    say("\n" + ("ADOPTED: the step is the stored design now (data/stage05_field_trim.json)" if better else "NOT ADOPTED: the solved step is not better than the start point (violation first, then power from the cell)"))
     say(f"\nWhole run {time.time() - t0:.0f} s")
     run.finish()
     open(os.path.join(HERE, "results/lengths.txt"), "w").write("\n".join(LINES) + "\n")
     json.dump(dict(design_mm={n: BASE[k] for k, n in NAMES.items()}, start_mm=dict(zip(NAMES.values(), START.tolist())), point_mm=dict(zip(NAMES.values(), (START + p).tolist())),
                    range_mm={n: [a, b] for n, a, b in zip(NAMES.values(), lo.tolist(), hi.tolist())},
                    step_without_bounds_mm=dict(zip(NAMES.values(), pu.tolist())), step_mm=dict(zip(NAMES.values(), p.tolist())), moved_fraction=frac, gradient_check=worst,
-                   effect_of_plus_0p1_mm=sens, metrics={nm: {k: v[0] for k, v in r.items()} for nm, r, c in rows}, violation={nm: c for nm, r, c in rows},
+                   effect_of_plus_0p1_mm=sens, metrics={nm: {k: v[0] for k, v in r.items()} for nm, r, c in rows}, violation={nm: c for nm, r, c in rows}, efficiency=eff,
                    clearance_violations=bad, outline_mm=size, min_volume_ratio=ratio, seconds=T), open(os.path.join(HERE, "results/lengths.json"), "w"), indent=1)
 
 

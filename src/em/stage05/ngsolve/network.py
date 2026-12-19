@@ -7,6 +7,8 @@ Planes: P1 is the drain land against the source lands; the intrinsic drain adds 
 """
 import json, math, os, sys
 import numpy as np
+import jax
+import jax.numpy as jnp
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "../../../geometry"))
 import stage05 as g
@@ -35,9 +37,11 @@ def z_cap(n, f):
 
 
 def two_port(z, f, zc=None):
-    """ABCD from P1 to P2 from the 8-port impedance matrix z at f [Hz], capacitors attached (or the impedances zc in their place)."""
-    y = np.linalg.inv(z)
-    yt = y[:2, :2] - y[:2, 2:] @ np.linalg.solve(y[2:, 2:] + np.diag([1 / q for q in (zc or [z_cap(n, f) for n in PORTS[2:]])]), y[2:, :2])
+    """ABCD from P1 to P2 from the 8-port impedance matrix z at f [Hz], capacitors attached (or the impedances zc in their place).
+    In JAX: the same function serves the reports and the differentiated model of the field step (lengths.py)."""
+    zc = jnp.asarray([z_cap(n, f) for n in PORTS[2:]] if zc is None else zc)
+    y = jnp.linalg.inv(jnp.asarray(z))
+    yt = y[:2, :2] - y[:2, 2:] @ jnp.linalg.solve(y[2:, 2:] + jnp.diag(1 / zc), y[2:, :2])
     return -yt[1, 1] / yt[1, 0], -1 / yt[1, 0], -(yt[0, 0] * yt[1, 1] - yt[0, 1] * yt[1, 0]) / yt[1, 0], -yt[0, 0] / yt[1, 0]
 
 
@@ -55,14 +59,20 @@ def s_of(m):
     return np.array([[a + b / 50 - c * 50 - d, 2 * (a * d - b * c)], [2, -a + b / 50 - c * 50 + d]]) / n
 
 
-def quantities(m, f):
-    """Z at P1 with 50 ohm at P2, Z at the intrinsic drain, loss [dB], |V_load / I_drain|^2 measure."""
+def quantities_j(m, f):
+    """Z at P1 with 50 ohm at P2, Z at the intrinsic drain, loss [dB], power at the 50 ohm load per ampere squared of drain current [W/A^2] (JAX)."""
     a, b, c, d = m
-    w = 2 * math.pi * f
+    w = 2 * jnp.pi * f
     zp = (a * 50 + b) / (c * 50 + d)
     vi = 1 / (1j * w * C_OUT + 1 / (1j * w * L_DIE + zp))
-    pl = abs(vi * zp / (1j * w * L_DIE + zp) / (a + b / 50)) ** 2 / 100
-    return zp, vi, 10 * math.log10(((a + b / 50) * np.conj(c + d / 50)).real * 50), pl
+    pl = jnp.abs(vi * zp / (1j * w * L_DIE + zp) / (a + b / 50)) ** 2 / 100
+    return zp, vi, 10 * jnp.log10(jnp.real((a + b / 50) * jnp.conj(c + d / 50)) * 50), pl
+
+
+def quantities(m, f):
+    """quantities_j as Python numbers, for the reports."""
+    zp, vi, loss, pl = quantities_j(m, f)
+    return complex(zp), complex(vi), float(loss), float(pl)
 
 
 def metrics(q):
