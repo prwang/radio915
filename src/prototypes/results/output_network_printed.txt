@@ -1,6 +1,6 @@
 EPC2038 class F output network, all inductors printed. R_L = 48.0 ohm, C_OUT = 3.84 pF. 17 variables: 12 printed dimensions (continuous), 5 capacitors (standard values).
 Start point: CH 3, lH 3.22, l1 4.6, C2 1.8, l2 0.48, C3 2.2, l3 1.16, CB 47, LF 4.56, L2 4.12, L3 5.57, C4 2.2, l4 4.86, wF 0.58, w2 0.21, w3 0.24, w1 0.51
-Model compiled in 3.9 s (automatic differentiation: exact gradient of the loss, exact Jacobian of 26 conditions).
+Model compiled in 1.7 s (automatic differentiation: exact gradient of the loss, exact Jacobian of 26 conditions).
 Optimiser budget for the whole run: 45 s.
 
 Iteration 1: calibration of the loops (kL, kR, kC, lead length mm): LF 0.760 0.847 1.000 2.200; L2 0.681 0.922 1.000 2.255; L3 0.732 0.929 1.000 2.270
@@ -53,10 +53,10 @@ Final design, evaluated with the field-solved loops:
     series resonance of each capacitor branch: CH 2.27 f0, C2 3.92 f0, C3 3.21 f0, C4 2.11 f0
     loss by element at 915 MHz [dB]: CH 0.017, LF 0.050, T1 0.014, C2 0.005, L2 0.047, CB 0.019, C3 0.007, L3 0.057, C4 0.013
     all conditions met: True
-As drawn, with the field trim: lH_mm 2.236, l1_mm 5.037, l2_mm 0.300, l3_mm 0.895, l4_mm 5.359; loop heights LF 2.589, L2 2.315, L3 2.769 mm
+As drawn, with the field trim: lH_mm 1.964, l1_mm 4.823, l2_mm 0.300, l3_mm 0.641, l4_mm 5.940; loop heights LF 2.679, L2 2.503, L3 2.964 mm
 
 Layout: clearance check at 0.1524 mm, 29 shapes and three inductors segment by segment: no violation
-  stage outline as drawn 11.90 x 10.89 mm: inside 12 x 12 mm
+  stage outline as drawn 11.90 x 11.67 mm: inside 12 x 12 mm
 
 Tolerance run, 2000 samples: reported for information, not a design constraint (src/CLAUDE.md rule 4):
     reflection 2.5 %     0.02   median     0.03   97.5 %     0.05 
@@ -78,6 +78,6 @@ Tolerance run, 2000 samples: reported for information, not a design constraint (
 Network loss 0.235 dB with rough copper on the loops; the efficiency budget allows 0.25 dB (efficiency_budget.py).
 |Z(3f)| at the die 534 ohm: final_stage_drive.py reads it from results/output_network_printed.json.
 
-Whole run: 22 s.
+Whole run: 14 s.
 
 RESULT: PASS: conditions met, no clearance violation, inside the outline
