@@ -17,8 +17,8 @@ Topology, from the drain pad to the 50 ohm line:
   C4   capacitor to ground at node C through a tuning trace
 Rules: no inductors in parallel, capacitors in standard values, every inductor printed.
 
-Variables (17). Continuous, printed: the five tuning-trace and T1 lengths, the T1 width, and for each of the three loops its
-inductance and its trace width (12 in all). Discrete, bought: five capacitors; they are continuous until each is fixed at
+Variables (18). Continuous, printed: the five tuning-trace and T1 lengths, the T1 width, the depth of the T1 hairpin, and for each of
+the three loops its inductance and its trace width (13 in all). Discrete, bought: five capacitors; they are continuous until each is fixed at
 a standard value, one at a time, with everything else re-optimised (the only list scan). The standard values offered
 are the eight whose part has been verified in stock by a live page; a new value needs that check first.
 
@@ -106,7 +106,9 @@ DIE = Polygon([(0.636, 0), (0, 0.636), (-0.636, 0), (0, -0.636)]); BODY_GAP = 0.
 T_GAP = 0.30                                                      # clear gap between the two terminals of a loop
 HF = 0.94                                                         # 915 MHz inductance over the uniform-current estimate (meander_inductor.py)
 B = 0.45 / math.sqrt(2)                                           # bump offset of the die rotated by 45 degrees
-T1_DEPTH, T1_DEPTH_MIN, T1_FAN = 0.9, 0.65, 0.15                   # T1 is a hairpin on -y: its design length sets node A (x_a), its field trim changes only the depth (at least T1_DEPTH_MIN), so a change of T1 moves no other part; legs T1_FAN clear of the drain pad and node A
+T1_DEPTH_MIN, T1_FAN = 0.65, 0.15                               # T1 is a hairpin on -y: its design length and depth set node A (x_a: a deeper fold at the same length
+#                                                                   brings node A and the rest of the stage nearer the die); its field trim of length changes only the depth;
+#                                                                   depth at least T1_DEPTH_MIN; legs T1_FAN clear of the drain pad and node A
 CAP, OVL = 1.0, 0.3                                               # 0402 body length; overlap of each capacitor end on copper
 for _a in sys.argv[1:]:                                           # optional: "2f=-70" sets the limit of one harmonic [dBc]
     if _a[1:3] == "f=":
@@ -119,13 +121,13 @@ BUDGET = {"left": LIMIT_S, "calls": 0}
 DESIGN_MARGIN_DB = 1.0                                          # harmonic margin asked before the capacitors are rounded
 OUTLINE, OUTLINE_DESIGN = 12.0, 11.9                           # requirement, and the value the optimiser is held to (0.1 mm for the model's error)
 
-NAMES = ["CH_pF", "lH_mm", "l1_mm", "C2_pF", "l2_mm", "C3_pF", "l3_mm", "CB_pF", "LF_nH", "L2_nH", "L3_nH", "C4_pF", "l4_mm", "wF_mm", "w2_mm", "w3_mm", "w1_mm"]
-X0 = [3.0, 2.32732, 5.40417, 1.8, 0.429405, 2.4, 0.93798, 47.0, 4.03488, 5.43204, 5.93547, 1.8, 5.13231, 0.563727, 0.2, 0.206038, 0.300874]
-LO = [2.7, 0.3, 4.4, 1.5, 0.3, 1.20, 0.3, 12.0, 2.0, 2.0, 3.0, 1.8, 0.3, 0.20, 0.20, 0.20, 0.30]      # tuning traces from 0.3 mm (PRD 05 section 4.6); loop traces from 0.20 mm: the 6 mil process limit is kept as a reserve
-HI = [5.1, 3.5, 6.5, 3.3, 2.5, 2.70, 2.5, 47.0, 6.0, 6.0, 6.5, 4.7, 5.5, 1.00, 0.60, 0.60, 0.55]
+NAMES = ["CH_pF", "lH_mm", "l1_mm", "C2_pF", "l2_mm", "C3_pF", "l3_mm", "CB_pF", "LF_nH", "L2_nH", "L3_nH", "C4_pF", "l4_mm", "wF_mm", "w2_mm", "w3_mm", "w1_mm", "d1_mm"]
+X0 = [3.0, 2.32732, 5.40417, 1.8, 0.429405, 2.4, 0.93798, 47.0, 4.03488, 5.43204, 5.93547, 1.8, 5.13231, 0.563727, 0.2, 0.206038, 0.300874, 0.9]
+LO = [2.7, 0.3, 4.4, 1.5, 0.3, 1.20, 0.3, 12.0, 2.0, 2.0, 3.0, 1.8, 0.3, 0.20, 0.20, 0.20, 0.30, T1_DEPTH_MIN]      # tuning traces from 0.3 mm (PRD 05 section 4.6); loop traces from 0.20 mm: the 6 mil process limit is kept as a reserve
+HI = [5.1, 3.5, 6.5, 3.3, 2.5, 2.70, 2.5, 47.0, 6.0, 6.0, 6.5, 4.7, 5.5, 1.00, 0.60, 0.60, 0.55, 2.0]       # d1: the fold stays above the CH ground land and inside the empty board below T1
 HEIGHT = {"LF": "hF_mm", "L2": "h2_mm", "L3": "h3_mm"}           # height of each loop away from the axis, as a change against its side
 CAPS, CB_I = [0, 3, 5, 11], 7
-PRINTED = [1, 2, 4, 6, 8, 9, 10, 12, 13, 14, 15, 16]            # every printed dimension: continuous
+PRINTED = [1, 2, 4, 6, 8, 9, 10, 12, 13, 14, 15, 16, 17]        # every printed dimension: continuous
 WIDTH = {"LF": X0[13], "L2": X0[14], "L3": X0[15]}
 E24S = [1.2, 1.5, 1.8, 2.2, 2.4, 2.7, 3.0, 3.3, 3.9, 4.3, 4.7, 5.1, 47.0]    # E24 values with Murata's measured data whose part is in stock on a live page (00_system/BOM_verified.md)
 CHANNELS = (F0, 902e6, 928e6)                                       # the harmonics are judged on the middle and both edge channels of the band
@@ -199,7 +201,7 @@ def network(x, cal, kl, tol, f, field=None, damp=(0.0, 0.0, 0.0, 0.0)):
     damp: resistance added to the branches of CH, C2, C3, C4 [ohm], only for the fit in calibrate.py."""
     fc = FIELD["v"] if field is None else field
     kl = kl * fc[9]
-    ch, lh, l1, c2, l2, c3, l3, cb, lf, ls2, ls3, c4, l4, wf, w2, w3, w1 = x
+    ch, lh, l1, c2, l2, c3, l3, cb, lf, ls2, ls3, c4, l4, wf, w2, w3, w1, d1 = x
     esl, cs, one, zero = ESL * tol[8], tol[9] * fc[8], jnp.ones_like(f) + 0j, jnp.zeros_like(f) + 0j
     m = (one, zero, branch_y(ch * tol[0], lh, tol[10], f, kl[0], esl + fc[0] * 1e-9, damp[0]), one)
     a, b, c, d = loop_line(lf * tol[5] * fc[5], wf, cal[0], f, kl[1], cs)
@@ -245,9 +247,9 @@ def evaluate(x, cal, kl, tol):
 
 def extent(x, cal):
     """Width and height of the stage outline [mm] from the placement rules of build()."""
-    ch, lh, l1, c2, l2, c3, l3, cb, lf, ls2, ls3, c4, l4, wf, w2, w3, w1 = x
+    ch, lh, l1, c2, l2, c3, l3, cb, lf, ls2, ls3, c4, l4, wf, w2, w3, w1, d1 = x
     af, a2, a3 = loop_side_mm(lf, wf, cal[0]), loop_side_mm(ls2, w2, cal[1]), loop_side_mm(ls3, w3, cal[2])
-    xa = x_a(l1)
+    xa = x_a(l1, d1)
     xg2 = xa + 0.5 + 0.30 + w2 / 2 + (w2 + T_GAP) / 2
     xb = xg2 + (w2 + T_GAP) / 2 + 0.35 - OVL + CAP - OVL
     xg3 = xb + 1.2 + 0.30 + w3 / 2 + (w3 + T_GAP) / 2
@@ -257,7 +259,7 @@ def extent(x, cal):
     right = jnp.maximum(x50 + 0.3, xc + 0.5 + 0.65)
     left = jnp.minimum(-0.7, 0.85 - (wf + T_GAP) / 2 - af / 2 - wf / 2)
     top = jnp.max(jnp.stack([2.55 + 0.225 + wf + af, 1.6 + l2, 1.6 + l3, 1.6 + l4]))
-    bottom = jnp.min(jnp.stack([-(1.5 + lh), -(0.9 + w2 + a2), -(0.9 + w3 + a3), -(T1_DEPTH + w1 / 2)]))
+    bottom = jnp.min(jnp.stack([-(1.5 + lh), -(0.9 + w2 + a2), -(0.9 + w3 + a3), -(d1 + w1 / 2)]))
     return jnp.stack([right - left, top - bottom])
 
 
@@ -561,14 +563,15 @@ def size_loop(path_fn, w, l_target):
     raise ValueError(f"no loop for {l_target*1e9:.2f} nH at {w} mm")
 
 
-def x_a(l1):
-    """Node A [mm] for the design length of T1 (lengths count from the drain pad centre): a hairpin T1_DEPTH deep takes 2 T1_DEPTH of it."""
-    return 1.1 + l1 - 2 * T1_DEPTH
+def x_a(l1, d1):
+    """Node A [mm] for the design length l1 of T1 (lengths count from the drain pad centre) and its depth d1: a hairpin d1 deep takes 2 d1 of it."""
+    return 1.1 + l1 - 2 * d1
 
 
 def t1_path(l1, w1, xa):
     """Centre line of T1 from the drain pad edge to node A at xa: a hairpin on -y whose depth takes the length beyond the straight xa - 1.1 mm.
-    Legs T1_FAN clear of the drain pad and of node A. The shallow depth keeps the legs' cancellation and the coupling to the CH trace small."""
+    Legs T1_FAN clear of the drain pad and of node A. The legs carry opposite currents: the closer they are (a deeper fold of the same length), the less
+    inductance per mm; the model's kL of T1 (calibrate) is taken from the field solution of the hairpin as drawn, so it follows the fold."""
     h, x1, x2 = (l1 - (xa - 1.1)) / 2, 1.6 + T1_FAN + w1 / 2, xa - 0.4 - T1_FAN - w1 / 2
     return [(1.6, 0.0), (x1, 0.0), (x1, -h), (x2, -h), (x2, 0.0), (xa - 0.4, 0.0)]
 
@@ -591,7 +594,7 @@ def build(x, geo, xa=None):
     that of the design length of T1 in x."""
     v = dict(zip(NAMES, x))
     WIDTH.update(LF=v["wF_mm"], L2=v["w2_mm"], L3=v["w3_mm"])
-    xa, w1 = x_a(v["l1_mm"]) if xa is None else xa, v["w1_mm"]
+    xa, w1 = x_a(v["l1_mm"], v["d1_mm"]) if xa is None else xa, v["w1_mm"]
     p_t1 = t1_path(v["l1_mm"], w1, xa)
     p_lf = lf_path(geo["LF"][0], WIDTH["LF"], geo["LF"][1], geo["LF"][2])
     p_l2 = series_path(geo["L2"][0], WIDTH["L2"], xa + 0.5, 0.0, geo["L2"][1], geo["L2"][2])
@@ -626,11 +629,11 @@ def build(x, geo, xa=None):
 
 
 def drawn(values, side, folded, change=None):
-    """The stage as drawn: values and loop sides of the network design plus the field trim (data/stage05_field_trim.json: changes of the trace lengths and of
-    the loop heights [mm] found on the 3D field solution, src/em/stage05/ngsolve/lengths.py), or plus 'change' in its place. Returns values and build()."""
+    """The stage as drawn: values and loop sides of the network design plus the field trim (data/stage05_field_trim.json: changes of the trace lengths, of the
+    T1 depth (d1_mm: node A and everything beyond it move by -2 d1, T1 keeps its length) and of the loop heights [mm] found on the 3D field solution, src/em/stage05/ngsolve/lengths.py), or plus 'change' in its place. Returns values and build()."""
     t = json.load(open(DATA + "stage05_field_trim.json")) if change is None else change
     v = {n: q + t.get(n, 0.0) for n, q in values.items()}
-    return v, build([v[n] for n in NAMES], {k: (side[k], folded[k], side[k] + t.get(h, 0.0)) for k, h in HEIGHT.items()}, x_a(values["l1_mm"]))
+    return v, build([v[n] for n in NAMES], {k: (side[k], folded[k], side[k] + t.get(h, 0.0)) for k, h in HEIGHT.items()}, x_a(values["l1_mm"], v["d1_mm"]))
 
 
 def stage_box(s):
@@ -752,7 +755,7 @@ def field_solutions(x):
         a, notched, l, r, q, c = size_loop(fn, WIDTH[name], v[f"{name}_nH"] * 1e-9)
         geo[name] = (a, notched, a)
         sol[name] = dict(side_mm=a, folded=notched, L_nH=l * 1e9, R_ohm=r, Q=q, C_pF=c * 1e12, width_mm=WIDTH[name], length_mm=mi.length_of(fn(a, WIDTH[name], notched)))
-    p1, w1 = t1_path(v["l1_mm"], v["w1_mm"], x_a(v["l1_mm"])), v["w1_mm"]
+    p1, w1 = t1_path(v["l1_mm"], v["w1_mm"], x_a(v["l1_mm"], v["d1_mm"])), v["w1_mm"]
     l, r, q = field_lq(mi.segments(to_m(p1), w1 * 1e-3))
     sol["T1"] = dict(L_nH=l * 1e9, R_ohm=r, Q=q, C_pF=field_c(to_m(p1), w1 * 1e-3) * 1e12, width_mm=w1, length_mm=mi.length_of(p1))
     return geo, sol

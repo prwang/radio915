@@ -45,7 +45,7 @@ If the solved step has less violation than the start point, or both have none an
 design: both field trims and the capacitor values are rewritten. Run: python3 lengths.py   (FEM: outside the 45 s limit of src/CLAUDE.md rule 1)
 Every computation longer than a pass of the solver is a checkpoint (runs.py, src/CLAUDE.md rule 10): a run that stopped resumes after its last
 good step. Writes results/lengths.json and results/lengths.txt."""
-import json, math, os, sys, time
+import functools, json, math, os, sys, time
 import numpy as np
 import ngsolve as ng
 import jax
@@ -57,7 +57,7 @@ from network import HERE
 import drain_hb as hb
 g, net = nw.g, nw.net
 NAMES = {"lH_mm": "CH", "l1_mm": "T1", "l2_mm": "C2", "l3_mm": "C3", "l4_mm": "C4", "hF_mm": "LF height", "h2_mm": "L2 height", "h3_mm": "L3 height",
-         "hD_mm": "L_D height", "lg_mm": "gate trace"}
+         "hD_mm": "L_D height", "lg_mm": "gate trace", "d1_mm": "T1 fold"}
 inp = nw.inp
 LOOP = {v: k for k, v in net.HEIGHT.items()}                                       # height name -> loop
 KS = [1, 2, 3, 4, 5, 6, 7]
@@ -65,10 +65,13 @@ FREQ = [c * k / 1e9 for c in nw.CHANNELS for k in KS]                           
 OPENING = 0.7                                                                     # least opening of a loop [mm], PRD 05 section 4.3
 WIDTH = {"LF": nw.VAL["wF_mm"], "L2": nw.VAL["w2_mm"], "L3": nw.VAL["w3_mm"]}
 BASE = {**{n: nw.VAL[n] for n in list(NAMES)[:5]}, **{h: nw.RES["inductors"][k]["side_mm"] for h, k in LOOP.items()},
-        "hD_mm": nw.g.layout(dict())["q"]["p"], "lg_mm": nw.INP["lg_mm"]}                         # design without trim [mm]; L_D: axis to its top bar
-LO = {"lH_mm": 0.3, "l1_mm": nw.VAL["l1_mm"] - 2 * (net.T1_DEPTH - net.T1_DEPTH_MIN), "l2_mm": 0.3, "l3_mm": 0.3, "l4_mm": 0.3, **{h: OPENING + 2 * WIDTH[k] for h, k in LOOP.items()},
-      "hD_mm": inp.OPEN_MIN + nw.INP["wD_mm"], "lg_mm": 0.3}                                     # least length or height
-HI = {"lH_mm": 2.0, "l1_mm": 2.0, "l2_mm": 2.0, "l3_mm": 2.0, "l4_mm": 2.0, **{h: 4.0 for h in LOOP}, "hD_mm": 4.0, "lg_mm": 2.0}   # greatest increase: section 4.6; loops, L_D, gate trace: the layout decides
+        "hD_mm": nw.g.layout(dict())["q"]["p"], "lg_mm": nw.INP["lg_mm"], "d1_mm": nw.VAL["d1_mm"]}  # design without trim [mm]; L_D: axis to its top bar
+LO = {"lH_mm": 0.3, "l1_mm": nw.VAL["l1_mm"] - 2 * (nw.VAL["d1_mm"] - net.T1_DEPTH_MIN), "l2_mm": 0.3, "l3_mm": 0.3, "l4_mm": 0.3, **{h: OPENING + 2 * WIDTH[k] for h, k in LOOP.items()},
+      "hD_mm": inp.OPEN_MIN + nw.INP["wD_mm"], "lg_mm": 0.3, "d1_mm": net.T1_DEPTH_MIN}          # least length, height or depth
+HI = {"lH_mm": 2.0, "l1_mm": 2.0, "l2_mm": 2.0, "l3_mm": 2.0, "l4_mm": 2.0, **{h: 4.0 for h in LOOP}, "hD_mm": 4.0, "lg_mm": 2.0, "d1_mm": 2.0}   # greatest increase: section 4.6; loops, L_D, gate trace, T1 fold: the layout decides
+# Width of both stages: the gate trace widens it by its change (the input stage moves to -x), the T1 fold narrows it by twice its change (node A and all of
+# stage 05 beyond it move to -x). The range of the gate trace leaves this outline to the step, which holds it as a linear condition (step()).
+W_SLOPE = {"lg_mm": 1.0, "d1_mm": -2.0}
 TRIM = {**{n: os.path.join(g.ROOT, "prototypes/data/stage05_field_trim.json") for n in g.S05_NAMES}, **{n: inp.TRIM_B for n in g.INP_NAMES}}
 START = np.array([g.trim()[n] for n in NAMES])                                    # the stored design: where the last adopted step ended
 MARGIN = 0.3                                                                      # dB on every harmonic that a step aims at: the error of the linear model and of the mesh
@@ -83,7 +86,7 @@ def say(s=""):
 
 
 def motion(p, lay, info):
-    """Velocity of each unknown at the points p (n x 3) [mm per mm]: name -> (axis, values). Straight edges stay straight: each ramp depends on one
+    """Velocity of each unknown at the points p (n x 3) [mm per mm]: name -> {axis: values}. Straight edges stay straight: each ramp depends on one
     coordinate inside the copper it stretches, and is constant over the copper it moves rigidly."""
     x, y, z = p.T
     ramp = lambda q, a, b: np.clip((q - a) / (b - a), 0, 1)
@@ -146,17 +149,24 @@ def motion(p, lay, info):
     #                                                                   input_stage.build_b), C_BLK, then the island
     a_, b_ = np.interp(y, ak_y, ak), np.interp(y, yk, bk)
     field["lg_mm"] = (0, ramp(x, a_, b_) * (1 - ramp(x, xe + 1.0, info["x1"])) * up)
-    return {n: field[n] for n in NAMES}
+    # T1 fold at constant length: the hairpin's bottom moves down by the change (its legs stretch, in the window of the T1 length), node A and everything
+    # of stage 05 beyond it move to -x by twice the change (the bottom run shortens: the ramp lies inside it, 0.03 mm from the legs; above and below the
+    # run the band x1 + w/2 ... x2 - w/2 is empty board, between the LF loop and the C2 land, the CH land and L2), dying out in the air beyond the edge
+    w1 = lay["paths"]["T1"][1]
+    fold_x = -2 * ramp(x, x1 + w1 / 2 + 0.03, x2 - w1 / 2 - 0.03) * (1 - ramp(x, xe + 1.0, info["x1"])) * up
+    field["d1_mm"] = {0: fold_x, 1: 2 * field["l1_mm"][1]}
+    return {n: (field[n] if isinstance(field[n], dict) else {field[n][0]: field[n][1]}) for n in NAMES}
 
 
 def velocities(m, lay, info):
     """One VectorH1 field per unknown on the mesh of m (motion() at its points)."""
     p = np.array([q.p for q in m.mesh.ngmesh.Points()])
     out = []
-    for nm, (ax, val) in motion(p, lay, info).items():
+    for nm, comp in motion(p, lay, info).items():
         v = ng.GridFunction(ng.VectorH1(m.mesh, order=1, autoupdate=False), autoupdate=False)
         v.vec[:] = 0
-        v.components[ax].vec.FV().NumPy()[:] = val
+        for ax, val in comp.items():
+            v.components[ax].vec.FV().NumPy()[:] = val
         out.append(v)
     return out
 
@@ -322,8 +332,13 @@ def step(z, dz, lo=None, hi=None, start=None, fixed=None):
         # the least shortfall of the conditions inside the bounds (none if the start meets them), then the least power from there; if no point that meets
         # every condition is found, the one with the least shortfall
         q = minimize(short, x0, jac=True, method="L-BFGS-B", bounds=list(zip(lo_, hi_)), options=dict(maxiter=500), callback=near_enough).x
-        r = minimize(f, q, jac=True, method="SLSQP", bounds=list(zip(lo_, hi_)), options=dict(maxiter=300, ftol=1e-6),
-                     constraints=[dict(type="ineq", fun=con, jac=conj)])
+        cons = [dict(type="ineq", fun=con, jac=conj)]
+        if bounded:                                                       # the width of both stages, linear in the unknowns of W_SLOPE
+            gw = np.zeros(N + NC)
+            for n, k in W_SLOPE.items():
+                gw[list(NAMES).index(n)] = -k
+            cons.append(dict(type="ineq", fun=lambda x_: np.array([inp.OUTLINE - width_both(x_)]), jac=lambda x_: gw[None, :]))
+        r = minimize(f, q, jac=True, method="SLSQP", bounds=list(zip(lo_, hi_)), options=dict(maxiter=300, ftol=1e-6), constraints=cons)
         x = r.x if np.all(np.isfinite(con(r.x))) and short(r.x)[0] <= max(short(q)[0], ADOPT_TOL) else q
         if not bounded:
             return x, lo_[:N], hi_[:N]
@@ -380,12 +395,14 @@ def plan(z, dz, lo, hi):
 
 def ranges():
     """Least and greatest change of each unknown alone from the start point: the bounds of LO and HI, narrowed by bisection to what passes the
-    clearance check and the outline."""
+    clearance check and the outline; for the unknowns of W_SLOPE the width of both stages is left to the step's linear condition (width_both)."""
     lo, hi, why = [], [], []
     for i, n in enumerate(NAMES):
         ends = []
         for end, tune in ((-1, LO[n] - BASE[n] - START[i]), (1, HI[n] - START[i])):
-            ok = lambda d: (lambda r: not r[1] and r[3])(geometry(np.eye(N)[i] * d))
+            def ok(d):
+                _, bad, (s5, sa), fits = geometry(np.eye(N)[i] * d)
+                return not bad and (max(s5) <= net.OUTLINE + 1e-6 and sa[1] <= inp.OUTLINE + 1e-6 if n in W_SLOPE else fits)
             if ok(tune):
                 ends.append((tune, "tuning bound"))
                 continue
@@ -396,6 +413,17 @@ def ranges():
             ends.append((a, "clearance or outline"))
         lo.append(ends[0][0]); hi.append(ends[1][0]); why.append((ends[0][1], ends[1][1]))
     return np.array(lo), np.array(hi), why
+
+
+@functools.lru_cache(None)
+def width0():
+    """Width of both stages at the start point [mm]."""
+    return geometry(np.zeros(N))[2][1][0]
+
+
+def width_both(x):
+    """Width of both stages [mm] for the unknowns x: exact for the unknowns of W_SLOPE (rigid moves), the only ones whose ranges leave it open."""
+    return width0() + sum(k * x[list(NAMES).index(n)] for n, k in W_SLOPE.items())
 
 
 def geometry(p):
@@ -430,6 +458,8 @@ def picture(lay0, lay, p, bad, size, fname):
             c = (b[0] - 0.3, b[1] - 0.6)
         elif nm == "lg_mm":
             c = (-3.0, 0.5)
+        elif nm == "d1_mm":
+            c = (2.0, -2.0)
         else:
             q = lay["shapes"][f"{n} ground land"].centroid
             c = (q.x + 0.8, q.y - 0.1)

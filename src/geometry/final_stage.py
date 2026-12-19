@@ -31,7 +31,7 @@ H_SUB, ER, TAND, B = 0.762, 2.65, 0.003, 0.45 / math.sqrt(2)          # PRD 00 s
 sys.path.insert(0, os.path.join(ROOT, "prototypes"))
 import output_network_printed as net                                  # noqa: E402
 import input_stage as inp                                              # noqa: E402
-S05_NAMES = ("lH_mm", "l1_mm", "l2_mm", "l3_mm", "l4_mm", "hF_mm", "h2_mm", "h3_mm")       # field trim of stage 05 (output_network_printed.drawn)
+S05_NAMES = ("lH_mm", "l1_mm", "l2_mm", "l3_mm", "l4_mm", "hF_mm", "h2_mm", "h3_mm", "d1_mm")   # field trim of stage 05 (output_network_printed.drawn)
 INP_NAMES = ("hD_mm", "lg_mm")                                                              # field trim of the input stage (input_stage.drawn_b)
 # DC feeds that leave the footprint: port, shape (of the input stage, or of stage 05 for V_PA), side of the board region it runs to, width [mm] (None: as drawn)
 FEEDS = [("VPA", "V_PA feed", "+y", None), ("VDD", "+3.0 V RF feed", "-x", None), ("VG", "VG_FINAL feed", "-y", None),

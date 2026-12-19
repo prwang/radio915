@@ -33,8 +33,8 @@ import synthetic as S
 import lengths as L
 
 nw, g, net = L.nw, L.g, L.net
-OFFSET = np.array([0.25, 0.0, 0.0, 0.0, -0.4, 0.0, 0.15, 0.0, 0.0, 0.0])        # mm: lH, l1, l2, l3, l4, LF, L2, L3 heights, L_D height, gate trace
-OFFSET_B = np.array([0.0, 0.0, 1.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])         # C2 trace 1.5 mm long: its range does not reach back
+OFFSET = np.array([0.25, 0.0, 0.0, 0.0, -0.4, 0.0, 0.15, 0.0, 0.0, 0.0, 0.0])   # mm: lH, l1, l2, l3, l4, LF, L2, L3 heights, L_D height, gate trace, T1 fold
+OFFSET_B = np.array([0.0, 0.0, 1.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])    # C2 trace 1.5 mm long: its range does not reach back
 field_like = lambda p: S.field_like(p, L.FREQ, 1e-15)
 
 
@@ -48,10 +48,11 @@ def motion_check():
     p3 = np.c_[pts, np.full(len(pts), 0.02)]
     vel = L.motion(p3, lay0, rg)
     out = {}
-    for i, (nm, (ax, v)) in enumerate(vel.items()):
+    for i, (nm, comp) in enumerate(vel.items()):
         d = 0.1 if nm == "hD_mm" else 0.05
         moved = pts.copy()
-        moved[:, ax] += d * v
+        for ax, v in comp.items():
+            moved[:, ax] += d * v
         if nm == "lg_mm":
             moved[:, 0] -= d
         new = g.layout(dict(zip(L.NAMES, L.START + d * np.eye(L.N)[i])))["copper"].boundary
@@ -95,7 +96,7 @@ if __name__ == "__main__":
     m0, cell0, op0 = L.conditions(z)
     print(f"   there: {cell0:.1f} mW from the cell, drain efficiency " + ", ".join(f"{q*100:.2f}" for q in op0["eta_d"]) + f" %, violation {L.violation(z)[0]:.3f}")
     nx = L.N + L.NC
-    x0 = np.r_[0.02 * np.arange(1, L.N + 1) / L.N * np.array([1, -1] * (L.N // 2)), 0.04 * np.array([1, -1, 1, 1, -1, 1, -1])]   # capacitors 4 % off: between fitted values
+    x0 = np.r_[0.02 * np.arange(1, L.N + 1) / L.N * np.resize([1, -1], L.N), 0.04 * np.array([1, -1, 1, 1, -1, 1, -1])]   # capacitors 4 % off: between fitted values
     v, gr, _ = L._fgc(jnp.asarray(x0), zj, dzj)
     jc = np.asarray(L._conj(jnp.asarray(x0), zj, dzj))
     h, gf, jf = 1e-5, np.zeros(nx), np.zeros_like(jc)
