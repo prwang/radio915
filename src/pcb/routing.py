@@ -372,8 +372,10 @@ GND_VIA_AT = {"L1.2": [(0.6, 0.46)],    # the tank's ground end, beside the loop
               # MCU ground pins whose neighbours leave no room: under the body (8, 22), outward (24, 35)
               "U6.8": [(0.86, 0.0), (1.26, -0.3)], "U6.22": [(0.0, -2.06)], "U6.24": [(0.6, 1.2)],
               "U6.35": [(1.44, 0.0), (2.14, -0.5)], "U6.44": [(0.0, 1.41)],   # 44 (BOOT0): under the VDD11 run
-              "R109.2": [(0.0, 0.75)]}            # below the VTUNE lane
-GND_PAD_LINK = {"U6.47": ("J5.2", 2.6)}  # ground pin joined to a ground pad that has a via: up, across at this
+              "R602.2": [(0.0, 0.8)],
+              "U5.2": [(1.64, -0.2)],
+              }         # the LDO's ground onto C621's ground pad: VRM_PG runs under the body
+GND_PAD_LINK = {"U6.47": ("J5.2", 2.6), "C604.2": ("U9.4", 0.4)}  # ground pin joined to a ground pad that has a via: up, across at this
                                          # height above the target pad, up again
 
 
@@ -430,6 +432,7 @@ def gnd_vias(R):
                 continue
             key = f"{ref}.{pad.GetNumber()}"
             if key in GND_PAD_LINK:
+                pad.SetLocalZoneConnection(pcbnew.ZONE_CONNECTION_FULL)   # no thermal spokes room: solid to the pour
                 tref, tnum = GND_PAD_LINK[key][0].split(".")
                 tp = [q for q in R.fps[tref].Pads() if q.GetNumber() == tnum][0]
                 tx, ty = B(tp.GetPosition())
@@ -844,6 +847,7 @@ def rf_lines(R):
 def trunks(R):
     """+3.3 V RF from the buck-boost's output filter up to the top edge, along it over the VCO can and down the left edge
     to the PLL's LDO: the long run that would otherwise cut the board in two."""
+    from gen_board import OX, OY
     f = R.fps
     w = WIDTH["+3V3_RF"]
     e = EDGE + w / 2 + 0.25
@@ -863,6 +867,54 @@ def trunks(R):
     # its leg down to the PA block's +3.3 V pad, west of the V_PA line
     xp, yp = pad_xy(f, "PA1", "4")
     R.track("+3V3_RF", xp, yb, xp, yp, w)
+    # short drawn links where the stage's own lines interlock
+    def line(net, pts, wd=W_DEFAULT):
+        for (x1, y1), (x2, y2) in zip(pts[:-1], pts[1:]):
+            if abs(x1 - x2) + abs(y1 - y2) > 1e-6:
+                R.track(net, x1, y1, x2, y2, wd)
+    # VRM PG from the pull-up R608 straight down under the body of U5 to RJ6 (U11's jumper)
+    xa_, ya_ = pad_xy(f, "R608", "2")
+    xu, _ = B(f["U5"].GetPosition())
+    xj, yj = pad_xy(f, "RJ6", "1")
+    line("VRM_PG", [(xa_, ya_), (xu, ya_ + 0.4), (xu, yj - 0.4), (xj, yj)])
+    # +2.8 V DIG around the VRM PG line: from the pull-up down the west side of U5 to its output, then through the
+    # gap of RJ6 and down the east side of U11 into its supply pin
+    xa_, ya_ = pad_xy(f, "R608", "1")
+    x5, y5 = pad_xy(f, "U5", "5")
+    xc, yc = pad_xy(f, "C623", "1")
+    x11, y11 = pad_xy(f, "U11", "5")
+    xw = x5 - 1.0
+    xe = x11 + 0.8
+    line("+2V8_DIG", [(xa_, ya_), (xw, ya_), (xw, y5), (x5, y5)], WIDTH["+2V8_DIG"])
+    line("+2V8_DIG", [(x5, y5), (x5, yj + 0.83), (xe, yj + 0.83), (xe, y11), (x11, y11)])
+    line("+2V8_DIG", [(xe, yc), (xc, yc)])
+    # U2's output: pin 8 to the top of its divider, through the gap of RJ4 to the output capacitors
+    x8, y8 = pad_xy(f, "U2", "8")
+    xr_, yr_ = pad_xy(f, "R615", "1")
+    xg_ = B(f["RJ4"].GetPosition())[0]
+    xc_, yc_ = pad_xy(f, "C631", "1")
+    yg_ = B(f["RJ4"].GetPosition())[1]
+    line("+3V3_BUCK", [(x8, y8), (xr_, yr_), (xr_ - 0.3, yr_ + 0.3), (xr_ - 0.3, yg_ - 0.8), (xg_, yg_ - 0.8),
+                       (xg_, yc_ - 0.8), (xc_, yc_)], 0.3)
+    # SMPS_LX: pin 20 straight out to L701
+    x20, y20 = pad_xy(f, "U6", "20")
+    xl1, yl1 = pad_xy(f, "L701", "1")
+    line("SMPS_LX", [(x20, y20), (x20, y20 + 0.95), (xl1, y20 + 0.95 + abs(x20 - xl1)), (xl1, yl1)])
+    # VRM PG to U9: from RJ4 under L603, up between L603 and the U9 column, into pin 2
+    xa_, ya_ = pad_xy(f, "RJ4", "2")
+    xp_, yp_ = pad_xy(f, "U9", "2")
+    xl = max(pcbnew.ToMM(p_.GetBoundingBox().GetRight()) - OX for p_ in f["L603"].Pads()) + 0.55
+    yl = max(pcbnew.ToMM(p_.GetBoundingBox().GetBottom()) - OY for p_ in f["L603"].Pads()) + 0.55
+    line("VRM_PG_U9", [(xa_, ya_), (xa_ + 0.4, ya_), (xa_ + 0.75, yl), (xl, yl), (xl, yp_ - 0.05), (xp_, yp_)])
+    # V_PA from the shunt between the pads of RJ5 to the divider R611 (the PA pad joins by the router)
+    xa_, ya_ = pad_xy(f, "R609", "2")
+    yg = sum(pad_xy(f, "RJ5", n)[1] for n in ("1", "2")) / 2
+    xr_, yr_ = pad_xy(f, "R611", "1")
+    line("V_PA", [(xa_, ya_), (xa_ - (yg - ya_), yg), (xr_, yg), (xr_, yr_)], WIDTH["V_PA"])
+    # VG_BUF from the buffer's output down its west side to R616
+    xa_, ya_ = pad_xy(f, "U12", "1")
+    xr_, yr_ = pad_xy(f, "R616", "1")
+    line("VG_BUF", [(xa_, ya_), (xa_ - 1.1, ya_), (xa_ - 1.1, yr_), (xr_, yr_)])
     # VTUNE: from the loop filter's last resistor along the bottom of the VCO can to the varactor feed R204
     xa, ya = pad_xy(f, "R108", "2")
     xb, yb = pad_xy(f, "R204", "1")

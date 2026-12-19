@@ -247,6 +247,8 @@ R("R605", "270k", "V_CELL", "VRM_ENI", S6, note="EN divider: VRM held off below 
 R("R606", "100k", "VRM_ENI", G, S6, note="EN divider (start)")
 R("R607", "1k", "VRM_EN", "VRM_ENI", S6, note="MCU pulls EN low to turn the VRM off (start; PRD 06 open)")
 R("R608", "100k", "+2V8_DIG", "VRM_PG", S6, note="VRM PG pull-up (PRD 06 §2)")
+R("RJ6", "0", "VRM_PG", "VRM_PG_G", S6, size="0603", mpn="Yageo RC0603JR-070RL",
+  note="crossing jumper in the VRM PG line to the PA gate U11: +2.8 V DIG passes between its pads")
 R("RJ2", "0", "VRM_PG", "VRM_PG_J", S6, size="0603", mpn="Yageo RC0603JR-070RL",
   note="crossing jumper in the VRM PG line: the +3.3 V RF trunk passes between its pads")
 R("RJ4", "0", "VRM_PG_J", "VRM_PG_U9", S6, size="0603", mpn="Yageo RC0603JR-070RL",
@@ -300,7 +302,7 @@ part("U5", "LDO5", "LP5907-2.8", {"1": "+3V3_RF", "2": G, "3": "+3V3_RF", "4": N
 C("C621", "1u", "+3V3_RF", G, S6, note="LDO input")
 C("C622", "1u", "+2V8_DIG", G, S6, note="LDO output")
 # bias (PRD 06 §3)
-part("U11", "AND3", "3-input AND", {"1": "PA_EN", "2": G, "3": "MUXOUT", "4": "PA_EN_G", "5": "+2V8_DIG", "6": "VRM_PG"},
+part("U11", "AND3", "3-input AND", {"1": "PA_EN", "2": G, "3": "MUXOUT", "4": "PA_EN_G", "5": "+2V8_DIG", "6": "VRM_PG_G"},
      "Package_TO_SOT_SMD:SOT-363_SC-70-6", S6, note="hardware gate PA_EN & lock & PG (PRD 06 §3); not selected")
 C("C623", "100n", "+2V8_DIG", G, S6, note="U11 decoupling")
 part("U12", "OPAMP", "op-amp", {"1": "VG_BUF", "2": G, "3": "VG_TRIM", "4": "VG_FB", "5": "+5V0_VPB"},
