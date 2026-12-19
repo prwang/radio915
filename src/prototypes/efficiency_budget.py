@@ -3,11 +3,12 @@
 Power tree (single Li-ion cell, 3.0-4.2 V, 3.7 V nominal):
   cell -> TPS63070 VRM -> V_PA (8.28 V) -> final drain (EPC2038, class F)
                                        -> 5.0 V LDO (0.45 mA quiescent) -> ADF4106 charge-pump supply VP (0.5 mA)
-  cell -> buck (3.0 V)               -> RF low-level stages (LO stage at +13 dBm; one GRF2013 gain block as the driver)
-                      -> LDOs (2.8 V) -> synthesizer, VCO, gate bias
+  cell -> buck (3.0 V)               -> RF low-level stages (LO stage, 74LVC1G34 IF buffer, one GRF2013 gain block as the driver)
+                      -> LDOs (2.8 V) -> synthesizer, VCO, gate bias; MCU (outside the target, printed for information)
 Battery-to-RF efficiency = P_ant / (P_c / (eta_c * eta_vrm) + overhead).
 Stage currents are design targets from the stage PRDs; converter efficiencies are assumptions
-to be replaced by datasheet curves in task 06-SIM-1.
+to be replaced by datasheet curves in task 06-SIM-1. The LO level and the IF buffer's supply are read from
+results/digital_if_chain.json (digital_if_chain.py).
 """
 import json
 import os
@@ -27,9 +28,13 @@ ETA_VRM_READ = {3.0: 0.865, 3.7: 0.882, 4.2: 0.892}
 ETA_DRIVER = 35.5 / (3.0 * 35)
 I_DRIVER_MIN_MA, I_DRIVER_MAX_MA = 15.0, 100.0
 P_DRIVER_MAX_3V_MW = 60.0     # assumed ceiling of the GRF2013 on 3.0 V (about +17.8 dBm); not read from data
-# LO chain raised so that one gain block is enough after the SAW: VCO 6 mA, cascode 4 mA, LO stage +13 dBm from
-# 15 mA at 3.0 V (saturated, 44 %; the LO is a constant-envelope carrier). Start values, PRD 02.
-I_VCO_MA, I_LO_MA = 10.0, 15.0
+# VCO 6 mA and cascode 4 mA on 2.8 V; LO stage saturated at 44 % from 3.0 V (the LO is a constant-envelope carrier). Start values, PRD 02.
+I_VCO_MA, ETA_LO = 10.0, 0.44
+# Digital IF modulator (PRD 03): LO-stage output for +6 dBm at the mixer, and the 74LVC1G34's supply on 3.0 V.
+CHAIN = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "results", "digital_if_chain.json")))
+# MCU: STM32U545 with its internal step-down converter on +2.8 V DIG, 7.35 mA typical at 160 MHz, peripherals off
+# (ST DS14216 Table 40, given at 3.0 V). Outside the efficiency target (PRD 00 section 1); printed for information.
+I_MCU_MA = 7.35
 
 LOADS_2V8_MW = {"TCXO + ADF4106 (incl. charge pump)": 14 * 2.8, "VCO + cascode buffer": I_VCO_MA * 2.8,
                 "Bias references, final gate bias": 3 * 2.8}
@@ -38,7 +43,8 @@ def driver_mw(p_out_mw):
     return min(max(p_out_mw / ETA_DRIVER, 3.0 * I_DRIVER_MIN_MA), 3.0 * I_DRIVER_MAX_MA)
 
 
-LOADS_3V0_MW = {"LO output stage (+13 dBm)": I_LO_MA * 3.0}
+LOADS_3V0_MW = {f"LO stage ({CHAIN['lo_stage_dbm']:+.1f} dBm)": 10 ** (CHAIN["lo_stage_dbm"] / 10) / ETA_LO,
+                "74LVC1G34 IF buffer": CHAIN["buffer_mw"]}
 CELL_DIRECT_MW = 2.0          # VRM control, protection, pull-ups
 I_VP_LOAD_MA = 0.5            # ADF4106 charge-pump supply current
 I_VP_LDO_Q_MA = 0.45          # quiescent current of the 5.0 V LDO (ROHM BD50FA1MG-M, DigiKey attribute 450 uA; confirm in its datasheet, 06-CHK-1)
@@ -83,6 +89,8 @@ if __name__ == "__main__":
     print(f"  2.8 V subtotal {p2:.0f} mW -> {p2*3.0/2.8:.0f} mW at 3.0 V (LDO) -> {p2*3.0/2.8/ETA_BUCK:.0f} mW from the cell")
     print(f"  charge-pump supply from V_PA: {VP_MW:.1f} mW -> {VP_MW/ETA_VRM_SMALL:.1f} mW from the cell")
     print(f"  fixed overhead (everything except the final and its driver): {fixed_overhead_mw():.0f} mW from the cell")
+    print(f"  outside the target: STM32U545 on +2.8 V DIG, {I_MCU_MA * 2.8:.0f} mW ({I_MCU_MA} mA typical at 160 MHz) -> "
+          f"{I_MCU_MA * 3.0 / ETA_BUCK:.0f} mW from the cell")
     vrm = (0.80, 0.85, 0.865, 0.882, 0.892, 0.92)
 
     print("TPS63070 efficiency read from TI Figure 13 (V_OUT = 9 V, about 110 mA): "

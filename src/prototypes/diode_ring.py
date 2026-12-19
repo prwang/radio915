@@ -1,13 +1,17 @@
-"""Diode-ring mixer driven by the IF stream: does the IF switch the diodes, so that the LO passes and its level sets the output?
-(study 00_system/slim_front_end_study.md, section 3.10).
+"""Diode-ring mixer of the digital IF modulator (PRD 03): the IF current, not the LO, switches the diodes, so the ring passes the LO
+with its sign set by the IF and the output follows the LO level.
 
 Transient simulation in ngspice of a double-balanced ring: LO and RF baluns 1:1 with centre-tapped secondaries (coupled inductors), four
-Schottky diodes, IF between the two centre taps. The IF source is the 74LVC1G34 on +3.0 V behind the IF filter of if_filter.py (Coilcraft 0805CS-222
-+ 47 pF in series, Coilcraft 0603CS-R10 || 1000 pF across) and reduced to its Thevenin equivalent at 15 MHz. LO at 900 MHz from 50 ohm; RF into 50 ohm. Output = the upper
-sideband (915 MHz); also the LO leaking through and the products 3 IF away.
+Schottky diodes, IF between the two centre taps. The IF source is the 74LVC1G34 on +3.0 V behind the IF filter of if_filter.py (Coilcraft
+0805CS-222 + 47 pF in series, Coilcraft 0603CS-R10 || 1000 pF across), reduced to its Thevenin equivalent at 15 MHz. LO at 900 MHz from
+50 ohm; RF into 50 ohm. Output = the upper sideband (915 MHz); also the LO leaking through and the products 3 IF away.
 Diodes: HSMS-282x SPICE parameters as Broadcom publishes them (IS 2.2e-8 A, N 1.08, RS 6 ohm, CJO 0.7 pF, VJ 0.65 V, M 0.5, BV 15 V),
 one per arm, as a generic Schottky ring. The MCA1-24LH+ has no open model; its own ring (level 10) has a higher drive level, so the
-figures here are a pointer, to be measured on the part (task in the study).
+figures here are a pointer, to be measured on the part (PRD 03, task 03-MEAS-1). The same ring run as an ordinary mixer gives its
+conversion loss, which digital_if_chain.py compares with the MCA1-24LH+ datasheet.
+Level the mixer must give: the drive of the final at the design point (results/final_stage_drive.json, final_stage_drive.py) less the
+driver's expected gain (GRF2013, 20 dB at 915 MHz on 3.0 V: start value, PRD 04 task 04-DAT-1) plus two SAWs at 2.0 dB (SF2098H
+datasheet, typical).
 ngspice is an external circuit solver; the run still takes a few seconds.
 """
 import os
@@ -17,11 +21,12 @@ import json
 import math
 import numpy as np
 from scipy.optimize import brentq
-import digital_if as D
 import if_filter as F
 
 F_LO, F_IF, R0 = 900e6, 15e6, 50.0
-TARGET = D.P_DRV - D.G_DRV + 2 * D.SAW_IL             # dBm the mixer must give for the driver (two SAWs)
+G_DRV, SAW_IL, N_SAW = 20.0, 2.0, 2                # dB: driver gain expected (start value), SAW loss typical, SAWs in the chain
+P_DRV = 10 * math.log10(json.load(open("results/final_stage_drive.json"))["reference"]["p_drive"] * 1e3)   # dBm, design point
+TARGET = P_DRV - G_DRV + N_SAW * SAW_IL            # dBm the mixer must give
 T_STOP, T_STEP, T_SKIP = 2.0e-6, 5e-12, 0.4e-6     # 24 IF cycles analysed after the start-up
 NET = """* ring
 VLO lo 0 SIN(0 {vlo} {flo})
@@ -88,7 +93,7 @@ if __name__ == "__main__":
     v_if, z_if = thevenin(flt, flt["R_BUF"])
     print(f"Buffer: {flt['E_BUF']:.2f} V fundamental, {flt['R_BUF']:.1f} ohm; filter CS {flt['CS']*1e12:.0f} pF, LP {flt['LP']*1e9:.0f} nH, "
           f"CP {flt['CP']*1e12:.0f} pF; at the mixer: {v_if:.2f} V open circuit from {z_if.real:.1f}{z_if.imag:+.1f}j ohm")
-    print(f"Level the mixer must give: {TARGET:.1f} dBm ({D.P_DRV} dBm from the driver, {D.G_DRV:.0f} dB of gain, two SAWs at {D.SAW_IL} dB)")
+    print(f"Level the mixer must give: {TARGET:.1f} dBm ({P_DRV:.2f} dBm from the driver, {G_DRV:.0f} dB of gain, two SAWs at {SAW_IL} dB)")
     print(" LO dBm | 915 MHz out dBm | loss from LO dB | LO+3IF dBc | IF current peak mA")
     rows = []
     for p in (-6, -3, 0, 3, 6, 10, 13):
@@ -102,5 +107,5 @@ if __name__ == "__main__":
     s0 = run(10, 0.1)[0]
     p_if = 10 * np.log10((0.1 / 2) ** 2 / (2 * R0) * 1e3)
     print(f"  915 MHz out {s0:.1f} dBm from {p_if:.1f} dBm of IF: conversion loss {p_if - s0:.1f} dB (MCA1-24LH+ datasheet: 7.26 dB at 901 MHz)")
-    json.dump(dict(v_if=v_if, lo_dbm=lo_need, out_dbm=s_, h3_dbc=h3 - s_, i_if_pk=ipk, target=TARGET,
-                   rows=rows), open("results/diode_ring.json", "w"), indent=1)
+    json.dump(dict(v_if=v_if, lo_dbm=lo_need, out_dbm=s_, h3_dbc=h3 - s_, i_if_pk=ipk, target=TARGET, p_drv=P_DRV, g_drv=G_DRV,
+                   saw_il=SAW_IL, n_saw=N_SAW, conv_loss_ordinary=p_if - s0, rows=rows), open("results/diode_ring.json", "w"), indent=1)

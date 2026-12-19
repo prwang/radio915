@@ -1,5 +1,5 @@
 Buffer: 1.41 V fundamental, 14.8 ohm; filter CS 47 pF, LP 100 nH, CP 1000 pF; at the mixer: 1.04 V open circuit from 25.9-0.7j ohm
-Level the mixer must give: -1.9 dBm (14.1 dBm from the driver, 20 dB of gain, two SAWs at 2.0 dB)
+Level the mixer must give: -1.9 dBm (14.10 dBm from the driver, 20 dB of gain, two SAWs at 2.0 dB)
  LO dBm | 915 MHz out dBm | loss from LO dB | LO+3IF dBc | IF current peak mA
      -6 |           -11.9 |             5.9 |      -15.0 |     23.2
      -3 |            -9.0 |             6.0 |      -15.2 |     23.2

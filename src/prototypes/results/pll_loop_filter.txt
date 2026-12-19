@@ -1,13 +1,16 @@
-f_PFD = 1.000 MHz (R = 26); prescaler P = 8
-  903 MHz: N = 903, B = 112, A = 7, prescaler output 112.9 MHz (300 MHz max)
-  915 MHz: N = 915, B = 114, A = 3, prescaler output 114.4 MHz (300 MHz max)
-  927 MHz: N = 927, B = 115, A = 7, prescaler output 115.9 MHz (300 MHz max)
-Exact solution for fc = 100 kHz, PM = 50 deg, Kvco = 26 MHz/V, Icp = 5 mA, C3 = 33 pF:
-  C1 = 69.7 pF, R2 = 4.84 kohm, C2 = 886 pF, R3 = 3.6 kohm
-E24 values: C1 = 68 pF, R2 = 4.7 kohm, C2 = 910 pF, R3 = 3.6 kohm, C3 = 33 pF
-  -> crossover 98 kHz, phase margin 50.5 deg (N = 915)
-  N = 903: crossover 99 kHz, phase margin 50.5 deg
-  N = 927: crossover 97 kHz, phase margin 50.5 deg
-  Kvco = 19 MHz/V: crossover 76 kHz, phase margin 49.3 deg
-  Kvco = 35 MHz/V: crossover 126 kHz, phase margin 49.9 deg
+f_PFD = 1.000 MHz (R = 26); prescaler P = 8; LO 888-905 MHz and 936-942 MHz
+  channel 903 MHz: LO 888 MHz, N = 888, B = 111, A = 0, prescaler output 111.0 MHz (300 MHz max)
+  channel 915 MHz: LO 900 MHz, N = 900, B = 112, A = 4, prescaler output 112.5 MHz (300 MHz max)
+  channel 920 MHz: LO 905 MHz, N = 905, B = 113, A = 1, prescaler output 113.1 MHz (300 MHz max)
+  channel 921 MHz: LO 936 MHz, N = 936, B = 117, A = 0, prescaler output 117.0 MHz (300 MHz max)
+  channel 927 MHz: LO 942 MHz, N = 942, B = 117, A = 6, prescaler output 117.8 MHz (300 MHz max)
+Kvco 14.9-38.2 MHz/V at the LO frequencies (vco_tank.py); design value 23.8 MHz/V (geometric centre)
+Exact solution for fc = 100 kHz, PM = 50 deg, Kvco = 23.8 MHz/V, Icp = 5 mA, C3 = 33 pF, N = 900:
+  C1 = 62.8 pF, R2 = 5.20 kohm, C2 = 826 pF, R3 = 3.6 kohm
+E24 values: C1 = 62 pF, R2 = 5.1 kohm, C2 = 820 pF, R3 = 3.6 kohm, C3 = 33 pF
+  -> crossover 99 kHz, phase margin 49.9 deg (N = 900)
+  N = 888: crossover 100 kHz, phase margin 49.9 deg
+  N = 942: crossover 95 kHz, phase margin 49.8 deg
+  Kvco = 14.9 MHz/V, N = 942: crossover 65 kHz, phase margin 47.0 deg
+  Kvco = 38.2 MHz/V, N = 888: crossover 148 kHz, phase margin 47.9 deg
   attenuation of the 1 MHz reference by the filter poles beyond the loop: 31.1 dB open-loop gain at 1 MHz
