@@ -130,15 +130,17 @@ BUDGET = {"left": LIMIT_S, "calls": 0}
 DESIGN_MARGIN_DB = 1.0                                          # harmonic margin asked before the capacitors are rounded
 OUTLINE, OUTLINE_DESIGN = 12.0, 11.9                           # requirement, and the value the optimiser is held to (0.1 mm for the model's error)
 
-NAMES = ["CH_pF", "lH_mm", "l1_mm", "C2_pF", "l2_mm", "C3_pF", "l3_mm", "CB_pF", "LF_nH", "L2_nH", "L3_nH", "C4_pF", "l4_mm", "wF_mm", "w2_mm", "w3_mm", "w1_mm", "d1_mm", "Idrv_mA"]
-X0 = [3.0, 2.32732, 5.40417, 1.8, 0.429405, 2.4, 0.93798, 47.0, 4.03488, 5.43204, 5.93547, 1.8, 5.13231, 0.563727, 0.2, 0.206038, 0.300874, 0.9, 30.0]
-LO = [2.7, 0.3, 4.4, 1.5, 0.3, 1.20, 0.3, 12.0, 2.0, 2.0, 3.0, 1.8, 0.3, 0.20, 0.20, 0.20, 0.30, T1_DEPTH_MIN, eb.I_DRV_LO_MA]      # tuning traces from 0.3 mm (PRD 05 section 4.6); loop traces from 0.20 mm: the 6 mil process limit is kept as a reserve
-HI = [5.1, 3.5, 6.5, 3.3, 2.5, 2.70, 2.5, 47.0, 6.0, 6.0, 6.5, 4.7, 5.5, 1.00, 0.60, 0.60, 0.55, 2.0, eb.I_DRV_HI_MA]       # d1: the fold stays above the CH ground land and inside the empty board below T1
+NAMES = ["CH_pF", "lH_mm", "l1_mm", "C2_pF", "l2_mm", "C3_pF", "l3_mm", "CB_pF", "LF_nH", "L2_nH", "L3_nH", "C4_pF", "l4_mm", "wF_mm", "w2_mm", "w3_mm", "w1_mm", "d1_mm", "Idrv_mA",
+         "LO_dBm"]
+X0 = [3.0, 2.32732, 5.40417, 1.8, 0.429405, 2.4, 0.93798, 47.0, 4.03488, 5.43204, 5.93547, 1.8, 5.13231, 0.563727, 0.2, 0.206038, 0.300874, 0.9, 30.0, 6.0]
+LO = [2.7, 0.3, 4.4, 1.5, 0.3, 1.20, 0.3, 12.0, 2.0, 2.0, 3.0, 1.8, 0.3, 0.20, 0.20, 0.20, 0.30, T1_DEPTH_MIN, eb.I_DRV_LO_MA, eb.LO_RANGE_DBM[0]]      # tuning traces from 0.3 mm (PRD 05 section 4.6); loop traces from 0.20 mm: the 6 mil process limit is kept as a reserve
+HI = [5.1, 3.5, 6.5, 3.3, 2.5, 2.70, 2.5, 47.0, 6.0, 6.0, 6.5, 4.7, 5.5, 1.00, 0.60, 0.60, 0.55, 2.0, eb.I_DRV_HI_MA, eb.LO_RANGE_DBM[1]]       # d1: the fold stays above the CH ground land and inside the empty board below T1
 HEIGHT = {"LF": "hF_mm", "L2": "h2_mm", "L3": "h3_mm"}           # height of each loop away from the axis, as a change against its side
 CAPS, CB_I = [0, 3, 5, 11], 7
 PRINTED = [1, 2, 4, 6, 8, 9, 10, 12, 13, 14, 15, 16, 17]        # every printed dimension: continuous
 IDRV = NAMES.index("Idrv_mA")                                   # the driver's quiescent current: continuous (a DAC sets it)
-FREE = PRINTED + [IDRV]
+ILO = NAMES.index("LO_dBm")                                     # the LO level at the mixer: continuous (the load and bias of the LO stage set it)
+FREE = PRINTED + [IDRV, ILO]
 WIDTH = {"LF": X0[13], "L2": X0[14], "L3": X0[15]}
 E24S = [1.2, 1.5, 1.8, 2.2, 2.4, 2.7, 3.0, 3.3, 3.9, 4.3, 4.7, 5.1, 47.0]    # E24 values with Murata's measured data whose part is in stock on a live page (00_system/BOM_verified.md)
 CHANNELS = (F0, 902e6, 928e6)                                       # the harmonics are judged on the middle and both edge channels of the band
@@ -291,13 +293,13 @@ def unit_samples(x):
     return t.at[:, 10:15].set(0.05e-3 * _U[:, 8:13])
 
 
-def driver_margins(i_drv, drive):
+def driver_margins(i_drv, lo, drive):
     """The GRF2013 at quiescent current i_drv [mA] delivering drive [W] (each channel, drain_hb's drive at the gate with its assumed 0.3 dB match loss):
-    its OP1dB at 3.3 V above the drive, and its compressed gain (grf2013.gain_db) at least the gain from its input from the SAWs
-    (efficiency_budget.P_IN_DRV_DBM, results/digital_if_chain.json) to the drive.
+    its OP1dB at 3.3 V above the drive, and its compressed gain (grf2013.gain_db) at least the gain from its input from the SAWs at the LO level lo
+    [dBm] at the mixer (efficiency_budget.p_drv_in_dbm: the ring's table of results/digital_if_chain.json, smooth in lo) to the drive.
     Margins in units of 10 dB, as the harmonics."""
     p_dbm = 10 * jnp.log10(drive * 1e3)
-    return (eb.op1_dbm(i_drv) - p_dbm) / 10, (eb.gain_db(i_drv, p_dbm) - (p_dbm - eb.P_IN_DRV_DBM)) / 10
+    return (eb.op1_dbm(i_drv) - p_dbm) / 10, (eb.gain_db(i_drv, p_dbm) - (p_dbm - eb.p_drv_in_dbm(lo))) / 10
 
 
 def margins_fn(x, cal, extra):
@@ -313,7 +315,7 @@ def margins_fn(x, cal, extra):
     both = design_and_sizing(x, cal)                                   # one balance for both sets: one graph to compile
     op, rail = (jax.tree_util.tree_map(lambda a: a[:3], both), jax.tree_util.tree_map(lambda a: a[3:], both))
     parts = [((lims - extra - hd[:3]) / 10).ravel(), (OUTLINE_DESIGN - extent(x, cal)) / 2, room, 1e3 * jnp.log10(rail["p_load"] / P_ANT_MIN),
-             ((lims - extra - op["hd"]) / 10).ravel(), (op["p_load"] * 1e3 / op["cell_mw"] - SYS3_MIN) * 100] + list(driver_margins(x[IDRV], op["drive"]))
+             ((lims - extra - op["hd"]) / 10).ravel(), (op["p_load"] * 1e3 / op["cell_mw"] - SYS3_MIN) * 100] + list(driver_margins(x[IDRV], x[ILO], op["drive"]))
     if UNIT_SPREAD:
         parts.append(((lims - hd[3:]) / 10).ravel())
     return jnp.concatenate(parts), jnp.maximum(rail["residual"].max(), op["residual"].max())
@@ -346,14 +348,14 @@ def design_and_sizing(x, cal):
     vi, pl, _ = drain_view(x, cal, KL0, TOL0)
     n = 1 + len(SIZING_CASES)
     p = jax.tree_util.tree_map(lambda a, b: jnp.concatenate([a, b]), _HB_P, _RAIL_P)
-    p = dict(p, i_drv=jnp.full(p["f0"].shape, x[IDRV]))
+    p = dict(p, i_drv=jnp.full(p["f0"].shape, x[IDRV]), lo=jnp.full(p["f0"].shape, x[ILO]))
     return jax.vmap(hb._point, in_axes=(0, 0, 0, None))(jnp.tile(vi.reshape(3, 7), (n, 1)), jnp.tile(pl.reshape(3, 7), (n, 1)), p, hb.U0)
 
 
 def operating(x, cal, kl=KL0, tol=TOL0):
     """drain_hb operating points of the typical part at the design point on the 915, 902 and 928 MHz channels (leading axis), +28.0 dBm at the load."""
     vi, pl, _ = drain_view(x, cal, kl, tol)
-    return jax.vmap(hb._point, in_axes=(0, 0, 0, None))(vi.reshape(3, 7), pl.reshape(3, 7), dict(_HB_P, i_drv=jnp.full(3, x[IDRV])), hb.U0)
+    return jax.vmap(hb._point, in_axes=(0, 0, 0, None))(vi.reshape(3, 7), pl.reshape(3, 7), dict(_HB_P, i_drv=jnp.full(3, x[IDRV]), lo=jnp.full(3, x[ILO])), hb.U0)
 
 
 def cell_fn(x, cal):
@@ -955,10 +957,14 @@ if __name__ == "__main__":
           + (", ".join(f"{n} {q:+.4f}" for n, q in active) or "none"))
     eff = efficiency(x)
     print_efficiency(eff, "Final design")
-    i_d = float(x[IDRV])
+    i_d, lo_d = float(x[IDRV]), float(x[ILO])
+    p_in = float(eb.p_drv_in_dbm(lo_d))
+    q_lo = {k: float(v) for k, v in eb.lo_stage(lo_d).items()}
+    print(f"  LO {lo_d:+.2f} dBm at the mixer: driver input {p_in:.2f} dBm from the SAWs; LO stage {q_lo['i_ma']:.2f} mA ({eb.V_RF * q_lo['i_ma']:.1f} mW from 3.3 V) into "
+          f"{q_lo['r_d']:.0f} ohm at the drain, peak drain voltage {q_lo['v_peak']:.2f} V")
     print(f"  driver GRF2013 at {i_d:.1f} mA ({float(eb.driver_mw(i_d)):.0f} mW from 3.3 V), OP1dB {float(eb.op1_dbm(i_d)):.2f} dBm: "
           + ", ".join(f"{q['channel_mhz']:.0f} MHz drive {10*np.log10(q['drive_mw']):.2f} dBm, compressed gain {float(eb.gain_db(i_d, 10*np.log10(q['drive_mw']))):.2f} dB "
-                      f"for {10*np.log10(q['drive_mw']) - eb.P_IN_DRV_DBM:.2f} dB needed" for q in eff))
+                      f"for {10*np.log10(q['drive_mw']) - p_in:.2f} dB needed" for q in eff))
     cor = corners(x)
     hot = [q["drive_mw"] for q in cor if q["case"] == "typical part" and q["t_board"] == 60.0]
     print("  information: drain_hb's drive against DRIVE_MAX_MW, dB (915, 902, 928 MHz): " + ", ".join(f"{10*np.log10(b/a):+.3f}" for a, b in zip(DRIVE_MAX_MW, [q["drive_mw"] for q in eff]))
@@ -984,7 +990,7 @@ if __name__ == "__main__":
     print(f"\nWhole run: {time.time()-t_run:.0f} s.")
     design_ok = ok and fits and not bad and all(q["within_rating"] for q in cor)
     print("\nRESULT: " + ("PASS: conditions met, no clearance violation, inside the outline, +28.0 dBm within the gate rating at every limit case" if design_ok else "FAIL: see the lines above"))
-    json.dump(dict(values=dict(zip(NAMES, [float(v) for v in x])), i_drv_ma=float(x[IDRV]), values_drawn=vd, inductors=sol, calibration=np.asarray(CAL["v"]).tolist(), loss_db=loss, conditions_met=ok,
+    json.dump(dict(values=dict(zip(NAMES, [float(v) for v in x])), i_drv_ma=float(x[IDRV]), lo_mixer_dbm=float(x[ILO]), values_drawn=vd, inductors=sol, calibration=np.asarray(CAL["v"]).tolist(), loss_db=loss, conditions_met=ok,
                    objective=f"power from the cell for +28.0 dBm at the load, typical part, {hb.V_PA_NOM:.2f} V, board 25 C, mean of 902, 915, 928 MHz (drain_hb.py)",
                    cell_mw=float(np.mean([q["cell_mw"] for q in eff])), efficiency=eff, start_point=dict(zip(NAMES, X0)),
                    limit_cases=cor, active_conditions=active, drive_max_mw=list(DRIVE_MAX_MW), eta_d_min=ETA_D_MIN, conditions={n: float(q) for n, q in zip(COND_NAMES, m)},

@@ -2,7 +2,8 @@
 
 Chain: 8 stored one-chip patterns (digital_if_table.py), SPI of the STM32U545 at 78 Mbit/s, Nexperia 74LVC1G34 buffer on +3.3 V RF, IF
 filter of if_filter.py (Coilcraft 0805CS-222 + 47 pF in series, Coilcraft 0603CS-R10 || 1000 pF across), Mini-Circuits MCA1-24LH+
-diode mixer whose diodes are switched by the IF, LO at +6 dBm at the mixer, SAW, SAW, driver, final.
+diode mixer whose diodes are switched by the IF, LO at the mixer at the level output_network_printed.py chooses (its LO_dBm variable, read
+from results/output_network_printed.json), SAW, SAW, driver, final.
 74LVC1G34 (Nexperia data sheet Rev. 7, Tables 5, 7 and 8) on 3.3 V: output resistance in if_filter.py; tpd 2.0 ns typical, 4.1 ns
 maximum; CPD 15 pF; output current limit +/-50 mA.
 MCA1-24LH+ (Mini-Circuits data sheet): level 10 (LO +10 dBm), RF input at 1 dB compression +5 dBm, IF current 40 mA maximum, conversion
@@ -10,16 +11,19 @@ loss 7.26 dB and L-R isolation 42.42 dB at 901 MHz.
 Inputs, all read from result files:
 - results/if_filter.json (if_filter.py): the filter, the buffer's output resistance and current.
 - results/digital_if_table.json (digital_if_table.py): the 8 patterns.
-- results/diode_ring.json (diode_ring.py, ngspice): output and 3-IF product against LO level, the level the driver needs, and the
-  generic ring's conversion loss as an ordinary mixer; the difference to the MCA1-24LH+ datasheet's 7.26 dB is taken off the ring's
-  output (MODEL_OPTIMISM).
+- results/diode_ring.json (diode_ring.py, ngspice): output, 3-IF product and IF current against LO level (a table, made smooth by
+  diode_ring.curve), the level the driver needs, and the generic ring's conversion loss as an ordinary mixer; the difference to the
+  MCA1-24LH+ datasheet's 7.26 dB is taken off the ring's output.
+- results/output_network_printed.json (output_network_printed.py): the LO level at the mixer chosen with the network and the driver current.
 - results/final_stage_drive.json (final_stage_drive.py): drive of the final at the design point and with the board at 60 C and V_PA
   at its minimum.
-Masks: the chain of digital_if.py with the IF port as a soft limiter tanh(g x), g set so that its 3-IF product equals the ring's at the
-chosen LO level; LO leaking through the mixer from its datasheet L-R isolation; two SAWs; hard-limiting final. The same check with one
+Masks, at the chosen LO level: the chain of digital_if.py with the IF port as a soft limiter tanh(g x), g set so that its 3-IF product
+equals the ring's at that level; LO leaking through the mixer from its datasheet L-R isolation; two SAWs; hard-limiting final. The same check with one
 SAW shows why the chain has two.
-Writes results/digital_if_chain.json: LO at the mixer and at the LO stage, buffer current and supply, mixer output, the driver's input
-from the SAWs (typical buffer, typical SAW loss); read by efficiency_budget.py, which gives the driver's input to output_network_printed.py.
+Writes results/digital_if_chain.json: the driver's input from the SAWs against the LO level at the mixer over the ring's table (typical
+buffer, typical SAW loss: drv_in_table) and the LO range of the design variable (+6 dBm to the MCA1-24LH+'s level 10, +10 dBm); at the
+chosen LO, the LO at the mixer and at the LO stage, buffer current and supply, mixer output and the driver's input. Read by
+efficiency_budget.py, which gives the driver's input as a function of the LO level to output_network_printed.py.
 """
 import json
 import math
@@ -31,7 +35,7 @@ import diode_ring as RG
 import if_filter as F
 import grf2013
 
-LO_MIXER = 6.0                 # dBm at the mixer's LO port (design point; the LO the driver needs is printed below)
+LO_MIXER = json.load(open("results/output_network_printed.json"))["lo_mixer_dbm"]   # dBm at the mixer's LO port, chosen by output_network_printed.py
 CL_DATASHEET = 7.26            # dB, MCA1-24LH+ conversion loss at 901 MHz (datasheet)
 LINE_DB = 0.3                  # dB between LO stage and mixer, with the PLL tap (start value; tap and line: tasks 01-EM-1, 02-EM-2)
 ISO_LR = 42.0                  # dB, MCA1-24LH+ L-R isolation at 901 MHz (datasheet)
@@ -40,8 +44,9 @@ SAW_MAX_DB = 3.0               # dB, SF2098H maximum insertion loss (datasheet)
 
 
 def ring_at(lo, rows):
-    p = np.array([r[0] for r in rows], float)
-    return np.interp(lo, p, [r[1] for r in rows]), np.interp(lo, p, [r[2] for r in rows])
+    """Ring output [dBm], 3-IF product [dBc] and IF current peak [A] at the LO level lo, from the table by diode_ring.curve."""
+    p = [r[0] for r in rows]
+    return tuple(float(RG.curve(p, [r[k] for r in rows])(lo)) for k in (1, 2, 3))
 
 
 if __name__ == "__main__":
@@ -49,31 +54,35 @@ if __name__ == "__main__":
     flt = json.load(open("results/if_filter.json"))
     drive = json.load(open("results/final_stage_drive.json"))
     optimism = CL_DATASHEET - ring["conv_loss_ordinary"]
-    out_model, h3 = ring_at(LO_MIXER, ring["rows"])
+    out_model, h3, i_if_pk = ring_at(LO_MIXER, ring["rows"])
     out = out_model - optimism
     need = ring["target"]
     print(f"Generic ring as an ordinary mixer: {ring['conv_loss_ordinary']:.2f} dB conversion loss against {CL_DATASHEET} dB in the "
           f"MCA1-24LH+ datasheet: {optimism:.2f} dB taken off the ring's output")
     print(f"Mixer, LO {LO_MIXER:+.1f} dBm: {out_model:.1f} dBm out in the generic ring model, {out:.1f} dBm after the correction; "
           f"the driver needs {need:.1f} dBm: margin {out - need:+.1f} dB; 3-IF product {h3:.1f} dBc")
-    print(f"  LO needed for {need:.1f} dBm: {brentq(lambda p: ring_at(p, ring['rows'])[0] - optimism - need, -3, 13):+.1f} dBm; "
+    print(f"  LO needed for {need:.1f} dBm: {brentq(lambda p: ring_at(p, ring['rows'])[0] - optimism - need, ring['rows'][0][0], ring['rows'][-1][0]):+.1f} dBm; "
           f"with LO +10 dBm the output is {ring_at(10.0, ring['rows'])[0] - optimism:.1f} dBm")
     v_oc, z_th = RG.thevenin(flt, flt["R_BUF"])
-    r_ring = math.sqrt((v_oc / ring["i_if_pk"]) ** 2 - z_th.imag ** 2) - z_th.real   # ring port as a resistance, from |V/I|
+    r_ring = math.sqrt((v_oc / i_if_pk) ** 2 - z_th.imag ** 2) - z_th.real   # ring port as a resistance, from |V/I|
     zs, zp = F.arms(np.array([F.F_IF]))
     i_buf = flt["E_BUF"] / abs(zs[0] + zp[0] * r_ring / (zp[0] + r_ring))
     print(f"74LVC1G34: output resistance {flt['R_BUF']:.1f} ohm typical, {flt['R_BUF_MAX']:.1f} ohm at the data-sheet limits; no series "
-          f"resistor. The ring takes {ring['i_if_pk']*1e3:.1f} mA peak, a port of about {r_ring:.0f} ohm; the buffer then gives "
+          f"resistor. The ring takes {i_if_pk*1e3:.1f} mA peak, a port of about {r_ring:.0f} ohm; the buffer then gives "
           f"{i_buf*1e3:.1f} mA peak (characterised at 24 mA, limit +/-50 mA; {flt['I_BUF']*1e3:.1f} mA into 50 ohm)")
-    outs = {}
+    outs = {"typical": out}
     for name, rb in (("typical", flt["R_BUF"]), ("data-sheet limits", flt["R_BUF_MAX"])):
         v_if, z_if = RG.thevenin(flt, rb)
-        o = RG.run(LO_MIXER, v_if, z_if.real)
-        outs[name] = o[0] - optimism
-        print(f"  buffer {name}: mixer output {outs[name]:.1f} dBm (after the correction), IF {o[3]*1e3:.1f} mA peak")
+        o = RG.run(LO_MIXER, v_if, z_if.real)                            # the ring at this LO level directly
+        if name == "typical":
+            print(f"  buffer typical: mixer output {out:.2f} dBm (after the correction) from the table's curve, {o[0] - optimism:.2f} dBm from the ring "
+                  f"run at {LO_MIXER:+.2f} dBm directly; IF {o[3]*1e3:.1f} mA peak")
+        else:
+            outs[name] = o[0] - optimism
+            print(f"  buffer {name}: mixer output {outs[name]:.2f} dBm (after the correction), IF {o[3]*1e3:.1f} mA peak")
     print(f"MCA1-24LH+ cross-check: as an ordinary mixer a +10 dBm LO (about {1e3*math.sqrt(2*10e-3/50):.0f} mA peak) handles +5 dBm of signal "
-          f"at 1 dB compression; here the IF pumps the ring with {ring['i_if_pk']*1e3:.0f} mA peak and the LO port carries "
-          f"{LO_MIXER:+.0f} dBm ({1e3*math.sqrt(2*10**(LO_MIXER/10)*1e-3/50):.1f} mA peak); IF current limit 40 mA")
+          f"at 1 dB compression; here the IF pumps the ring with {i_if_pk*1e3:.0f} mA peak and the LO port carries "
+          f"{LO_MIXER:+.1f} dBm ({1e3*math.sqrt(2*10**(LO_MIXER/10)*1e-3/50):.1f} mA peak); IF current limit 40 mA")
 
     # gain budget of the driver (PRD 04)
     hot = [c for c in drive["cases"] if c["case"] == "typical part" and c["t_board"] == 60.0 and c["p_ant_dbm"] == 28.0]
@@ -111,8 +120,9 @@ if __name__ == "__main__":
     for ch in (920., 924., 927.):
         D.chain("buffer, LC, switched ring, 1 SAW", x, v, ch, F.lc, shape, leak, 1)
     worst = lambda k: max(m[k] for m in masks.values())
+    masks_ok = worst(1) <= 10 and worst(2) <= -20 and worst(3) <= -69.2
     print(f"Two SAWs, after the limiter, worst channel: EVM {worst(1):.1f} %, outside 902-928 MHz {worst(2):.1f} dB, "
-          f"from 960 MHz {worst(3):.1f} dBc/MHz ({'all pass' if worst(1) <= 10 and worst(2) <= -20 and worst(3) <= -69.2 else 'FAIL'})")
+          f"from 960 MHz {worst(3):.1f} dBc/MHz ({'all pass' if masks_ok else 'FAIL'})")
 
     # supply of the buffer and the LO stage (efficiency_budget.py)
     buf = i_buf / math.pi * F.V_BUF * 1e3                       # rail current = half-wave of the IF current
@@ -120,9 +130,16 @@ if __name__ == "__main__":
     print(f"\n74LVC1G34 supply: {buf:.1f} mW on +{F.V_BUF:.1f} V ({i_buf*1e3:.1f} mA peak at 15 MHz, with the CPD term); "
           f"LO stage output {LO_MIXER + LINE_DB:+.1f} dBm for {LO_MIXER:+.1f} dBm at the mixer")
     p_in = out - ring["n_saw"] * ring["saw_il"]
+    lo_rows = [r[0] for r in ring["rows"]]
+    drv_in = [r[1] - optimism - ring["n_saw"] * ring["saw_il"] for r in ring["rows"]]
+    lo_range = ring["lo_design_range_dbm"]
+    print(f"Driver input against the LO level at the mixer (typical buffer, {ring['n_saw']} SAWs at {ring['saw_il']:.1f} dB), the range of the design "
+          f"variable {lo_range[0]:+.1f} to {lo_range[1]:+.1f} dBm (the top: the MCA1-24LH+'s level 10): "
+          + ", ".join(f"{p:+.1f} dBm {q:.2f}" for p, q in zip(lo_rows, drv_in) if p >= lo_range[0]))
     print(f"Driver input (efficiency_budget.py, output_network_printed.py): {p_in:.2f} dBm (typical buffer, {ring['n_saw']} SAWs at "
           f"{ring['saw_il']:.1f} dB); {outs['data-sheet limits'] - ring['n_saw'] * SAW_MAX_DB:.2f} dBm with the buffer at its data-sheet limits "
           f"and the SAWs at {SAW_MAX_DB:.1f} dB (information, src/CLAUDE.md rule 4)")
-    json.dump(dict(p_drv_in_dbm=p_in, lo_mixer_dbm=LO_MIXER, lo_stage_dbm=LO_MIXER + LINE_DB, line_db=LINE_DB, mixer_out_dbm=out,
+    json.dump(dict(p_drv_in_dbm=p_in, drv_in_table=dict(lo_mixer_dbm=lo_rows, p_drv_in_dbm=drv_in), lo_range_dbm=lo_range, lo_mixer_dbm=LO_MIXER, lo_stage_dbm=LO_MIXER + LINE_DB, line_db=LINE_DB, mixer_out_dbm=out,
                    mixer_out_limits_dbm=outs["data-sheet limits"], i_buf_pk=i_buf, buffer_mw=buf, buffer_v=F.V_BUF, leak_dbc=leak,
                    h3_dbc=h3), open("results/digital_if_chain.json", "w"), indent=1)
+    print("\nRESULT: " + (f"PASS: the masks are met with two SAWs at LO {LO_MIXER:+.2f} dBm" if masks_ok else f"FAIL: a mask is not met at LO {LO_MIXER:+.2f} dBm"))
