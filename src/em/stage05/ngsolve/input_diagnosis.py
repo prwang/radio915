@@ -1,0 +1,116 @@
+"""Input stage: where the field solution differs from the circuit model of input_stage.py, as lumped values, and what the drive condition of the field
+step assumes against what the field gives. No field solution: the field data of the last finished lengths run (dry_step.stored: its 21-port Z at the
+21 frequencies at its start point), the circuit model the synthetic 21-port of synthetic.py at the same lengths (lengths.json, start_mm), with the
+common source inductance l_c = drain_hb.L_S - L_S_DIE that input_stage.py's gate model implies.
+
+1. Z_in at RF_OUT (network.input_j, design case) on the field and on the circuit model, with and without the drain current (I_D = 0: the passive network
+   and the die's gate only).
+2. The common source inductance of the board: Z(G, P1) with every other port shorted, a measurement that gives l_c exactly on the synthetic (its
+   gate and drain loops share only l_c), so the field's value is the board part of drain_hb.L_S; and the drain-to-gate transfer zgd as input_j counts
+   it (RF_OUT and G open, the parts attached): the drain current's share of the gate's load is beta zgd, beta = I_D / I_G.
+3. Lumped corrections that turn the circuit model into the field: the L_D line longer, the gate trace longer (synthetic unknowns 8 and 9: the same
+   line models, so their inductance per mm is the model's) and an inductance in series at RF_OUT (the ground return from the GRF2013's paddle to the
+   die's source, which the circuit model has as an ideal ground), fitted to the field's Z_in without the drain current at 902, 915 and 928 MHz;
+   checked against the two arms measured on their own (Z_A: RF_OUT with C_BLK open; Z_B: G with RF_OUT shorted) and, with the field's zgd in place
+   of the circuit model's, against the field's Z_in with the drain current. Then |Gamma| at 915 MHz with each correction alone.
+4. Drive: drain_hb's drive at the field's operating point (the one the field step judges against DRIVE_MAX_MW: the whole L_S, 0.3 dB match loss)
+   against the power the field's input network takes from RF_OUT for the same gate charge and drain current (network.input_j at that operating point).
+Run: timeout 45 nice -n 19 ~/opt/ngsolve-venv/bin/python input_diagnosis.py /path/to/src/em
+"""
+import json, os, sys
+import numpy as np
+import jax.numpy as jnp
+from scipy.optimize import least_squares
+import lengths as L
+import synthetic as S
+from dry_step import stored
+from network import HERE
+nw, inp, hb = L.nw, L.inp, L.hb
+IP = nw.IP
+G, P1, RF = IP["G"], IP["P1"], IP["RF_OUT"]
+CASE = nw.CASES[0][1]
+CASE0 = dict(CASE, i1=1e-30)                                      # no drain current
+LP_D = float(S.CAL_B[0] * inp.per_length(float(S.XB[1]) * 1e-3)[0]) * 1e6       # nH per mm of the L_D line
+LP_G = float(inp.per_length(float(S.XB[4]) * 1e-3)[0]) * 1e6                      # nH per mm of the gate trace
+
+
+def reduced(z, f, keep, over):
+    """Impedance matrix of the ports keep with every other port terminated: over {port: impedance}, else as in operation (P1 open, P2 50 ohm)."""
+    t = np.array([over[n] if n in over else 1e12 if n == "P1" else 50.0 if n == "P2" else complex(nw.z_term(n, f)) for n in nw.PORTS])
+    k = [IP[n] for n in keep]
+    e = [i for i in range(len(z)) if i not in k]
+    y = np.linalg.inv(z)
+    return np.linalg.inv(y[np.ix_(k, k)] - y[np.ix_(k, e)] @ np.linalg.solve(y[np.ix_(e, e)] + np.diag(1 / t[e]), y[np.ix_(e, k)]))
+
+
+zin = lambda z, f, c=CASE: complex(nw.input_j(z, f, nw.terms(f), **c)[1])
+gam = lambda q: abs((q - 50) / (q + 50))
+zgd = lambda z, f: reduced(z, f, ["G", "P1"], {"RF_OUT": 1e12, "G": 1e12})[0, 1]
+arm_a = lambda z, f: reduced(z, f, ["RF_OUT"], {"C_BLK": 1e12, "G": 1e12})[0, 0]
+arm_b = lambda z, f: reduced(z, f, ["G"], {"RF_OUT": 1e-9})[0, 0]
+
+
+def with_zgd(z, f, target):
+    """z with Z(G, P1) changed so that its zgd is target (the change of an open-circuit entry passes unchanged to the terminated transfer)."""
+    z = z.copy()
+    d = target - zgd(z, f)
+    z[G, P1] += d
+    z[P1, G] += d
+    return z
+
+
+if __name__ == "__main__":
+    run, z0, _, _ = stored(sys.argv[1])
+    p0 = np.array([json.load(open(os.path.join(HERE, "results/lengths.json")))["start_mm"][n] for n in L.NAMES.values()])
+    FB = [902e6, 915e6, 928e6]
+    fld = {f: z0[L.FREQ.index(f / 1e9)] for f in FB}
+
+    def syn(q, f):                                                 # the circuit model with the corrections q: L_D line [mm], gate trace [mm], series at RF_OUT [nH]
+        p = p0.copy(); p[8] += q[0]; p[9] += q[1]
+        z = np.asarray(S.synthetic(jnp.asarray(p), f)).copy()
+        z[RF, RF] += 2j * np.pi * f * q[2] * 1e-9
+        return z
+    f0 = 915e6
+    zf, zs = fld[f0], syn([0, 0, 0], f0)
+    print(f"Lengths run {run}, its start point; 915 MHz.\n1. Z_in at RF_OUT: field {zin(zf, f0):.2f} (|Gamma| {gam(zin(zf, f0)):.3f}), circuit model {zin(zs, f0):.2f} "
+          f"(|Gamma| {gam(zin(zs, f0)):.3f}); without the drain current: field {zin(zf, f0, CASE0):.2f}, circuit model {zin(zs, f0, CASE0):.2f}")
+    w = 2 * np.pi * f0
+    short = {n: 1e-9 for n in nw.PORTS if n not in ("G", "P1")}
+    sh = [reduced(z, f0, ["G", "P1"], short)[0, 1] for z in (zf, zs)]
+    gd = [zgd(z, f0) for z in (zf, zs)]
+    beta = CASE["i1"] / (1j * w * CASE["q1"])
+    print(f"2. Common source inductance, every other port shorted: field {sh[0].imag / w * 1e9:.3f} nH ({sh[0].real * 1e3:.0f} mohm), circuit model "
+          f"{sh[1].imag / w * 1e9:.3f} nH (its l_c, {S.L_C * 1e9:.3f} nH): the field's L_S = L_S_DIE {nw.L_S_DIE * 1e9:.3f} + {sh[0].imag / w * 1e9:.3f} = "
+          f"{(nw.L_S_DIE + sh[0].imag / w) * 1e9:.3f} nH against drain_hb.L_S {hb.L_S * 1e9:.2f} nH.\n"
+          f"   Drain-to-gate transfer zgd (input_j: RF_OUT and G open): field {gd[0]:.3f} ohm, circuit model {gd[1]:.3f} ohm; beta {beta:.2f}: the drain current "
+          f"adds beta zgd = {beta * gd[0]:.2f} ohm to the gate's load in the field, {beta * gd[1]:.2f} ohm in the circuit model (input_stage.py's r_ls)")
+
+    def res(q):
+        out = []
+        for f in FB:
+            v = zin(syn(q, f), f, CASE0) - zin(fld[f], f, CASE0)
+            out += [v.real, v.imag]
+        return out
+    q = least_squares(res, [1.0, 1.0, 0.2]).x
+    zq = syn(q, f0)
+    print(f"3. Corrections fitted to the field's Z_in without the drain current, 902 / 915 / 928 MHz (largest residual {np.abs(res(q)).max():.2f} ohm): "
+          f"L_D {q[0] * LP_D:+.3f} nH ({q[0]:+.2f} mm of its line), gate path {q[1] * LP_G:+.3f} nH ({q[1]:+.2f} mm of the gate trace), in series at RF_OUT {q[2]:+.3f} nH")
+    print(f"   arms: Z_A field {arm_a(zf, f0):.2f}, corrected {arm_a(zq, f0):.2f}, circuit {arm_a(zs, f0):.2f}; Z_B field {arm_b(zf, f0):.2f}, corrected "
+          f"{arm_b(zq, f0):.2f}, circuit {arm_b(zs, f0):.2f} ohm")
+    zqg, zsg = with_zgd(zq, f0, gd[0]), with_zgd(zs, f0, gd[0])
+    print(f"   with the drain current: corrected {zin(zq, f0):.2f}; corrected and the field's zgd {zin(zqg, f0):.2f}; field {zin(zf, f0):.2f}")
+    print(f"   |Gamma| at 915 MHz: circuit model {gam(zin(zs, f0)):.3f}; with the corrections alone {gam(zin(zq, f0)):.3f}; with the field's zgd alone "
+          f"{gam(zin(zsg, f0)):.3f}; with both {gam(zin(zqg, f0)):.3f}; field {gam(zin(zf, f0)):.3f}")
+    m, cell, op = L.conditions(z0)
+    print("4. Drive at the field's operating point (drain_hb; typical part, 8.28 V, 25 C): drain_hb's drive (P_RG + P_LS + P_BIAS, x 0.3 dB) against the power "
+          "the field's input network takes from RF_OUT for the same gate charge and drain current")
+    for k, i0 in enumerate(L.I0):
+        f = L.FREQ[i0] * 1e9
+        wk = 2 * np.pi * f
+        q1, amp = float(op["q1"][k]), float(op["amp"][k])
+        i1 = 2 * float(op["p_ls"][k]) / (wk * wk * hb.L_S * q1)
+        _, _, ml, drv, _ = nw.input_j(z0[i0], f, L.ZC0[i0], q1 / amp, q1, i1)
+        lim = float(L.DRIVE_MAX[k]) * 1e3
+        print(f"   {f / 1e6:.0f} MHz: drain_hb {float(op['drive'][k]) * 1e3:.2f} mW (P_LS {float(op['p_ls'][k]) * 1e3:.2f}), field {float(drv) * 1e3:.2f} mW "
+              f"(match loss {float(ml):.3f} dB); DRIVE_MAX_MW {lim:.2f}: drain_hb {10 * np.log10(float(op['drive'][k]) * 1e3 / lim):+.2f} dB, field "
+              f"{10 * np.log10(float(drv) * 1e3 / lim):+.2f} dB")
