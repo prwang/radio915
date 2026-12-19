@@ -21,13 +21,14 @@ Attached at the ports, which are all open in the field solution:
   G           the die's gate as the drain sees it: R_G and the die part of the source inductance to the intrinsic gate, whose voltage the drive holds
               (drain_hb: v_GS = V_B + A cos wt, no harmonics), so that a current the drain sends round the gate loop meets no gate capacitance.
   P1          the intrinsic drain: the die inductance L_DIE and the output capacitance C_OUT (epc2038_sizing.py).
-Source inductance. drain_hb.L_S = 0.25 nH is an estimate of the whole common source path (bumps, pads, four vias). The field holds its board part: source
+Source inductance. drain_hb.L_S is the whole common source path: L_S_DIE plus the board's part that the field measures (input_diagnosis.py, its result
+file). The field holds that board part: source
 lands, tabs, pads, vias and the ground plane are shared by the loops of G and P1 (both ports are referenced to the source lands), so they appear as the
 mutual impedance Z(G, P1) of the field. Only the die part stays lumped: L_S_DIE = L_DIE / 2 = 0.075 nH, the source half of the die's drain-source loop
 inductance L_DIE (die metal and bumps: the port sheets lie in the plane of the lands, so the bumps are not in the field). It is counted once: the die's
 drain branch carries L_DIE - L_S_DIE and its common source branch L_S_DIE, so the drain loop keeps L_DIE (quantities_j, as before) and the gate loop
-gets L_S_DIE with the drain current through it. In input_stage.py the whole L_S acts as the resistance r_ls; here that resistance comes from L_S_DIE and
-from the field's mutual term, and the reactance of the source path, which input_stage.py leaves out, is counted in the gate loop.
+gets L_S_DIE with the drain current through it. In input_stage.py the whole L_S acts as the resistance r_ls, and the field's further drain-to-gate transfer (zgd less the
+common path) as r_ls K_X; here both come from L_S_DIE and the field's Z(G, P1) itself, and the reactance of the common source path is counted in the gate loop.
 drain_hb's own drive figure (whole L_S, the assumed 0.3 dB match loss, the 470 ohm feed) is reported only; the drive that is judged is the field's:
 input_j's drive margin against the GRF2013's OP1dB at 3.3 V; battery_to_rf reports the drive input_j gives beside SYS-3.
 

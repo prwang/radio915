@@ -8,7 +8,8 @@ and the bias feed through the input match loss), here with an idealised network:
   power at the antenna = drain power at f0 less the LOSS_DB allowance of epc2038_sizing.py
 It answers how much gate swing and drive the stage needs, against the gate swing, the corners and the bias, before the network is solved; the
 network as designed (output_network_printed.py) and as field-solved (stage05_end_to_end.py) use the same harmonic balance.
-Assumptions that are NOT datasheet data (drain_hb.py): source inductance L_S (0.25 nH from the via geometry, +/-0.1 nH), input match loss 0.3 dB,
+Source inductance L_S: drain_hb.L_S, the die's part plus the board's part from the field solution of both stages (input_diagnosis.py).
+Assumptions that are NOT datasheet data (drain_hb.py): input match loss 0.3 dB,
 the bias feed, and the two process corners (CORNERS).
 Run: timeout 45 python3 final_stage_drive.py
 """
@@ -87,8 +88,7 @@ if __name__ == "__main__":
     print(f"\n3. What moves the gain (typical part, {V_PA_NOM:.2f} V, board 25 C, +28.0 dBm at the antenna)")
     base = at_power(0.631, V_PA_NOM, IDQ, 25.0, {})
     print(f"   reference                                   {base['p_drive']*1e3:5.1f} mW  {base['gain_db']:4.1f} dB")
-    for label, kw in (("source inductance 0.15 nH", dict(l_s=0.15e-9)), ("source inductance 0.35 nH", dict(l_s=0.35e-9)),
-                      ("bias feed 2.2 kohm instead of 470 ohm", dict(r_bias=2200.0)), ("gate capacitance at its maximum (x1.2)", dict(c_scale=C_ISS_SCALE_MAX))):
+    for label, kw in (("bias feed 2.2 kohm instead of 470 ohm", dict(r_bias=2200.0)), ("gate capacitance at its maximum (x1.2)", dict(c_scale=C_ISS_SCALE_MAX))):
         r = at_power(0.631, V_PA_NOM, IDQ, 25.0, {}, **kw)
         print(f"   {label:43s} {r['p_drive']*1e3:5.1f} mW  {r['gain_db']:4.1f} dB")
     for idq in (0.002, 0.005, 0.020, 0.030):

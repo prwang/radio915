@@ -15,10 +15,16 @@ common source inductance l_c = drain_hb.L_S - L_S_DIE that input_stage.py's gate
    of the circuit model's, against the field's Z_in with the drain current. Then |Gamma| at 915 MHz with each correction alone.
 4. Drive: drain_hb's drive at the field's operating point (the one the field step judges against DRIVE_MAX_MW: the whole L_S, 0.3 dB match loss)
    against the power the field's input network takes from RF_OUT for the same gate charge and drain current (network.input_j at that operating point).
+5. The step of results/lengths.json, on the field it was planned on: Z_in at RF_OUT before and after, split into the passive part and the feedback part,
+   and the change carried by each unknown alone (step_readout). Sections 1 to 4 need the field of the stored design; while the step stored as the design waits
+   for its field solution, only section 5 is printed.
+Sections 1 and 2 write results/input_diagnosis.json: the common source inductance of the board (l_c) and the drain-to-gate transfer zgd at 902, 915 and
+928 MHz, with the geometry and capacitor values they were measured at, and L_S = L_S_DIE + l_c(915 MHz): drain_hb.L_S, and input_stage.py's K_X.
 Run: timeout 45 nice -n 19 ~/opt/ngsolve-venv/bin/python input_diagnosis.py
 """
 import json, os, sys
 import numpy as np
+import jax
 import jax.numpy as jnp
 from scipy.optimize import least_squares
 import lengths as L
@@ -60,7 +66,57 @@ def with_zgd(z, f, target):
     return z
 
 
+def step_readout():
+    """5. The step of results/lengths.json on the field it was planned on: Z_in at RF_OUT (design case) at its start (field) and at the step (Z linear in
+    the lengths, the parts exact, as lengths.py predicts it), each split into the passive part (no drain current) and the feedback part (the rest); and
+    the change at 915 MHz carried by each unknown alone (exact) and what they do together beyond the sum."""
+    rec = json.load(open(os.path.join(HERE, "results/lengths.json")))
+    if "point" not in rec:
+        return
+    st = rec["start"]
+    lay = field.g.layout({n: st["trims_mm"][n] for n in L.NAMES})
+    fr = field.load(lay)
+    z, dz = jnp.asarray(fr["z_step"]), jnp.asarray(fr["dz"])
+    c0 = np.array([st["capacitors_pf"][n] for n in L.CAPS])
+    dx = np.r_[[rec["point"]["trims_mm"][n] - st["trims_mm"][n] for n in L.NAMES], np.log([rec["point"]["capacitors_pf"][n] / c for n, c in zip(L.CAPS, c0)])]
+
+    def z_in(x, k, case):
+        zz = L.lin(z, dz, x[:L.N])[k]
+        zc = L.zc_of(jnp.asarray(c0) * jnp.exp(x[L.N:]))[k]
+        return nw.input_j(zz, L.FJ[k], zc, **case)[1]
+    print(f"\n5. The step of results/lengths.json (planned on the field of geometry {st['geometry']}, step geometry {rec['point']['geometry']}): Z_in at RF_OUT, "
+          "design case, ohm: passive part (no drain current) + feedback part = Z_in (|Gamma|)")
+    for k in L.I0:
+        f = L.FREQ[k]
+        row = []
+        for x in (np.zeros(len(dx)), dx):
+            a, b = complex(z_in(jnp.asarray(x), k, CASE0)), complex(z_in(jnp.asarray(x), k, CASE))
+            row.append(f"{a.real:6.2f}{a.imag:+6.2f}j + {(b - a).real:5.2f}{(b - a).imag:+6.2f}j = {b.real:6.2f}{b.imag:+6.2f}j ({gam(b):.3f})")
+        print(f"   {f * 1e3:.0f} MHz   start (field) {row[0]}   step (predicted) {row[1]}")
+    k = L.I0[0]
+    print("   change at 915 MHz carried by each unknown alone (exact: its step with every other unknown at the start), passive part / feedback part, ohm:")
+    zero = np.zeros(len(dx))
+    base = [complex(z_in(jnp.asarray(zero), k, c)) for c in (CASE0, CASE)]
+    tot = [complex(z_in(jnp.asarray(dx), k, c)) for c in (CASE0, CASE)]
+    alone = [0j, 0j]
+    for i in range(len(dx)):
+        if abs(dx[i]) < 1e-12:
+            continue
+        x = zero.copy(); x[i] = dx[i]
+        pa, wi = (complex(z_in(jnp.asarray(x), k, c)) for c in (CASE0, CASE))
+        d = [pa - base[0], (wi - pa) - (base[1] - base[0])]
+        alone = [alone[0] + d[0], alone[1] + d[1]]
+        what = (f"length {L.NAMES[list(L.NAMES)[i]]} {dx[i]:+.3f} mm" if i < L.N
+                else f"capacitor {L.CAPS[i - L.N]} {c0[i - L.N]:g} -> {rec['point']['capacitors_pf'][L.CAPS[i - L.N]]:g} pF")
+        print(f"     {what:34s} {d[0].real:+6.2f}{d[0].imag:+6.2f}j / {d[1].real:+6.2f}{d[1].imag:+6.2f}j")
+    rest = [tot[0] - base[0] - alone[0], (tot[1] - tot[0]) - (base[1] - base[0]) - alone[1]]
+    print(f"     {'together, beyond the sum':34s} {rest[0].real:+6.2f}{rest[0].imag:+6.2f}j / {rest[1].real:+6.2f}{rest[1].imag:+6.2f}j")
+
 if __name__ == "__main__":
+    if field.runs.stored("field result", field.FIELD_CODE, field.inputs_of(field.g.layout())) is None:
+        print(f"The stored design (geometry {field.geometry_key(field.g.layout())}) has no field result yet: sections 1 to 4 wait for it.")
+        step_readout()
+        sys.exit(0)
     z0 = np.asarray(field.load()["z_step"])
     p0 = np.array(L.START)
     FB = [902e6, 915e6, 928e6]
@@ -126,3 +182,4 @@ if __name__ == "__main__":
         print(f"   {f / 1e6:.0f} MHz: drain_hb {float(op['drive'][k]) * 1e3:.2f} mW (P_LS {float(op['p_ls'][k]) * 1e3:.2f}), field {float(drv) * 1e3:.2f} mW "
               f"(match loss {float(ml):.3f} dB); DRIVE_MAX_MW {lim:.2f}: drain_hb {10 * np.log10(float(op['drive'][k]) * 1e3 / lim):+.2f} dB, field "
               f"{10 * np.log10(float(drv) * 1e3 / lim):+.2f} dB")
+    step_readout()

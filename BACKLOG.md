@@ -12,9 +12,10 @@ result, what is left) in the same commit as its work, and deletes it when the ta
 3. **Field steps** of stage 05 and the input stage until every judged row holds in the field: mask, battery-to-RF ≥ 50 % per channel, |Γ| ≤ 0.10 at
    RF_OUT, drive margin, 6 V gate rating, stability, 15 × 15 mm and the layout rules (PRD 05). State: field at geometry d80f09a1 (3.25 M
    unknowns, adaption not converged, gradient check 2.7e-5): 2f −38.4, 3f −58.0 dBc, battery-to-RF 49.8 / 49.1 / 50.1 %, |Γ| 0.36 / 0.32 / 0.39.
-   Step 1 adopted (`lengths.py`, 42 s): predicts every judged row met, |Γ| 0.016 / 0.095 / 0.092, battery-to-RF 52.1 / 51.2 / 52.1 %, 2f −40.3,
-   3f −70.3 dBc; match loss (information) rises to 1.0–1.2 dB; C_BLK 39 pF and C_BYP 33 pF need stock checks. Next: `field.py` at geometry
-   a7f41e9b (about 45–55 min), then `lengths.py` (check of the step) and `analyse.py`.
+   Step re-planned from it under item 25 (calibrated models, design-point drive from the step's own operating point) and stored, geometry
+   afbff976, not solved: predicts every judged row met, |Γ| 0.015 / 0.067 / 0.089, battery-to-RF 52.2 / 51.4 / 52.2 %, 2f −40.3, 3f −70.3,
+   7f −55.3 dBc (0.3 dB margin, binding), drive margin +1.61 / +2.72 dB; C3 2.4, C4 1.8, C_BLK 39, C_BYP 36 pF (stock checks and
+   cap0402_sheet.py for the changed values, item 22). The next solve waits for J1 in the field model (item 25).
 5. **Mesh refinement stops at its unknowns cap** before its two-pass criterion (remaining error 0.8–1.3 tolerances at 3.3–3.6 M unknowns; the
    port-level goals of `field.py` behave the same, 0.95 at 3.34 M). Resolve before acceptance.
 6. **Front-end KiCad layout: blocks moved as rigid routed units, then only the links between them** (branch `frontend-layout`, worktree
@@ -52,6 +53,11 @@ result, what is left) in the same commit as its work, and deletes it when the ta
    (not a program of the package) the 928 MHz shortfall is 0.00 dB, still without harmonic margin and with continuous capacitors, so it does not close the design; the owner decides
    whether `drain_hb` takes the computed figure. Decide: how the gain is closed (LO stage part or efficiency, the match-loss figure, the driver, a bound); then the chain again and the
    documents. The copper did not move. The field rows of item 2 were computed with the 247 mW overhead.
+   Item 25 (19 December 2026): drain_hb.L_S is now the field's common source inductance, 0.164 nH (0.075 die + 0.089 board; was 0.25 nH),
+   drive at the design point 21.3 mW instead of 24.3 mW (0.3 dB match loss kept). A scratch run of `output_network_printed.py` with it (not
+   stored, the copper did not move) finds a feasible point: RESULT PASS, 1235.2 mW from the cell, driver 20.0 mA, LO +9.30 dBm, compressed gain
+   at 928 MHz 17.47 dB for 17.47 dB needed (binding), battery-to-RF 51.3 / 50.3 / 51.7 %, 7f at stray ×1.2 −55.0 dBc (binding). The field's
+   own drive is lower still (17.5 mW at d80f09a1, match loss 0.60 dB, through the field's drain-to-gate transfer).
 
 ## Next
 
@@ -108,6 +114,30 @@ result, what is left) in the same commit as its work, and deletes it when the ta
    in the background), then `lengths.py` (check of the step) and `analyse.py`. (5) Repeat steps while the judged rows are not all met in the field
    and the steps improve them, at most three field solves, posting each step picture before its solve. Output port (owner, 19 December 2026: one design, "the next field solve has the output port modeled as a U.FL + vias + same-plane ports"): the load port P2 is J1 itself in the field model, the KiCad footprint the layout uses (`Connector_Coaxial:U.FL_Hirose_U.FL-R-SMT-1_Vertical`, KiCad's standard library, pad sizes and positions read from that file) with its ground pads tied to L2 by vias, and the port a same-plane lumped port from the centre pad to its ground pads (the 50 Ω reference of the connector), in place of the present load port; J1 inside the 15 × 15 mm outline, the output trace from the network to J1's centre pad a stated unknown or fixed length; the field key changes with it, so the next solve is at that geometry (post its picture first). Commit each step; update this item and
    items 3 and 4 with the field results; report the acceptance table, Z_in at RF_OUT per step, and what is left.
+   State (19 December 2026). (1) Done: `input_diagnosis.py` writes `results/input_diagnosis.json` (geometry, capacitors, l_c and zgd at 902 / 915
+   / 928 MHz); `drain_hb.L_S` reads L_S = 0.075 + 0.089 = 0.164 nH from it; `input_stage.py`'s gate model adds the field's further drain-to-gate
+   term r_ls K_X (K_X from zgd − jωl_c: −1.44 + j1.80 Ω at the design point); `final_stage_drive.py` rerun (21.3 mW, 15.0 dB at the design
+   point); `lengths.py` judges the design-point drive margin at the step's own operating point (field input network), the hot case stays the
+   operating point of `final_stage_drive.json`; drain_hb's 0.3 dB figure is information only. Item 4's shortfall: see item 4 (closes to 0.00 dB).
+   `input_stage.py` itself is not rerun: it would redesign the copper the field holds. (2) Not done, by measurement: shortening the gate trace
+   binds at −0.002 mm (L_D / +3.3 V island to the stage-05 V_PA feed), then −0.013 (R_BIAS lands to the −y source pad), −0.031 (C_BLK body to the
+   die body, 0.20 mm rule); clearing all three buys 0.03 mm (about 0.02 nH of the 0.31 nH). A scratch step with the gate trace free to −0.25 mm
+   takes −0.146 mm and saves 0.44 mW of 1215 mW, every judged row met either way: the clearance bound does not limit the step, so the layout
+   stays and the d80f09a1 field stays usable. (3) Done: stored design back to d80f09a1 (56 / 68 pF), step re-planned and stored (item 3: geometry
+   afbff976). Z_in at RF_OUT, design case (passive + feedback = Z_in): 915 MHz field 31.6 − j20.6 + (−4.9 + j4.9) = 26.7 − j15.7 Ω (|Γ| 0.359) →
+   step 55.2 + j13.3 + (−6.1 − j14.5) = 49.1 − j1.2 Ω (0.015); 902 MHz 29.4 − j16.3 → 51.9 + j6.6 Ω (0.067); 928 MHz 24.4 − j14.9 → 44.7 − j6.6 Ω
+   (0.089). Carried at 915 MHz (each unknown alone, passive / feedback): L_D height −1.08 mm +11.6 + j6.3 / −4.0 − j2.5 Ω, C_BYP 68→36 pF
+   +8.8 + j5.2 / −3.7 − j2.8, C_BLK 56→39 pF +8.3 − j2.8 / −2.3 + j0.1, the output network's unknowns below 1 Ω each, and together beyond the sum
+   −5.0 + j25.2 / +9.5 − j13.5 (the match is resonant). The 0.51 nH of the ground return at RF_OUT (diagnosis 3) has no unknown: the step
+   compensates it with L_D and the capacitors. Match loss (information) 0.90 / 0.94 / 0.87 dB. (4) Blocked by J1 (below): no solve started;
+   pictures at the step: `results/lengths_step.png`, `results/final_stage_em_3d.png`. J1 inside 15 × 15 mm does not fit at the step: both stages
+   are 14.96 × 11.91 mm (x from −4.51 to 10.45, the outline counts node C + 0.3 mm; the 50 Ω line beyond it is outside both outlines today).
+   J1 (pads x −2.05 … +1.10, y ±2.0 mm about its origin) with its centre pad at node C's end makes both stages about 16.8 mm wide; at the end of a
+   trace of length l, 17.8 + l mm. Below L3 (centre pad up, both stages 13.98 mm high) its feed has 0.35 mm between L3 and the outline edge for
+   about 3.3 mm (about 2.5 nH in series). Owner decides: J1 outside the 15 mm width (and where), or room taken from the stages. Left: that
+   decision, J1 in `final_stage.py` (pads, ground vias, same-plane port P2, laminate past J1, field.motion's +x ramps), its picture, the solves
+   (≤ 3), the propagation of the 21.3 mW drive into PRD 04 / 06 / 07 and INPUT_STAGE.md tables (efficiency_budget.py, input_stage.py runs that
+   move copper wait for the field-step design), `test_step.py` over 45 s at the stored step (24 s at d80f09a1: the tight ranges there).
 26. **V_PA converter in power save (PFM) unless a real limit bites** (owner, 19 December 2026: "if the converter spur doesn't break the frequency
    mask and we can still receive it (MSK is phase modulation, the spur doesn't hurt the receiver's SNR), the −50 dBc should not exist; study what
    actually bites, if nothing, then PFM"). Owner decision: criterion 06-7's "≤ −50 dBc" converter-spur figure is removed; the judged limits are the

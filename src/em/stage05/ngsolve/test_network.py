@@ -4,7 +4,9 @@
      output_network_printed.py's circuit model, f0 to 7f0 of the three channels (the common source inductance l_c set to 1e-15 H: the gate loop then
      does not reach the drain loop).
   2. Input stage: network.input_j with l_c = drain_hb.L_S - L_S_DIE (the field's share of the source inductance) against input_stage.py
-     (results/input_stage.json): |Gamma| at RF_OUT and match loss on the three channels, Z_in, the drive of each case and the margins. The source
+     (its network B at the stored values of results/input_stage.json, its gate model computed here from the drive cases, without the field's further
+     drain-to-gate term K_X, which the synthetic does not have): |Gamma| at RF_OUT and match loss on the three channels, Z_in, the drive of each case and
+     the margins. The source
      inductance is counted once: L_S_DIE in the die plus the synthetic's mutual term equal the L_S of input_stage.py's r_ls; with the whole L_S
      lumped in the die as well the drive would differ (printed).
   3. The goals of the field layer's adaption (field.py, the 21-port in its reference termination set): the first-order changes of the impedance at the
@@ -34,6 +36,15 @@ ok &= e1 < 1e-8
 print(f"1. stage 05: two_port of the synthetic 21-port against the circuit model, f0 to 7f0 of three channels: largest relative error {e1:.1e}")
 
 IS = json.load(open("results/input_stage.json"))
+inp.K_X = 0.0                                                      # the synthetic has the common source path only: input_stage.py's gate model without the
+#                                                                    field's further drain-to-gate term (set before its jitted model is first traced)
+XB_IS, CAL_IS = [IS["B"]["values"][n] for n in inp.NB], IS["B"]["calibration"]
+
+
+def ref_band(f, gate=None):
+    """input_stage.py's network B at its stored values, at f: |Gamma|, Z_in, match loss [dB] (without the 470 ohm feed), eta to the gate resistance."""
+    gam, zin, eta, eta_gb, _ = (v[0] for v in inp.evaluate("B", XB_IS, CAL_IS, f, gate=gate))
+    return abs(complex(gam)), complex(zin), -10 * math.log10(float(eta_gb)), float(eta)
 
 
 def zc_470(f):
@@ -45,21 +56,26 @@ def zc_470(f):
 zs = {f: np.asarray(S.synthetic(P0, f, r_bias=inp.R_BIAS)) for f in nw.CHANNELS}
 worst = 0.0
 print("2. input stage against input_stage.py:      |Gamma|              Z_in (ohm)                 match loss dB")
-for (fb, gam_c, zin_c, _, loss_c) in IS["B"]["band"]:
+for fb in (902e6, 915e6, 928e6):
+    gam_c, zin_c, loss_c, _ = ref_band(fb)
     gam, zin, loss, _, _ = (complex(v) for v in nw.input_j(zs[fb], fb, zc_470(fb), **nw.CASES[0][1]))
-    zin_c = complex(zin_c)
     err = max(abs(abs(gam) - gam_c), abs(zin - zin_c) / abs(zin_c), abs(loss.real - loss_c))
     worst = max(worst, err)
     print(f"   {fb / 1e6:4.0f} MHz   field algebra {abs(gam):.5f} / input_stage {gam_c:.5f}   {zin.real:7.3f}{zin.imag:+7.3f}j / {zin_c.real:7.3f}{zin_c.imag:+7.3f}j   "
           f"{loss.real:.5f} / {loss_c:.5f}")
-for (label, cs), d in zip(nw.CASES, IS["drive"]):
+b_mw = []
+for label, cs in inp.drive_cases():
+    gg = inp.gate_of(cs)
+    b_mw.append((cs["p_rg"] + cs["p_ls"]) / ref_band(nw.F0, gg)[3] * 1e3)
+for (label, cs), d in zip(nw.CASES, b_mw):
     drive = float(nw.input_j(zs[nw.F0], nw.F0, zc_470(nw.F0), **cs)[3]) * 1e3
-    worst = max(worst, abs(drive / d["b_mw"] - 1))
-    print(f"   drive, {label:28s} {drive:8.4f} mW / input_stage {d['b_mw']:8.4f} mW")
+    worst = max(worst, abs(drive / d - 1))
+    print(f"   drive, {label:28s} {drive:8.4f} mW / input_stage {d:8.4f} mW")
+margin = dict(design_25mA=inp.op1(inp.I_DRV_MA[0]) - 10 * math.log10(b_mw[0]), hot_40mA=inp.op1(inp.I_DRV_MA[1]) - 10 * math.log10(b_mw[-1]))
 rows = nw.input_rows(lambda f: zs[f], zc_470)
 for key, (name, v) in zip(("design_25mA", "hot_40mA"), [(k, v) for k, v in rows.items() if k.startswith("drive margin")]):
-    worst = max(worst, abs(v[0] - IS["margin_db"][key]))
-    print(f"   {name:50s} {v[0]:+.4f} dB / input_stage {IS['margin_db'][key]:+.4f} dB")
+    worst = max(worst, abs(v[0] - margin[key]))
+    print(f"   {name:50s} {v[0]:+.4f} dB / input_stage {margin[key]:+.4f} dB")
 z_dbl = np.asarray(S.synthetic(P0, nw.F0, hb.L_S, r_bias=inp.R_BIAS))
 d_dbl = float(nw.input_j(z_dbl, nw.F0, zc_470(nw.F0), **nw.CASES[0][1])[3]) * 1e3
 print(f"   (the whole L_S in the field as well as L_S_DIE in the die, counted twice: the design point's drive would be {d_dbl:.3f} mW)")
