@@ -15,8 +15,7 @@
 | `RP_04_SAW_OUT` | FL2 output pad = driver input | −5.60 dBm typical (two SAWs at 2.0 dB; `results/digital_if_chain.json`, read by `efficiency_budget.py`); −8.30 dBm with the buffer at its limits and both SAWs at their 3.0 dB maximum (information, `src/CLAUDE.md` rule 4) |
 | `RP_04_OUT` | GRF2013 RF_OUT pin into the stage-05 input network (PRD 05 §4.1), |Γ| ≤ 0.10 against 50 Ω over 902–928 MHz | +13.96 / +13.93 / +14.29 dBm at 915 / 902 / 928 MHz at the design point (24.90 / 24.73 / 26.88 mW); 31.1–36.0 mW with the board at 60 °C and V_PA at 8.54 V (reported); set per unit, with a temperature term |
 | Rails | +3.3 V RF through L_D, the printed shunt loop of the stage-05 input network | quiescent current set by `DRV_TRIM`, range 20–56 mA: 24.1 mA at the design point (`results/output_network_printed.json`) and 40 mA hot (`input_stage.py`); at these currents the gain needed is not reached (task 04-SIM-2) |
-| `PA_EN` | Enables U8 through its VENABLE pin (stage 06/07) | logic; below 0.2 V is off |
-| `DRV_TRIM` | MCU DAC (stage 07) → series resistor → U8 VENABLE: sets the quiescent current, and with it the gain and compression point of the driver and the output power of the transmitter | 20–56 mA |
+| `DRV_TRIM` | MCU DAC (stage 07) → series resistor → U8 VENABLE: sets the quiescent current, and with it the gain and compression point of the driver and the output power of the transmitter; the DAC at 0 V turns the driver off (below 0.2 V; the on-die pull-down holds it off while the MCU is in reset) | 20–56 mA; off at 0 V |
 
 The drive level comes from `output_network_printed.py`: for each channel its harmonic balance (`drain_hb.py`, on the EPC2038 datasheet curves) solves the gate swing that gives +28.0 dBm at the antenna, so the network values set the final's load and its drive together. The drive figures include 0.3 dB for the final's input match; the input network as designed loses 0.151 dB (`input_stage.py`, reported).
 

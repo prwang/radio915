@@ -16,7 +16,7 @@ result, what is left) in the same commit as its work, and deletes it when the ta
    RF_OUT, drive margin, 6 V gate rating, stability, 15 × 15 mm and the layout rules (PRD 05).
 5. **Mesh refinement stops at its unknowns cap** before its two-pass criterion (remaining error 0.8–1.3 tolerances at 3.3–3.6 M unknowns; the
    port-level goals of `field.py` behave the same, 0.95 at 3.34 M). Resolve before acceptance.
-6. **Front-end KiCad layout, between-stage routing** (branch `frontend-layout`, worktree /home/ubuntu/tx915_frontend, `src/pcb/`). State after
+6. **Front-end KiCad layout, between-stage routing** (after item 23) (branch `frontend-layout`, worktree /home/ubuntu/tx915_frontend, `src/pcb/`). State after
    round 4: 11 open between stages (README "Open connections"), 0 inside stages, DRC 0, parity 0, ERC 0, no dangling copper, L2 without tracks; the
    four PLL lines closed through the mixer body, MUXOUT on PA2 through the 1206 bridge RJ7. Owner (19 December 2026): the floorplan stays; bridges are
    the way, 1206 allowed (several tracks in one pad gap) and 0603/0805 as before, each a stocked part with a parts-log row and screenshot
@@ -71,3 +71,10 @@ result, what is left) in the same commit as its work, and deletes it when the ta
 22. **Part-model layer:** `cap0402/sheet.json` holds one entry per site at its stored part, and `network.z_cap` keeps that offset when a value moves;
    a value change should be a lookup in a table per (sheet, body) (`src/em/cap0402_sheet.py` solves keyed by sheet and body). Until then a changed
    capacitor value needs `cap0402_sheet.py` before `analyse.py`.
+23. **Enable logic moves into the MCU** (owner, 19 December 2026: "MCU control logic or DAC should do the work, most of this logic out"; PRDs 04,
+   06 §3 and 07 §§1–3 already rewritten in `drain-connection`, merge them first). In `src/pcb/design.py` (branch `frontend-layout`) remove U11 (AND
+   gate), U13 and U15 (analog switches), C623, C626, C627 and the nets PA_EN, PA_EN_G, VRM_PG_G; the DACs are the enables: `VG_TRIM` 0 V and
+   `DRV_TRIM` 0 V are off. Gate path: DAC pin with a 100 kΩ pull-down → U12 ×1.25 buffer (R616/R617 kept) → R618 1 kΩ / C625 1 nF filter →
+   `VG_FINAL` with R619 100 kΩ pull-down (was 10 kΩ / 100 nF and 10 kΩ, which halved the bias and made a 1 ms ramp). `DRV_TRIM_G` becomes
+   `DRV_TRIM` straight to R_EN / VENABLE. MUXOUT and VRM_PG go to MCU pins only (MUXOUT on an EXTI-capable pin). Regenerate schematic and board,
+   ERC/DRC 0, parity 0, update `src/pcb/README.md`; then continue item 6 with the freed area and the removed crossings.

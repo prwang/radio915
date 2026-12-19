@@ -36,7 +36,7 @@ Rule (00 §4.3): a part is named here only if its page, opened in a live browser
 | L1 | printed on layer 1 | VCO tank loop (PRD 02 §2) | — | no part | — |
 
 ## Not covered: no part number chosen yet
-Op-amps (gate-bias buffer, current-sense amplifier), analog switch, sense MOSFET, the inductor and capacitors of the STM32U545's step-down converter, the PLL tap resistor, the VCO feedback divider C1/C2 (PRD 02 §2), the loop-filter parts (PRD 01 §2), and generic resistors, decoupling capacitors and chokes. Each needs a part number and the same live check before layout.
+Op-amps (gate-bias buffer, current-sense amplifier), sense MOSFET, the inductor and capacitors of the STM32U545's step-down converter, the PLL tap resistor, the VCO feedback divider C1/C2 (PRD 02 §2), the loop-filter parts (PRD 01 §2), and generic resistors, decoupling capacitors and chokes. Each needs a part number and the same live check before layout.
 
 ## Open stock checks: values chosen, part not yet checked live
 - CH and C3, 2.7 pF C0G 0402 (Murata GJM1555 series), output network; also the C2 alternate for bench tuning.
