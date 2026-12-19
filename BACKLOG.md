@@ -3,6 +3,10 @@
 Open tasks, numbered. "Now" is being worked on; "Decisions" wait for the owner; "Next" waits in this order. A finished task is deleted here;
 its result is in the PRD it names. Numbers are not reused.
 
+Each item is the complete brief of its task: an agent is started with "Do the backlog issue #N" and nothing more (owner, 19 December 2026), so
+the item states the goal, the files, the limits and what to report, and `src/CLAUDE.md` applies to every item. The agent updates its item (state,
+result, what is left) in the same commit as its work, and deletes it when the task is finished.
+
 ## Now
 
 1. **Layered field solver** (branch `layered-field`). The field solve depends only on the copper: key = geometry hash + solver code; output = the
