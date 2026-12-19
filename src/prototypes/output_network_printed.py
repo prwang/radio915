@@ -50,8 +50,8 @@ design point, stray capacitance as computed); stage <= 12 x 12 mm; each loop at 
 The gate rating: the load was sized so that the RDS(on)-maximum part reaches +28.0 dBm at the lowest V_PA (epc2038_sizing.py), and the typical part's
 optimum spends that headroom on a higher load resistance; so for the RDS(on)-maximum part of drain_hb.CORNERS (the "R and I" reading, which needs the
 larger gate swing of the two) at the lowest V_PA and a 60 C board, on each channel, +28.0 dBm is reached with the peak gate voltage inside the
-datasheet's 6 V rating. The driver (GRF2013 on 3.3 V, efficiency_budget.py): on each channel the drive at or below its OP1dB at the chosen current,
-and its compressed gain at least the gain from the SAW's -3.5 dBm to the drive (driver_margins). Battery-to-RF efficiency at least SYS-3 (efficiency_budget.SYS3_MIN, PRD 00) on each channel: +28.0 dBm over the power from the
+datasheet's 6 V rating. The driver (GRF2013 on 3.3 V, grf2013.py through efficiency_budget.py): on each channel the drive at or below its OP1dB at the chosen current,
+and its compressed gain at least the gain from its input (efficiency_budget.P_IN_DRV_DBM, the SAWs' output that digital_if_chain.py writes) to the drive (driver_margins). Battery-to-RF efficiency at least SYS-3 (efficiency_budget.SYS3_MIN, PRD 00) on each channel: +28.0 dBm over the power from the
 cell of the objective (drain_hb.py: the drain's DC power through the VRM read at 3.7 V, the overhead of efficiency_budget.py at the drive drain_hb
 computes). The run reports which conditions are active at the optimum. Reported, not conditions (PRD 05): reflection at the die against R_L (05-4),
 |Z(2f)| and |Z(3f)| (05-5), the network loss, the drain efficiency against the break-even of the budget, the drive against DRIVE_MAX_MW.
@@ -293,7 +293,8 @@ def unit_samples(x):
 
 def driver_margins(i_drv, drive):
     """The GRF2013 at quiescent current i_drv [mA] delivering drive [W] (each channel, drain_hb's drive at the gate with its assumed 0.3 dB match loss):
-    its OP1dB at 3.3 V above the drive, and its compressed gain (efficiency_budget.gain_db) at least the gain from the SAW's -3.5 dBm to the drive.
+    its OP1dB at 3.3 V above the drive, and its compressed gain (grf2013.gain_db) at least the gain from its input from the SAWs
+    (efficiency_budget.P_IN_DRV_DBM, results/digital_if_chain.json) to the drive.
     Margins in units of 10 dB, as the harmonics."""
     p_dbm = 10 * jnp.log10(drive * 1e3)
     return (eb.op1_dbm(i_drv) - p_dbm) / 10, (eb.gain_db(i_drv, p_dbm) - (p_dbm - eb.P_IN_DRV_DBM)) / 10

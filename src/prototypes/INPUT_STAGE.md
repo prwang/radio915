@@ -171,10 +171,11 @@ for each case, divided by the network's efficiency:
 V_PA 8.54 V; OP1dB 16.21 dBm, the firmware's temperature term). OP1dB is the 1 dB compression point, not saturation, and the
 constant-envelope signal allows compression; the supply current under compression is not published.
 
-**Efficiency** (`efficiency_budget.py`, driver at 24.1 mA from +3.3 V RF): battery-to-RF 50.36 / 50.60 / 50.79 % at a 3.0 / 3.7 / 4.2 V
-cell at the design point, 49.97 / 50.20 / 50.39 % with the board at 60 °C and 50.32 / 50.55 / 50.74 % at 60 °C and 8.54 V. The driver's DC
-power is set by its quiescent current, not by the drive, so B, A and the 0.3 dB assumption give the same figures; with the driver at
-40 mA hot the figure is task 06-SIM-5.
+**Efficiency** (`results/efficiency_budget.txt`, driver at 24.1 mA from +3.3 V RF): battery-to-RF 50.5 / 50.7 / 50.9 % at a 3.0 / 3.7 / 4.2 V
+cell at the design point, 50.1 / 50.3 / 50.5 % with the board at 60 °C and 50.4 / 50.6 / 50.8 % at 60 °C and 8.54 V. The driver's DC
+power is set by its quiescent current, not by the drive, so B, A and the 0.3 dB assumption give the same figures. At 24.1 mA the driver's
+compressed gain falls short of what it needs from the −5.60 dBm SAW output (PRD 04, task 04-SIM-2); its current, and with it these figures
+and the hot cases (task 06-SIM-5), follow from that task.
 
 ## 7. Part list of the input network (structure B)
 

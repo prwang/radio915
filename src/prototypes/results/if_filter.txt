@@ -1,0 +1,6 @@
+0805CS-222: at 15 MHz 2246 nH effective, 17.43 ohm, Q 12.1
+0603CS-R10: at 15 MHz 100 nH effective, 1.13 ohm, Q 8.3
+resonances: series arm 15.65 MHz, shunt arm 15.92 MHz (IF 15 MHz); 74LVC1G34 14.8 ohm typical, 26.0 ohm at the data-sheet limits; fundamental 1.551 V
+CS 47 pF, LP 100 nH, CP 1000 pF: shape error 2.80 dB rms against the Butterworth; peak at 15.4 MHz, 0.07 dB above 15 MHz; -3 dB 13.7 to 18.0 MHz; at the mixer 0.752 V peak (-6.29 dB)
+buffer into 50 ohm: 25.7 mA peak at its typical output resistance, 21.7 mA at its data-sheet limits (specified at 24 mA, limit +/-50 mA)
+0805CS-222 current 25.7 mA peak, 18.2 mA rms (rated 140 mA); loss in it 5.76 mW

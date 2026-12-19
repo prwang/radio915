@@ -1,0 +1,32 @@
+Generic ring as an ordinary mixer: 5.95 dB conversion loss against 7.26 dB in the MCA1-24LH+ datasheet: 1.31 dB taken off the ring's output
+Mixer, LO +6.0 dBm: -0.3 dBm out in the generic ring model, -1.6 dBm after the correction; the driver needs -1.7 dBm: margin +0.1 dB; 3-IF product -18.2 dBc
+  LO needed for -1.7 dBm: +5.9 dBm; with LO +10 dBm the output is 0.5 dBm
+74LVC1G34: output resistance 14.8 ohm typical, 26.0 ohm at the data-sheet limits; no series resistor. The ring takes 26.9 mA peak, a port of about 17 ohm; the buffer then gives 32.8 mA peak (characterised at 24 mA, limit +/-50 mA; 25.7 mA into 50 ohm)
+  buffer typical: mixer output -1.6 dBm (after the correction), IF 27.1 mA peak
+  buffer data-sheet limits: mixer output -2.3 dBm (after the correction), IF 20.9 mA peak
+MCA1-24LH+ cross-check: as an ordinary mixer a +10 dBm LO (about 20 mA peak) handles +5 dBm of signal at 1 dB compression; here the IF pumps the ring with 27 mA peak and the LO port carries +6 dBm (12.6 mA peak); IF current limit 40 mA
+
+Gain the driver needs (compressed) and margin against the GRF2013's compressed gain at that drive at 56 mA, the top of its current range (grf2013.py, 3.3 V data); 2 SAWs
+  drive of the final                                            mixer  SAWs 2.0 dB each   SAWs 3.0 dB each
+  design point: 24.3 mW, +13.85 dBm                           typical    19.5 dB (+0.1)     21.5 dB (-1.9)
+  design point: 24.3 mW, +13.85 dBm                 data-sheet limits    20.2 dB (-0.6)     22.2 dB (-2.6)
+  board 60 C, V_PA 8.54 V: 31.0 mW, +14.91 dBm                typical    20.5 dB (-1.1)     22.5 dB (-3.1)
+  board 60 C, V_PA 8.54 V: 31.0 mW, +14.91 dBm      data-sheet limits    21.2 dB (-1.8)     23.2 dB (-3.8)
+
+IF port as tanh(g x / x_peak), g = 1.52 (3-IF product -18.2 dBc); LO through the mixer -34.4 dBc; LO below the carrier up to 920 MHz, above it from the next channel
+Columns: channel MHz | before the limiter: in band %, EVM %, outside 902-928 dB, from 960 MHz dBc/MHz | after it: the same
+Limits: EVM 10 % (SYS-7); outside 902-928 MHz -20 dB (47 CFR 15.247(d)); from 960 MHz -69.2 dBc/MHz
+buffer, LC, switched ring, 2 SAW         903   99.4   5.7  -31.2  -102.0 |  99.6   3.4  -28.2   -81.5
+buffer, LC, switched ring, 2 SAW         909   99.4   5.7  -37.6  -111.6 |  99.5   3.4  -32.7  -105.1
+buffer, LC, switched ring, 2 SAW         915   99.4   5.7  -34.6  -110.0 |  99.5   3.4  -42.0  -105.4
+buffer, LC, switched ring, 2 SAW         920   99.4   5.7  -30.9  -103.6 |  99.5   3.4  -33.8   -83.2
+buffer, LC, switched ring, 2 SAW         921   99.4   5.7  -37.6   -91.5 |  99.5   3.4  -32.7   -90.2
+buffer, LC, switched ring, 2 SAW         924   99.4   5.7  -29.4   -89.4 |  99.5   3.4  -27.8   -82.0
+buffer, LC, switched ring, 2 SAW         927   99.5   5.7  -31.2   -86.6 |  99.6   3.4  -28.2   -71.3
+buffer, LC, switched ring, 1 SAW         920   98.7   5.7  -21.6   -76.6 |  99.0   3.4  -26.5   -53.1
+buffer, LC, switched ring, 1 SAW         924   98.7   5.7  -21.7   -58.0 |  99.0   3.4  -26.0   -60.6
+buffer, LC, switched ring, 1 SAW         927   99.0   5.7  -24.2   -57.9 |  99.1   3.4  -26.6   -67.7
+Two SAWs, after the limiter, worst channel: EVM 3.4 %, outside 902-928 MHz -27.8 dB, from 960 MHz -71.3 dBc/MHz (all pass)
+
+74LVC1G34 supply: 37.7 mW on +3.3 V (32.8 mA peak at 15 MHz, with the CPD term); LO stage output +6.3 dBm for +6.0 dBm at the mixer
+Driver input (efficiency_budget.py, output_network_printed.py): -5.60 dBm (typical buffer, 2 SAWs at 2.0 dB); -8.30 dBm with the buffer at its data-sheet limits and the SAWs at 3.0 dB (information, src/CLAUDE.md rule 4)

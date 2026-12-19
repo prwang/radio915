@@ -1,0 +1,9 @@
+8 patterns of 78 bits, IF 15 MHz, amplitude 1.0, weighted by the IF filter of if_filter.py
+  start phase   0 deg, direction -: 33c873de63ac778cf70c  (ones 44, correlation with the IF waveform 0.704)
+  start phase   0 deg, direction +: 311ee314c732c67386e3  (ones 39, correlation with the IF waveform 0.707)
+  start phase  90 deg, direction -: 0338ed38c779e634ce30  (ones 39, correlation with the IF waveform 0.712)
+  start phase  90 deg, direction +: 0379cf73cca39de719a6  (ones 44, correlation with the IF waveform 0.693)
+  start phase 180 deg, direction -: 0c519e63c8638ee3a863  (ones 37, correlation with the IF waveform 0.707)
+  start phase 180 deg, direction +: 0cf11de339ef21ce63ac  (ones 42, correlation with the IF waveform 0.710)
+  start phase 270 deg, direction -: 3cee18c77dc73bc779ee  (ones 49, correlation with the IF waveform 0.701)
+  start phase 270 deg, direction +: 38e433ce7588e31dcb39  (ones 41, correlation with the IF waveform 0.703)

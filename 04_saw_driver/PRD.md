@@ -1,18 +1,20 @@
-# PRD 04 — SAW filter and driver (one Guerrilla RF GRF2013 gain block, no pre-driver)
+# PRD 04 — Two SAW filters and the driver (one Guerrilla RF GRF2013 gain block, no pre-driver)
 
-**Read first:** `00_system/PRD.md` (§4.3 parts rule). All signals here are constant-envelope; the driver runs compressed. It runs from +3.3 V RF (the second TPS63070, PRD 06 §2.2), the supply at which Guerrilla RF's data are measured, never from V_PA.
-**Prototype programs:** `src/prototypes/output_network_printed.py` (chooses the driver's quiescent current together with the output network: its OP1dB and compressed-gain conditions, its DC power in the objective), `src/prototypes/input_stage.py` (the network between the driver and the final's gate, the driver's stability and drive margins), `src/prototypes/final_stage_drive.py` (drive the final needs, from the EPC2038 datasheet curves), `src/prototypes/efficiency_budget.py` (the driver model and what this stage costs).
+**Read first:** `00_system/PRD.md` (§4.3 parts rule). The wanted signal is constant-envelope; the driver runs compressed. It runs from +3.3 V RF (the second TPS63070, PRD 06 §2.2), the supply at which Guerrilla RF's data are measured, never from V_PA.
+**Prototype programs:** `src/prototypes/output_network_printed.py` (chooses the driver's quiescent current together with the output network: its OP1dB and compressed-gain conditions, its DC power in the objective), `src/prototypes/input_stage.py` (the network between the driver and the final's gate, the driver's stability and drive margins), `src/prototypes/final_stage_drive.py` (drive the final needs, from the EPC2038 datasheet curves), `src/prototypes/digital_if_chain.py` (level from stage 03 through the two SAWs, the driver's input; masks with one and two SAWs), `src/prototypes/grf2013.py` (the driver model), `src/prototypes/efficiency_budget.py` (what this stage costs).
 
-**Architecture (owner's decision).** No transistor and no pre-driver after the SAW: the driver is one MMIC gain block of about 20 dB, because discrete RF bipolar transistors are being discontinued across vendors (00 §4.3). The level it needs at its input comes from the LO: stage 02 delivers +13 dBm and stage 03 passes that on as −1.5 dBm. The driver's output is matched straight to the final's gate by the input network of PRD 05 §4.1 (`src/prototypes/INPUT_STAGE.md`); that network presents |Γ| ≤ 0.10 against 50 Ω at its RF_OUT pin, the load all of Guerrilla RF's data are measured into.
+**Architecture (owner's decision).** No transistor and no pre-driver after the SAWs: the driver is one MMIC gain block of about 20 dB, because discrete RF bipolar transistors are being discontinued across vendors (00 §4.3). The level at its input comes from stage 03: the IF current switches the diode mixer, whose output follows the +6 dBm LO, −1.6 dBm at `RP_03_RF`. Two SAWs in series remove the image and the stream's noise that the saturated final would otherwise mix above 960 MHz; with one, channels 920–927 MHz miss that limit (PRD 03 §2.4). The driver's output is matched straight to the final's gate by the input network of PRD 05 §4.1 (`src/prototypes/INPUT_STAGE.md`); that network presents |Γ| ≤ 0.10 against 50 Ω at its RF_OUT pin, the load all of Guerrilla RF's data are measured into.
+
+**Open: the driver's gain does not close (task 04-SIM-2).** With −5.60 dBm from the two SAWs the driver must give 19.53–19.89 dB of compressed gain at the drive of the stage-05 network; the GRF2013 on 3.3 V gives 17.79–17.87 dB at 24.1 mA and reaches the gain only near the top of its current range, where its DC power breaks SYS-3. `output_network_printed.py` finds no point that meets every condition. Stages 04 and 05 do not pass until the owner decides how the gain is closed.
 
 ## 1. Function and interfaces
 
 | Port | Description | Level |
 |---|---|---|
-| `RP_04_IN` | From stage 03 `RP_03_RF`, 50 Ω | −1.5 dBm typical (PRD 03 §2.1) |
-| `RP_04_SAW_OUT` | SAW output pad = driver input | −3.5 dBm typical (−5.1 dBm at the mixer's maximum loss) |
+| `RP_04_IN` | From stage 03 `RP_03_RF`, 50 Ω, to FL1 | −1.6 dBm typical; −2.3 dBm with the IF buffer at its data-sheet limits (PRD 03 §2.3) |
+| `RP_04_SAW_OUT` | FL2 output pad = driver input | −5.60 dBm typical (two SAWs at 2.0 dB; `results/digital_if_chain.json`, read by `efficiency_budget.py`); −8.30 dBm with the buffer at its limits and both SAWs at their 3.0 dB maximum (information, `src/CLAUDE.md` rule 4) |
 | `RP_04_OUT` | GRF2013 RF_OUT pin into the stage-05 input network (PRD 05 §4.1), |Γ| ≤ 0.10 against 50 Ω over 902–928 MHz | +13.96 / +13.93 / +14.29 dBm at 915 / 902 / 928 MHz at the design point (24.90 / 24.73 / 26.88 mW); 31.1–36.0 mW with the board at 60 °C and V_PA at 8.54 V (reported); set per unit, with a temperature term |
-| Rails | +3.3 V RF through L_D, the printed shunt loop of the stage-05 input network | 24.1 mA at the design point; 40 mA hot; range 20–56 mA |
+| Rails | +3.3 V RF through L_D, the printed shunt loop of the stage-05 input network | quiescent current set by `DRV_TRIM`, range 20–56 mA; its value is task 04-SIM-2 |
 | `PA_EN` | Enables U8 through its VENABLE pin (stage 06/07) | logic; below 0.2 V is off |
 | `DRV_TRIM` | MCU DAC (stage 07) → series resistor → U8 VENABLE: sets the quiescent current, and with it the gain and compression point of the driver and the output power of the transmitter | 20–56 mA |
 
@@ -41,7 +43,7 @@ The drive level comes from `output_network_printed.py`: for each channel its har
 | Tune note "3.3V 56mA 100-6000 MHz" | 3.3 V, 56 mA | 1000 MHz | 19.4 dB | 17.9 dBm |
 | Tune note "700-900 MHz S11 S22 optimized" | 4.8 V, 85 mA | 900 MHz | 20.4 dB | 22.3 dBm |
 
-**Driver model of the design** (`efficiency_budget.py`, used by `output_network_printed.py` and `input_stage.py`), all on 3.3 V:
+**Driver model of the design** (`grf2013.py`, through `efficiency_budget.py` used by `output_network_printed.py` and `input_stage.py`, and by `diode_ring.py` and `digital_if_chain.py`), all on 3.3 V:
 - **OP1dB** is interpolated linearly in dBm against the quiescent current between the two measured points, 14.1 dBm at 20 mA (941 MHz) and 17.9 dBm at 56 mA (1000 MHz). It is an interpolation, not data, and it takes the two tune-note frequencies as 915 MHz.
 - **Gain** is the measured small-signal S21 at 915 MHz (15 / 30 / 50 / 70 mA, interpolated in current) less the compression, modelled as 1 dB × P_out / P_1dB in linear powers (1 dB at OP1dB, 0.1 dB 10 dB below it).
 - **DC power** is 3.3 V × the quiescent current: the current under compression is not published.
@@ -52,29 +54,38 @@ Guerrilla RF publishes no saturated power and no current under compression at an
 
 | Ref | Part | Start values | Level |
 |---|---|---|---|
-| FL1 | **RFMi SF2098H** SAW, 902–928 MHz, 2 dB, 50 Ω, 2.0 × 1.6 mm (Mouser listing; 52,747 in stock, Active). Input power rating, passband ripple and rejection at 1830 / 2745 MHz to be read from its datasheet (04-DAT-1) | — | −1.5 → −3.5 dBm |
-| U8 | GRF2013 driver on +3.3 V RF, quiescent current 24.1 mA at the design point, set by `DRV_TRIM` (20–56 mA) | C_IN 100 pF DC block at RF_IN; bias feed and output DC block are the stage-05 input network (L_D 3.70 nH printed to +3.3 V RF, C_BYP 68 pF, C_BLK 56 pF; PRD 05 §4.1); series resistor R_EN at VENABLE (04-DAT-1) | −3.5 → +13.96 dBm at 915 MHz; compressed gain 17.86 / 17.87 / 17.79 dB at 915 / 902 / 928 MHz for 17.46 / 17.43 / 17.79 dB needed |
+| FL1, FL2 | **RFMi SF2098H** SAW, two in series, 902–928 MHz, 2 dB, 50 Ω, 2.0 × 1.6 mm (Mouser listing; 52,747 in stock, Active). Datasheet (RFM edition of 9/20/11): loss 2.0 dB typical, 3.0 dB maximum; ripple 0.8 dB typical, 1.5 dB maximum; input +15 dBm maximum in the passband; attenuation minimum / typical 40 / 55 dB at 10–857.5 MHz, 35 / 48 dB at 857.5–882.5 and 970–1005 MHz, 45 / 52 dB at 1005–1110 MHz, 30 / 35 dB at 1110–3000 MHz (covers 1830 and 2745 MHz). Nothing is guaranteed at 882.5–902 and 928–970 MHz. Confirm against the current RFMi edition (04-DAT-1) | 50 Ω line between them, as short as the layout allows (04-EM-1) | −1.6 → −3.6 → −5.6 dBm |
+| U8 | GRF2013 driver on +3.3 V RF, quiescent current set by `DRV_TRIM` (20–56 mA) | C_IN 100 pF DC block at RF_IN; bias feed and output DC block are the stage-05 input network (L_D 3.70 nH printed to +3.3 V RF, C_BYP 68 pF, C_BLK 56 pF; PRD 05 §4.1); series resistor R_EN at VENABLE (04-DAT-1) | −5.60 → +13.96 dBm at 915 MHz; compressed gain 17.86 / 17.87 / 17.79 dB at 915 / 902 / 928 MHz at 24.1 mA for 19.56 / 19.53 / 19.89 dB needed |
 
-**Driver current, chosen with the output network** (`output_network_printed.py`). The quiescent current is a design variable (range 20–56 mA, start 30 mA): its DC power (3.3 V × I) is in the objective, the power from the cell, and on each channel the drive must stay at or below OP1dB(I) and the compressed gain must reach the gain needed (output less the −3.5 dBm input). Result: **24.1 mA (80 mW from 3.3 V), OP1dB 14.53 dBm**; drive 13.96 / 13.93 / 14.29 dBm at 915 / 902 / 928 MHz; the compressed gain at 928 MHz is the binding condition. The drive margin of the input network against OP1dB is +0.77 dB at the design point (`input_stage.py`). Hot (board 60 °C, V_PA 8.54 V) the firmware's temperature term runs the driver at 40 mA (OP1dB 16.21 dBm): margin +1.38 dB.
+**Driver current, chosen with the output network** (`output_network_printed.py`). The quiescent current is a design variable (range 20–56 mA, start 30 mA): its DC power (3.3 V × I) is in the objective, the power from the cell, and on each channel the drive must stay at or below OP1dB(I) and the compressed gain must reach the gain needed (output less the −5.60 dBm input). With the stage-05 network of `results/output_network_printed.json` (driver 24.1 mA, OP1dB 14.53 dBm) the gain needed is 19.56 / 19.53 / 19.89 dB at 915 / 902 / 928 MHz against 17.86 / 17.87 / 17.79 dB given. The program finds no point that meets every condition (`results/output_network_printed.txt`): task 04-SIM-2.
 
-With a mixer at its maximum loss the SAW output is −5.1 dBm (`modulator_level.py`), which asks 1.6 dB more gain than the design's −3.5 dBm input. That case is not a condition of `output_network_printed.py`; the current it needs is task 04-SIM-1.
+Gain budget at the drive of the idealised network (`digital_if_chain.py`): compressed gain the driver needs, and in brackets the margin against the GRF2013's compressed gain at that drive at 56 mA, the top of its current range (`grf2013.py`).
 
-What the chain costs the system (`results/efficiency_budget.txt`; driver at 24.1 mA, overhead 250 mW):
+| Drive of the final | Stage 03 output | SAWs at 2.0 dB each (typical) | SAWs at 3.0 dB each (maximum) |
+|---|---|---|---|
+| +13.85 dBm, design point | −1.6 dBm, buffer typical | **19.5 dB (+0.1)** | 21.5 dB (−1.9) |
+| +13.85 dBm, design point | −2.3 dBm, buffer at its data-sheet limits | 20.2 dB (−0.6) | 22.2 dB (−2.6) |
+| +14.91 dBm, board 60 °C and V_PA 8.54 V | −1.6 dBm | 20.5 dB (−1.1) | 22.5 dB (−3.1) |
+| +14.91 dBm, board 60 °C and V_PA 8.54 V | −2.3 dBm | 21.2 dB (−1.8) | 23.2 dB (−3.8) |
+
+Only the typical design point closes, and only at 56 mA, where the overhead is 361 mW and the break-even η_d × η_VRM 74.2 % (`efficiency_budget.txt` section 3) against 66.1 % at 25 mA.
+
+What the chain costs the system (`results/efficiency_budget.txt`; driver at 24.1 mA, overhead 247 mW; the LO stage and the IF buffer are included):
 
 | Operating point of the final (+28.0 dBm) | Drive | Driver OP1dB margin | Battery-to-RF at a 3.0 / 3.7 / 4.2 V cell |
 |---|---|---|---|
-| Design point: typical curves, 8.64 V, board 25 °C | 24.3 mW | +0.68 dB | 50.4 / 50.6 / 50.8 % |
-| Board 60 °C | 29.4 mW | −0.14 dB | 50.0 / 50.2 / 50.4 % |
-| Board 60 °C, V_PA 8.54 V | 31.0 mW | −0.38 dB | 50.3 / 50.6 / 50.7 % |
+| Design point: typical curves, 8.64 V, board 25 °C | 24.3 mW | +0.68 dB | 50.5 / 50.7 / 50.9 % |
+| Board 60 °C | 29.4 mW | −0.14 dB | 50.1 / 50.3 / 50.5 % |
+| Board 60 °C, V_PA 8.54 V | 31.0 mW | −0.38 dB | 50.4 / 50.6 / 50.8 % |
 
-The hot rows show the margin at 24.1 mA; the firmware runs those cases at 40 mA, where the overhead is 306 mW (`efficiency_budget.txt` section 3) and the battery-to-RF figure is task 06-SIM-5. Overhead against the driver's current: 235 / 253 / 271 / 306 / 363 mW at 20 / 25 / 30 / 40 / 56 mA.
+Overhead against the driver's current: 233 / 251 / 268 / 304 / 361 mW at 20 / 25 / 30 / 40 / 56 mA (`efficiency_budget.txt` section 3); the hot cases need more current than 24.1 mA for their OP1dB margin, and their battery-to-RF figure is task 06-SIM-5.
 
 ## 4. Tasks
 
-1. **04-DAT-1, data and sourcing.** The VENABLE series resistor for 20–56 mA at 3.3 V (the selection curves are for 5 V only); the SAW's power rating, ripple and rejection; lifecycle status from Guerrilla RF and stock at two distributors, with the date.
-2. **04-SIM-1, maximum-loss mixer.** With −5.1 dBm at the SAW output: the driver current that meets the gain needed on each channel, its OP1dB margin, and its DC power; whether `DRV_TRIM`'s 56 mA covers it.
-3. **04-EM-1, SAW footprint.** Vendor land pattern; ground pads to L2 with ≥ 2 vias each; input and output on opposite sides, ≥ 5 mm apart. EM of the footprint with the SAW as a 2-port from vendor S-parameters (scikit-rf cascade). Rejection at 1830 and 2745 MHz must not degrade by more than 5 dB.
-4. **04-EM-2, driver.** The U8 lands, L_D and the +3.3 V RF feed are part of the full-wave model of both stages (PRD 05, 05-EM-2). From it: gain and stability 10 MHz–6 GHz with the SAW's out-of-band impedance at the input and the stage-05 input network at the output.
+1. **04-DAT-1, data and sourcing.** The VENABLE series resistor for 20–56 mA at 3.3 V (the selection curves are for 5 V only); lifecycle status from Guerrilla RF and stock at two distributors, with the date. Read the SF2098H's current RFMi edition: power rating, attenuation, passband ripple and group delay over 902–928 MHz (for PRD 03 task 03-SIM-1).
+2. **04-SIM-2, driver gain (open).** With −5.60 dBm at the driver input the compressed gain needed on the three channels (19.53–19.89 dB at 24.1 mA's drive) and SYS-3 cannot both be met with the GRF2013 on 3.3 V in its 20–56 mA range (`output_network_printed.py`: no feasible point). The owner decides how the gain is closed; then `digital_if_chain.py`, `efficiency_budget.py`, `output_network_printed.py`, `input_stage.py`, `output_network_tuning.py` and `stage05_end_to_end.py` are run again in the order of `run_all.sh`, and this PRD and PRD 05 take the result.
+3. **04-EM-1, SAW footprints.** Vendor land pattern for FL1 and FL2; ground pads to L2 with ≥ 2 vias each; input and output of each on opposite sides, ≥ 5 mm apart; the line between them short. EM of the two footprints and that line with each SAW as a 2-port from vendor S-parameters (scikit-rf cascade): outside its band each SAW reflects, so the pair is checked as a cascade. Rejection at 1830 and 2745 MHz and from 928 to 1240 MHz must not degrade by more than 5 dB against the product of the two datasheet responses.
+4. **04-EM-2, driver.** The U8 lands, L_D and the +3.3 V RF feed are part of the full-wave model of both stages (PRD 05, 05-EM-2). From it: gain and stability 10 MHz–6 GHz with FL2's out-of-band impedance at the input and the stage-05 input network at the output.
 5. **04-MEAS-1 (bench, prepared by the agent).** On a driver coupon with the same land pattern and a 50 Ω output: output power, gain, OP1dB and supply current against quiescent current (20–56 mA) at 902, 915 and 928 MHz on 3.3 V; harmonics at the output. On the first board: the gate swing of the final against `DRV_TRIM`.
 
 No harmonic-balance task: there is no nonlinear model for this part, and the stage does not need one.
@@ -83,11 +94,11 @@ No harmonic-balance task: there is no nonlinear model for this part, and the sta
 
 | ID | Criterion | Target |
 |---|---|---|
-| 04-1 | Compressed gain at 902 / 915 / 928 MHz, 3.3 V, 24.1 mA, into 50 Ω (driver coupon), at the design drive | ≥ 17.43 / 17.46 / 17.79 dB (the gain needed) |
-| 04-2 | OP1dB at 915 MHz, 3.3 V, into 50 Ω (driver coupon) | ≥ 14.53 dBm at 24.1 mA; ≥ 16.21 dBm at 40 mA |
-| 04-3 | +3.3 V RF current of U8 | 24.1 mA (80 mW) at the design point; 40 mA hot (`DRV_TRIM`, range 20–56 mA) |
-| 04-4 | Stability with the SAW and the stage-05 input network, 10 MHz–10 GHz, 15–70 mA | \|Γ_in\| < 1 for any passive source (`input_stage.py`: largest 0.943); loop of the driver's output and the final's input below 1 |
-| 04-5 | SAW rejection after layout, 1830 / 2745 MHz | within 5 dB of datasheet |
+| 04-1 | Compressed gain at 902 / 915 / 928 MHz, 3.3 V, into 50 Ω (driver coupon), at the design drive, at the current of 04-SIM-2 | ≥ 19.53 / 19.56 / 19.89 dB (the gain needed from −5.60 dBm) |
+| 04-2 | OP1dB at 915 MHz, 3.3 V, into 50 Ω (driver coupon) | ≥ the drive (+14.29 dBm at 928 MHz) at the current of 04-SIM-2 |
+| 04-3 | +3.3 V RF current of U8 | the current of 04-SIM-2, inside 20–56 mA (`DRV_TRIM`) |
+| 04-4 | Stability with FL2 and the stage-05 input network, 10 MHz–10 GHz, 15–70 mA | \|Γ_in\| < 1 for any passive source (`input_stage.py`: largest 0.943); loop of the driver's output and the final's input below 1 |
+| 04-5 | Rejection of the two SAWs after layout, 1830 / 2745 MHz and 928–1240 MHz | within 5 dB of the product of the datasheet responses |
 | 04-6 | Parts | Active and in stock at two distributors on the release date (00 §4.3) |
 
 ## 6. Deliverables
@@ -97,4 +108,4 @@ No harmonic-balance task: there is no nonlinear model for this part, and the sta
 ## 7. Open questions
 
 1. Saturated power and current under compression of the GRF2013 at 915 MHz on 3.3 V (04-MEAS-1). The design's OP1dB between 20 and 56 mA is an interpolation between two tune notes at 941 and 1000 MHz.
-2. With one block there is no pad between the SAW and the amplifier. If the SAW's out-of-band impedance upsets stability, a 1–2 dB pad at the driver input is the fix, paid for with LO level.
+2. With one block there is no pad between FL2 and the amplifier. If the SAW's out-of-band impedance upsets stability, a 1–2 dB pad at the driver input is the fix, and it adds to the gain of task 04-SIM-2.

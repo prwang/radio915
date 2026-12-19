@@ -3,20 +3,21 @@
 Power tree (single Li-ion cell, 3.0-4.2 V, 3.7 V nominal):
   cell -> TPS63070 (forced PWM) -> V_PA (8.64 V) -> final drain (EPC2038, class F)
                                                  -> 5.0 V LDO (0.45 mA quiescent) -> ADF4106 charge-pump supply VP (0.5 mA)
-  cell -> TPS63070 (power save) -> +3.3 V RF     -> driver (GRF2013, class A, its quiescent current), LO output stage (15 mA)
-                                                 -> LDOs (2.8 V) -> synthesizer, VCO, gate bias: their current drawn from 3.3 V
+  cell -> TPS63070 (power save) -> +3.3 V RF     -> driver (GRF2013, class A, its quiescent current), LO output stage, 74LVC1G34 IF buffer
+                                                 -> LDOs (2.8 V) -> synthesizer, VCO, gate bias: their current drawn from 3.3 V;
+                                                                    MCU on +2.8 V DIG (outside the target, printed for information)
 Battery-to-RF efficiency = P_ant / (P_DC of the final / eta_vrm + overhead), overhead = everything else from the cell (overhead_mw).
 Both converters start only with the cell at 3.0 V or more while their output is below 3.0 V (SLVSC58B): an empty cell does not start them.
-Stage currents are design targets from the stage PRDs.
+Stage currents are design targets from the stage PRDs. The LO level, the IF buffer's supply and the driver's input from the SAWs are read from
+results/digital_if_chain.json (digital_if_chain.py); the GRF2013's compression point and gain from grf2013.py.
 """
 import json
 import os
 import numpy as np
-import jax
 import jax.numpy as jnp
 from epc2038_sizing import P_ANT_MIN, LOSS_DB, P_C, V_PA_NOM, V_PA_MIN
+from grf2013 import I_DRV_LO_MA, I_DRV_HI_MA, OP1_POINTS, op1_dbm, gain_db   # noqa: F401  (the driver's conditions read them from here)
 
-jax.config.update("jax_enable_x64", True)            # driver_mw is array-safe (JAX): double precision as in the programs that differentiate it
 SYS3_MIN = 0.50              # battery-to-RF efficiency, all converters included (PRD 00, SYS-3): the judged figure of the stages
 # TPS63070 efficiency in forced PWM (PS/SYNC low, the TX mode), read on 19 December 2026 from the vector curves of TI datasheet SLVSC58B
 # (revised March 2019) Figure 14 (PWM only, V_OUT = 9 V, 25 C, TI's 1.5 uH inductor) at 110 mA: 85.5 % at V_IN = 3.0 V, 86.4 % at 4.2 V,
@@ -24,34 +25,11 @@ SYS3_MIN = 0.50              # battery-to-RF efficiency, all converters included
 # Figure 14 (9 V); the 9 V figure is used.
 ETA_VRM_READ = {3.0: 0.855, 3.7: 0.860, 4.2: 0.864}
 # Drive of the final: computed by final_stage_drive.py (drain_hb.py's harmonic balance with an idealised network) from the EPC2038 datasheet curves.
-# Driver: one Guerrilla RF GRF2013 gain block (class A, GaAs pHEMT) on the +3.3 V RF rail, no pre-driver; its input is -3.5 dBm from the SAW
-# (PRD 04). Data read on 19 December 2026 (PRD 04 section 2), all at 3.3 V: OP1dB 14.1 dBm at 20 mA (tune note, 941 MHz) and 17.9 dBm at 56 mA
-# (tune note, 1000 MHz), interpolated linearly in dBm against the quiescent current between the two points (an interpolation, not data); small-
-# signal S21 at 915 MHz from the measured S-parameters at 15 / 30 / 50 / 70 mA (data/grf2013_spars_3v3.json), interpolated in current. Its DC
-# power is 3.3 V times the quiescent current: the current under compression is not published.
+# Driver: one GRF2013 gain block on the +3.3 V RF rail, no pre-driver (grf2013.py: OP1dB and gain at 3.3 V). Its input is the mixer's output
+# through the two SAWs, typical buffer and typical SAW loss (digital_if_chain.py). Its DC power is 3.3 V times the quiescent current.
 V_RF = 3.3
-I_DRV_LO_MA, I_DRV_HI_MA = 20.0, 56.0          # range of the quiescent current with measured compression points at its ends
-OP1_POINTS = ((20.0, 14.1), (56.0, 17.9))      # (mA, dBm)
-P_IN_DRV_DBM = -3.5                            # the driver's input from the SAW (PRD 04)
-_GRF = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "grf2013_spars_3v3.json")))["sets"]
-_I_S21 = sorted(float(k[:-2]) for k in _GRF)
-_S21_DB = []
-for _i in _I_S21:
-    _st = _GRF[f"{_i:.0f}mA"]
-    _j = int(np.argmin(np.abs(np.array(_st["f_Hz"]) - 915e6)))
-    _S21_DB.append(20 * np.log10(abs(complex(*_st["ri"][_j][2:4]))))
-
-
-def op1_dbm(i_ma):
-    """GRF2013 output 1 dB compression point at 3.3 V [dBm] for the quiescent current i_ma (20-56 mA), interpolated between the two measured points. JAX."""
-    (i0, p0), (i1, p1) = OP1_POINTS
-    return p0 + (i_ma - i0) * (p1 - p0) / (i1 - i0)
-
-
-def gain_db(i_ma, p_out_dbm):
-    """GRF2013 gain at 915 MHz [dB] at quiescent current i_ma for output p_out_dbm: small-signal S21 less the compression, modelled as
-    1 dB x P_out / P_1dB (linear powers; 1 dB at OP1dB, 0.1 dB 10 dB below it). JAX."""
-    return jnp.interp(i_ma, jnp.asarray(_I_S21), jnp.asarray(_S21_DB)) - 10 ** ((p_out_dbm - op1_dbm(i_ma)) / 10)
+CHAIN = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "results", "digital_if_chain.json")))
+P_IN_DRV_DBM = CHAIN["p_drv_in_dbm"]           # dBm, the driver's input from the SAWs (PRD 03, PRD 04)
 
 
 def driver_mw(i_ma):
@@ -59,12 +37,18 @@ def driver_mw(i_ma):
     return V_RF * i_ma
 
 
-# LO chain raised so that one gain block is enough after the SAW: VCO 6 mA, cascode 4 mA, LO stage +13 dBm from 15 mA on the +3.3 V RF rail
-# (saturated; the LO is a constant-envelope carrier). Start values, PRD 02.
-I_VCO_MA, I_LO_MA = 10.0, 15.0
+# VCO 6 mA and cascode 4 mA on +2.8 V VCO (start values, PRD 02). LO stage saturated at 44 % (the LO is a constant-envelope carrier; start value,
+# 02-SIM-1) for the LO-stage output of digital_if_chain.py; the 74LVC1G34's supply from digital_if_chain.py. Both on the +3.3 V RF rail.
+I_VCO_MA, ETA_LO = 10.0, 0.44
+I_LO_MA = 10 ** (CHAIN["lo_stage_dbm"] / 10) / ETA_LO / V_RF
+I_BUF_MA = CHAIN["buffer_mw"] / CHAIN["buffer_v"]
+# MCU: STM32U545 with its internal step-down converter on +2.8 V DIG (an LDO from +3.3 V RF), 7.35 mA typical at 160 MHz, peripherals off
+# (ST DS14216 Table 40, given at 3.0 V). Outside the efficiency target (PRD 00 section 1); printed for information.
+I_MCU_MA = 7.35
 
 I_2V8_MA = {"TCXO + ADF4106 (incl. charge pump)": 14.0, "VCO + cascode buffer": I_VCO_MA, "Bias references, final gate bias": 3.0}   # the 2.8 V LDO loads
-I_3V3_FIXED_MA = sum(I_2V8_MA.values()) + I_LO_MA        # on the +3.3 V rail besides the driver: the LDOs pass their load current
+I_3V3_DIRECT_MA = {f"LO stage ({CHAIN['lo_stage_dbm']:+.1f} dBm)": I_LO_MA, "74LVC1G34 IF buffer": I_BUF_MA}
+I_3V3_FIXED_MA = sum(I_2V8_MA.values()) + sum(I_3V3_DIRECT_MA.values())   # on the +3.3 V rail besides the driver: the LDOs pass their load current
 # +3.3 V RF converter: a second TPS63070 in power-save mode (PS/SYNC high), divider 0.8 V x (1 + R1_RF / R2_RF). Its efficiency, read on 19 December
 # 2026 from the vector curves of TI datasheet SLVSC58B page 28, Figure 38 (fixed 5 V version, V_OUT 5 V, PFM, 25 C): the nearest curve TI publishes,
 # none is at 3.3 V out. At 60 / 90 / 120 mA: 90.5 / 91.0 / 91.2 % at a 3.0 V cell, 92.4 / 92.5 / 93.0 % at 4.2 V; 3.7 V interpolated. With 3.3 V out
@@ -111,12 +95,17 @@ if __name__ == "__main__":
         return at_power(P, v_pa, I_DQ if idq is None else idq, t_board, dev or {}, cs, **kw)
     print(f"P_ant = {P*1e3:.0f} mW (+28.0 dBm), output loss {LOSS_DB} dB -> {P_C*1e3:.0f} mW at the drain")
     i_rf = I_3V3_FIXED_MA + I_DRV_MA
-    print(f"+3.3 V RF rail (TPS63070, power save, {0.8*(1+R1_RF/R2_RF):.3f} V): 2.8 V LDO loads {I_2V8_MA} mA, LO stage {I_LO_MA:.0f} mA, driver "
+    print(f"+3.3 V RF rail (TPS63070, power save, {0.8*(1+R1_RF/R2_RF):.3f} V): 2.8 V LDO loads {I_2V8_MA} mA, "
+          f"{', '.join(f'{k} {v:.1f} mA' for k, v in I_3V3_DIRECT_MA.items())}, driver "
           f"{I_DRV_MA:.1f} mA (output_network_printed.py): {i_rf:.1f} mA, {V_RF*i_rf:.0f} mW; converter {float(eta_rf(i_rf))*100:.1f} % at a 3.7 V cell "
           f"(Figure 38, 5 V out, the nearest TI curve) -> {V_RF*i_rf/float(eta_rf(i_rf)):.0f} mW from the cell")
     print(f"  charge-pump supply from V_PA: {VP_MW:.1f} mW -> {VP_MW/ETA_VRM_SMALL:.1f} mW from the cell; loads on the cell {CELL_DIRECT_MW:.0f} mW")
     over = float(overhead_mw(I_DRV_MA))
     print(f"  overhead (everything except the final): {over:.0f} mW from the cell")
+    i_mcu = i_rf + I_MCU_MA
+    print(f"  outside the target: STM32U545 on +2.8 V DIG, {I_MCU_MA * 2.8:.0f} mW ({I_MCU_MA} mA typical at 160 MHz) -> "
+          f"{V_RF * I_MCU_MA / float(eta_rf(i_mcu)):.0f} mW from the cell through the +3.3 V RF converter")
+    print(f"  driver input from the SAWs {P_IN_DRV_DBM:.2f} dBm (digital_if_chain.py)")
     print("V_PA converter (TPS63070, forced PWM) read from TI Figure 14 (V_OUT = 9 V, 110 mA): "
           + ", ".join(f"{e*100:.1f} % at a {v:.1f} V cell" for v, e in ETA_VRM_READ.items()))
     cells = tuple(ETA_VRM_READ.items())

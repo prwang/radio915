@@ -15,7 +15,7 @@ Conduction loss only, from the datasheet on-resistances (switching loss is not p
 Start-up: needs V_CELL >= 3.0 V while V_PA < 3.0 V; delay 70 us + soft start 850 us; power good at 96 %.
 
 +3.3 V RF rail: a second TPS63070, power save (PS/SYNC high), same 1.5 uH inductor and layout; divider R1 = 316 k, R2 = 100 k (1 %) -> 3.328 V
-  load 66.1 mA (2.8 V LDO loads, LO stage, driver at 24.1 mA); efficiency 91.7 % at a 3.7 V cell (Figure 38, 5 V out: the nearest curve TI publishes)
+  load 65.4 mA (2.8 V LDO loads, LO stage, IF buffer, driver at 24.1 mA); efficiency 91.7 % at a 3.7 V cell (Figure 38, 5 V out: the nearest curve TI publishes)
   From a 3.0-4.2 V cell to 3.3 V the converter runs in buck mode above about 3.4 V of cell and in its buck-boost region below: the 5 V curve is boost-mode data; 06-MEAS-1 measures it
   Start-up: needs V_CELL >= 3.0 V while the rail is below 3.0 V, as for V_PA: an empty cell starts neither converter
 Load release at TX turn-off, dV = I * t_loop / C_out (loop response is not published; simulate with TI's PSpice model):

@@ -1,6 +1,6 @@
 # PRD 05 — Final stage: one EPC2038 (eGaN FET die), class F, on the regulated rail V_PA
 
-**Priority:** highest. The judged figure is the battery-to-RF efficiency, ≥ 50 % on each channel with every converter included (SYS-3). The design of this stage minimises the power drawn from the cell for +28.0 dBm and holds SYS-3 on each channel: 51.91 / 50.82 / 52.28 % at 915 / 902 / 928 MHz, with drain efficiency 80.81 / 78.63 / 81.63 % (`output_network_printed.py`, typical part, V_PA 8.64 V, board 25 °C).
+**Priority:** highest. The judged figure is the battery-to-RF efficiency, ≥ 50 % on each channel with every converter included (SYS-3). The design of this stage minimises the power drawn from the cell for +28.0 dBm and holds SYS-3 on each channel together with the driver's conditions. **Open (PRD 04, task 04-SIM-2):** with −5.60 dBm at the driver's input from the two SAWs, `output_network_printed.py` finds no point that meets every condition: the GRF2013's compressed gain and SYS-3 cannot both hold. The network of §4.3 (`results/output_network_printed.json`) meets every other condition, with drain efficiency 80.81 / 78.63 / 81.63 % at 915 / 902 / 928 MHz (typical part, V_PA 8.64 V, board 25 °C).
 **Gain:** 14.4 dB at the design point and 13.3–15.1 dB over −20 to +60 °C and the V_PA window, computed from the datasheet's typical curves (§2.1, §4.1). The datasheet gives no minimum or maximum transfer curve, so the part-to-part spread of the gain is not known until samples are measured (05-MEAS-1).
 **Read first:** `00_system/PRD.md` (stackup, toolchain, adjoint method §5, provenance rule §4.1) and `src/CLAUDE.md` (binding rules for programs and documents).
 **Prototype programs** (in `src/prototypes/`, stored outputs in `src/prototypes/results/`): `epc2038_sizing.py` (operating point, parasitic bounds), `epc2038_iv.py` (device curves from `data/epc2038_datasheet_curves.json`), `drain_hb.py` (harmonic balance of the drain), `output_network_printed.py` (output network, driver current, layout and picture), `meander_inductor.py` (field solver for the printed loops), `output_network_tuning.py` (tuning ranges against the device bounds), `input_stage.py` (input network from the driver to the gate; `src/prototypes/INPUT_STAGE.md`), `final_stage_drive.py` (drive, gain, drain efficiency into an idealised network), `efficiency_budget.py`, `vrm_spec.py`. Every start value below comes from one of them unless marked otherwise.
@@ -15,7 +15,7 @@
 **Goals of the design** (`output_network_printed.py`, `input_stage.py`, and the field step `src/em/stage05/ngsolve/lengths.py` with `analyse.py`).
 - **Objective:** the least power from the cell for +28.0 dBm at the antenna, typical part at the design point, mean of the 902, 915 and 928 MHz channels.
 - **Conditions:** the harmonic mask (2f −40 dBc, 3f–6f −70 dBc, 7f −55 dBc) at nominal values, with the loops' stray capacitance ×0.8 / 1.0 / 1.2 and with the harmonic currents of the balance itself; the 6 V gate rating (the RDS(on)-maximum part at the lowest V_PA and a 60 °C board reaches +28.0 dBm with its peak gate voltage within 6 V); battery-to-RF ≥ 50 % (SYS-3) on each channel; the driver's conditions (drive ≤ OP1dB at its current, compressed gain ≥ the gain needed, on each channel); |Γ| ≤ 0.10 at the GRF2013's RF_OUT on each channel, because its data are into 50 Ω only and there is no load-pull data; drive margin against OP1dB ≥ 0 at the design point and hot; stability (the loop of the GRF2013's output and the final's input below 1, the GRF2013's |Γ_in| < 1); the 12 × 12 mm and 15 × 15 mm outlines, an opening in each loop (at least 3 trace widths + 0.7 mm on a side) and the clearances.
-- **Reported only (information, not pass or fail):** reflection at the die (05-4), \|Z(2f)\| and \|Z(3f)\| (05-5), the output network loss (05-6; the sizing uses 0.25 dB), the drain-efficiency break-even of the budget (76.77 %), the input match loss (`drain_hb.py`'s drive assumes 0.3 dB), and the drive against DRIVE_MAX_MW (25.31 / 24.90 / 26.34 mW at 915 / 902 / 928 MHz, a limit set by the owner and kept as an information row). These quantities are proxies; what they cost is counted directly in the power from the cell.
+- **Reported only (information, not pass or fail):** reflection at the die (05-4), \|Z(2f)\| and \|Z(3f)\| (05-5), the output network loss (05-6; the sizing uses 0.25 dB), the drain-efficiency break-even of the budget (76.59 %), the input match loss (`drain_hb.py`'s drive assumes 0.3 dB), and the drive against DRIVE_MAX_MW (25.31 / 24.90 / 26.34 mW at 915 / 902 / 928 MHz, a limit set by the owner and kept as an information row). These quantities are proxies; what they cost is counted directly in the power from the cell.
 
 ---
 
@@ -165,7 +165,7 @@ What this model leaves out: the output capacitance varies over the swing and is 
 
 ### 4.3 Output network: class F load, harmonic terminations and low-pass, every inductor printed (`RP_05_PAD` → `RP_05_OUT`)
 
-Program: `output_network_printed.py`, run as `timeout 45 python3 output_network_printed.py`. Results: `results/output_network_printed.txt` and `.json` (values, loop centre lines, harmonics, tolerance figures). The run ends with `RESULT: PASS` or `RESULT: FAIL`, and with a non-zero exit code if a condition, the clearance check or the outline fails. The stored run ends with `RESULT: PASS`.
+Program: `output_network_printed.py`, run as `timeout 45 python3 output_network_printed.py`. Results: `results/output_network_printed.txt` and `.json` (values, loop centre lines, harmonics, tolerance figures). The run ends with `RESULT: PASS` or `RESULT: FAIL`, and with a non-zero exit code if a condition, the clearance check or the outline fails. The last run finds no point that meets every condition (`results/output_network_printed.txt`; task 04-SIM-2). The network below is the one in `results/output_network_printed.json`, which the input stage and the field model use: it meets every condition of the goals except the driver's compressed gain.
 
 Topology, from the drain pad to the 50 Ω line: CH to ground – LF to V_PA – T1 – C2 to ground – L2 – CB – C3 to ground – L3 – C4 to ground. LF, L2 and L3 are plain open loops; T1 is a trace folded into a hairpin on −y. No inductors are in parallel. Capacitors are Murata GJM1555 C0G 0402 in standard values.
 
@@ -185,15 +185,15 @@ Nine elements: five capacitors, three printed loops, one printed trace. Loop tra
 
 Result at nominal values, loops as drawn and field-solved, roughness factor 1.2 on the loops; typical part, V_PA 8.64 V, board 25 °C, +28.0 dBm at the load, driver at 24.1 mA:
 
-| Channel | Drain efficiency | Drain DC | From the cell | Battery-to-RF | Gate swing | Peak V_GS | Drive | Loss | Reflection at the die | \|Z(2f)\| | \|Z(3f)\| |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| 915 MHz | 80.81 % | 830.8 mW | 1215.7 mW | **51.91 %** | ±1.446 V | 3.78 V | 24.90 mW | 0.270 dB | 0.054 | 6.4 Ω | 204 Ω |
-| 902 MHz | 78.63 % | 853.1 mW | 1241.6 mW | **50.82 %** | ±1.463 V | 3.80 V | 24.73 mW | 0.266 dB | 0.083 | 7.2 Ω | 108 Ω |
-| 928 MHz | 81.63 % | 823.3 mW | 1206.9 mW | **52.28 %** | ±1.497 V | 3.83 V | 26.88 mW | 0.274 dB | 0.045 | 5.5 Ω | 715 Ω |
+| Channel | Drain efficiency | Drain DC | Gate swing | Peak V_GS | Drive | Loss | Reflection at the die | \|Z(2f)\| | \|Z(3f)\| |
+|---|---|---|---|---|---|---|---|---|---|
+| 915 MHz | 80.81 % | 830.8 mW | ±1.446 V | 3.78 V | 24.90 mW | 0.270 dB | 0.054 | 6.4 Ω | 204 Ω |
+| 902 MHz | 78.63 % | 853.1 mW | ±1.463 V | 3.80 V | 24.73 mW | 0.266 dB | 0.083 | 7.2 Ω | 108 Ω |
+| 928 MHz | 81.63 % | 823.3 mW | ±1.497 V | 3.83 V | 26.88 mW | 0.274 dB | 0.045 | 5.5 Ω | 715 Ω |
 
-Mean from the cell 1221.4 mW (the objective); mean drain efficiency 80.36 %. Battery-to-RF is the condition; drain efficiency against the budget's break-even (76.77 %) is information: +4.05 / +1.86 / +4.86 points at 915 / 902 / 928 MHz. Z at `RP_05_INTR` at 915 MHz: 60.5 + j4.9 Ω.
+Mean drain efficiency 80.36 %. Battery-to-RF is the condition; its figure on each channel depends on the driver current that task 04-SIM-2 sets. Drain efficiency against the budget's break-even (76.59 %) is information: +4.22 / +2.04 / +5.04 points at 915 / 902 / 928 MHz. Z at `RP_05_INTR` at 915 MHz: 60.5 + j4.9 Ω.
 
-- Driver (GRF2013, stage 04) at 24.1 mA (80 mW from 3.3 V), OP1dB 14.53 dBm: drive 13.96 / 13.93 / 14.29 dBm at 915 / 902 / 928 MHz; compressed gain 17.86 / 17.87 / 17.79 dB for 17.46 / 17.43 / 17.79 dB needed. Information: drive against DRIVE_MAX_MW −0.071 / −0.031 / +0.089 dB; drive at 8.54 V and a 60 °C board 32.3 / 31.1 / 36.0 mW.
+- Driver (GRF2013, stage 04) at 24.1 mA (80 mW from 3.3 V), OP1dB 14.53 dBm: drive 13.96 / 13.93 / 14.29 dBm at 915 / 902 / 928 MHz; compressed gain 17.86 / 17.87 / 17.79 dB for 19.56 / 19.53 / 19.89 dB needed from the −5.60 dBm driver input (not met: task 04-SIM-2). Information: drive against DRIVE_MAX_MW −0.071 / −0.031 / +0.089 dB; drive at 8.54 V and a 60 °C board 32.3 / 31.1 / 36.0 mW.
 - Loss by element at 915 MHz: L3 0.076, LF 0.058, L2 0.050, CB 0.019, CH 0.018, T1 0.016, C4 0.014, C3 0.009, C2 0.003 dB; band average 0.270 dB (information; the load sizing assumes 0.25 dB).
 - Harmonics at the load against the mask (2f −40 dBc, 3f–6f −70 dBc, 7f −55 dBc), with the assumed harmonic currents (half-sine even harmonics, odd harmonics 0.1 I1, 3f voltage at the die limited to V1/3):
 
@@ -297,7 +297,7 @@ These are device-bound corners. Under the nominal-mask rule they are reported, a
 
 | ID | Criterion | Target |
 |---|---|---|
-| 05-1 | Battery-to-RF efficiency at +28.0 dBm in 05-COSIM, 902 / 915 / 928 MHz, typical part, V_PA 8.64 V, board 25 °C (SYS-3; the judged figure) | ≥ 50 % on each channel (network design: 50.82 / 51.91 / 52.28 %); drain efficiency reported (78.63 / 80.81 / 81.63 %; break-even 76.77 %, information) |
+| 05-1 | Battery-to-RF efficiency at +28.0 dBm in 05-COSIM, 902 / 915 / 928 MHz, typical part, V_PA 8.64 V, board 25 °C (SYS-3; the judged figure) | ≥ 50 % on each channel, with the driver at the current of task 04-SIM-2 (open); drain efficiency reported (78.63 / 80.81 / 81.63 %; break-even 76.59 %, information) |
 | 05-2 | Output at `RP_05_OUT`, typical curves, V_PA = 8.54 V, board 60 °C, driver at 40 mA | ≥ +28.0 dBm (drive needed 31.1–36.0 mW; driver OP1dB 16.21 dBm at 40 mA) |
 | 05-3 | Output and peak I_D at V_PA = 8.75 V, typical curves, board −20 °C, driver at 40 mA (its hot setting) | Peak I_D ≤ 0.5 A (rating); the output figure and its limit: task 06-SIM-4 (open) |
 | 05-4 | Reflection at `RP_05_INTR` against R_L = 56.5 Ω, 902–928 MHz | Information, not pass or fail: a proxy for the power from the cell, which the objective counts directly (network design: 0.083 / 0.054 / 0.045) |
