@@ -17,6 +17,7 @@ import jax.numpy as jnp
 from epc2038_sizing import P_ANT_MIN, LOSS_DB, P_C, V_PA_NOM, V_PA_MIN
 
 jax.config.update("jax_enable_x64", True)            # driver_mw is array-safe (JAX): double precision as in the programs that differentiate it
+SYS3_MIN = 0.50              # battery-to-RF efficiency, all converters included (PRD 00, SYS-3): the judged figure of the stages
 ETA_BUCK = 0.90
 # TPS63070 efficiency, read from TI datasheet SLVSC58B Figure 13 (V_OUT = 9 V, PS/SYNC low, 25 C, TI's 1.5 uH
 # inductor) at 100-120 mA: 86-87 % at V_IN = 3.0 V and 88.7-89.4 % at 4.2 V. The plot is a small bitmap: +/-1 point.
@@ -105,7 +106,7 @@ if __name__ == "__main__":
             print(f"   {name:44s} +28.0 dBm not reached"); continue
         pd = r["p_drive"] * 1e3
         over = overhead_at_drive_mw(pd)
-        need = (r["p_drain"] / r["eta_d"] * 1e3) / (P * 1e3 / 0.5 - over)
+        need = (r["p_drain"] / r["eta_d"] * 1e3) / (P * 1e3 / SYS3_MIN - over)
         flag = "  (above the driver's assumed 3.0 V ceiling)" if pd > P_DRIVER_MAX_3V_MW else ""
         print(f"   {name:44s} {r['eta_d']*100:5.1f} %   {pd:5.1f} mW {10*np.log10(pd):5.1f} dBm  {driver_mw(pd):5.0f} mW {driver_mw(pd)/3.0:3.0f} mA  "
               f"{over:5.0f} mW   " + "  ".join(f"  {system(r, e)[2]*100:6.1f}  " for _, e in cells) + f"  {system(r, 0.85)[2]*100:5.1f}     {need*100:5.1f} %{flag}")
@@ -114,25 +115,25 @@ if __name__ == "__main__":
     over = overhead_at_drive_mw(ref["p_drive"] * 1e3)
     print(f"\n2. Design point: typical part, 8.28 V, board 25 C, quiescent current {I_DQ*1e3:.0f} mA: drive {ref['p_drive']*1e3:.1f} mW, "
           f"gain {ref['gain_db']:.1f} dB, driver {driver_mw(ref['p_drive']*1e3):.0f} mW, overhead {over:.0f} mW; "
-          f"break-even for 50 %: eta_d x eta_vrm >= {P_C*1e3/(P*1e3/0.5 - over)*100:.1f} %")
+          f"break-even for 50 %: eta_d x eta_vrm >= {P_C*1e3/(P*1e3/SYS3_MIN - over)*100:.1f} %")
     print("  Battery-to-RF efficiency [%] at that drive (rows: final drain efficiency; columns: VRM efficiency)")
     print("    eta_d  " + "  ".join(f"{v*100:5.1f}% " for v in vrm))
     for ec in (0.65, 0.70, 0.73, ref["eta_d"], 0.78):
         print(f"    {ec*100:4.1f}%  " + "  ".join(f"{P*1e3/(P_C*1e3/(ec*v) + over)*100:6.1f} " for v in vrm))
     print("  Required final drain efficiency for 50 % overall: "
-          + ", ".join(f"{P_C*1e3/(v*(P*1e3/0.5 - over))*100:.1f} % (VRM {v*100:.0f} %)" for v in vrm))
+          + ", ".join(f"{P_C*1e3/(v*(P*1e3/SYS3_MIN - over))*100:.1f} % (VRM {v*100:.0f} %)" for v in vrm))
     fin = P_C * 1e3 / (0.68 * 0.882)
     print(f"  Class B fallback (3f not tuned, 68 % drain efficiency), VRM 88.2 %: {P*1e3/(fin + over)*100:.1f} %")
     print("\n3. Sensitivity of the overhead to the drive the final needs:")
     for pd in (20, 25, 30, 35, 40, 50, 60):
         oo = overhead_at_drive_mw(pd)
         print(f"  drive {pd} mW ({10*np.log10(pd):.1f} dBm, gain {10*np.log10(P_C*1e3/pd):.1f} dB): driver {driver_mw(pd):.0f} mW ({driver_mw(pd)/3.0:.0f} mA), "
-              f"overhead {oo:.0f} mW, break-even eta_d x eta_vrm {P_C*1e3/(P*1e3/0.5-oo)*100:.1f} %")
+              f"overhead {oo:.0f} mW, break-even eta_d x eta_vrm {P_C*1e3/(P*1e3/SYS3_MIN-oo)*100:.1f} %")
     net = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "results", "output_network_printed.json")))
     print(f"\n4. With the output network as computed (results/output_network_printed.json: loss {net['loss_db']:.3f} dB instead of the "
           f"{LOSS_DB} dB allowance), same drain efficiency and drive as the design point:")
     print("  battery-to-RF " + ", ".join(f"{P*1e3/(P*1e3*10**(net['loss_db']/10)/(ref['eta_d']*e) + over)*100:.1f} % at a {v:.1f} V cell" for v, e in cells))
-    eta_be = P_C * 1e3 / (ETA_VRM_READ[3.7] * (P * 1e3 / 0.5 - over))
+    eta_be = P_C * 1e3 / (ETA_VRM_READ[3.7] * (P * 1e3 / SYS3_MIN - over))
     print(f"\nBreak-even drain efficiency at the design point (VRM {ETA_VRM_READ[3.7]*100:.1f} % at the nominal 3.7 V cell, drive {ref['p_drive']*1e3:.1f} mW): {eta_be*100:.2f} % "
           "for 50 % battery-to-RF; output_network_printed.py holds every channel at or above it (results/efficiency_budget.json)")
     json.dump(dict(eta_d_break_even=float(eta_be), eta_vrm=ETA_VRM_READ[3.7], drive_mw=float(ref["p_drive"] * 1e3), overhead_mw=float(over), loss_allowance_db=LOSS_DB),

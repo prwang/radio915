@@ -28,8 +28,8 @@ inductance L_DIE (die metal and bumps: the port sheets lie in the plane of the l
 drain branch carries L_DIE - L_S_DIE and its common source branch L_S_DIE, so the drain loop keeps L_DIE (quantities_j, as before) and the gate loop
 gets L_S_DIE with the drain current through it. In input_stage.py the whole L_S acts as the resistance r_ls; here that resistance comes from L_S_DIE and
 from the field's mutual term, and the reactance of the source path, which input_stage.py leaves out, is counted in the gate loop.
-The drive condition of the field step (lengths.py) keeps drain_hb's own drive model (whole L_S, the assumed 0.3 dB match loss, the 470 ohm feed): it is
-the design program's condition; the input stage is judged on the field by input_j.
+drain_hb's own drive figure (whole L_S, the assumed 0.3 dB match loss, the 470 ohm feed) is reported only; the drive that is judged is the field's:
+input_j's drive margin against the GRF2013's OP1dB, and battery_to_rf's overhead at the drive input_j gives for the balance's gate charge and drain current.
 
 Quantities:
   stage 05     two_port: ABCD from P1 to P2 with every other port terminated as above (G by z_gate, RF_OUT by 50 ohm); then quantities_j, metrics,
@@ -39,6 +39,7 @@ Quantities:
                |Gamma| against 50 ohm at RF_OUT; match loss = P_in / (P_gate + P_R_BIAS), P_gate the power into the gate's effective load
                Z_die + beta Z(G, P1) (R_G and the resistance of the source inductance, as input_stage.py counts them); drive = P_in for the gate current
                w q1 of the case; margin = input_stage.op1 at the case's quiescent current minus the drive [dB].
+  efficiency   battery_to_rf: SYS-3 of a drain_hb operating point, its overhead at the drive input_j gives for the point's gate charge and drain current.
   stability    stability_j: the die's small-signal model at a bias point (g_m, g_ds; C_GS, C_GD, C_DS from the datasheet at V_PA; R_G, L_S_DIE,
                L_DIE - L_S_DIE) placed at G and P1; the two-port from RF_OUT to P2 with every other port terminated; Rollett's K and Edwards-Sinsky mu
                (mu > 1: unconditionally stable for any passive source at RF_OUT and load at P2), and its input reflection S11. Judged in the stage's own
@@ -61,6 +62,7 @@ jax.config.update("jax_enable_x64", True)
 import output_network_printed as net
 import input_stage as inp
 import drain_hb as hb
+import efficiency_budget as eb
 import epc2038_iv as iv
 from epc2038_sizing import R_L, C_OUT, L_DIE, L_BOARD, V_PA_NOM
 PORTS = g.PORTS                                                      # P1, P2, G, RF_OUT, the parts, the feeds
@@ -239,14 +241,24 @@ def input_j(z, f, zc, c_in, q1, i1):
     return jnp.abs((zin - 50) / (zin + 50)), zin, 10 * jnp.log10(p_in / (p_gate + p_rb)), p_in * (w * q1) ** 2 / ig ** 2, ig
 
 
+def battery_to_rf(z, f, zc, p_dc, p_load, q1, amp, p_ls):
+    """Battery-to-RF efficiency (PRD 00, SYS-3) of a drain_hb operating point at f [Hz] (its DC power, load power, gate charge q1, gate swing amp and
+    P_LS) with the drive the field's input network takes for that gate charge and drain current (input_j): load power over the drain's DC power
+    through the VRM read at 3.7 V plus the overhead of efficiency_budget.py at that drive. Returns the efficiency and the drive [W]. JAX."""
+    w = 2 * jnp.pi * f
+    drive = input_j(z, f, zc, q1 / amp, q1, 2 * p_ls / (w * w * hb.L_S * q1))[3]
+    return p_load / (p_dc / hb.ETA_VRM + eb.overhead_at_drive_mw(drive * 1e3) * 1e-3), drive
+
+
 def input_rows(z_at, zc_at):
-    """Acceptance rows of the input stage; z_at(f), zc_at(f) give the 21-port and its terminations. |Gamma| and match loss on the three channels with the
-    design point's case (as input_stage.py), the drive margin at F0 for the first and the last case (input_stage.I_DRV_MA). name -> (value, limit, kind)."""
+    """Acceptance rows of the input stage; z_at(f), zc_at(f) give the 21-port and its terminations. |Gamma| (a condition: the GRF2013's data are into
+    50 ohm, no load pull) and match loss (information) on the three channels with the design point's case (as input_stage.py), the drive margin at F0
+    for the first and the last case (input_stage.I_DRV_MA). name -> (value, limit, kind)."""
     rows = {}
     for c in CHANNELS:
         gm, zin, loss, _, _ = input_j(z_at(c), c, zc_at(c), **CASES[0][1])
         rows[f"|Gamma| at RF_OUT, {c / 1e6:.0f} MHz"] = (float(gm), inp.GAMMA_MAX, "max")
-        rows[f"match loss, {c / 1e6:.0f} MHz"] = (float(loss), inp.LOSS_LIMIT_DB, "max")
+        rows[f"match loss, {c / 1e6:.0f} MHz"] = (float(loss), inp.LOSS_LIMIT_DB, "info")
     for (label, cs), i_ma in zip((CASES[0], CASES[-1]), inp.I_DRV_MA):
         drive = float(input_j(z_at(F0), F0, zc_at(F0), **cs)[3])
         rows[f"drive margin, {label} ({i_ma:.0f} mA)"] = (inp.op1(i_ma) - 10 * math.log10(drive * 1e3), 0.0, "min")

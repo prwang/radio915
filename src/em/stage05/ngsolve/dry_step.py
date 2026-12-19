@@ -5,7 +5,9 @@ run's 21-port Z and its adjoint gradient dZ/dp at the 21 frequencies ("solution 
 21-port Z of the mesh built and adapted at its step ("solution at the step"). The step is planned from the second: the stored design now (the trims
 the run adopted, lengths.START, and the stored capacitors, lengths.C_START), with the gradient of the first, one step old (the field step makes it
 anew at its start point). Checks before the plan: the run's start Z against results/final_stage_Y.npz when that file is the run's start point,
-and the run's step against the stored trims.
+and the run's step against the stored trims. An unknown the stored run did not have (the T1 fold, d1_mm) has no stored gradient: it is taken with the
+circuit model's dZ, none (T1 keeps its length; the coupling of the closer legs is not in it), so the dry run uses the fold for the room it makes for the
+gate trace in the width of both stages, and the field step computes its gradient.
 Writes nothing but its report (stdout). Run: timeout 45 nice -n 19 ~/opt/ngsolve-venv/bin/python dry_step.py /path/to/src/em
 """
 import json, os, sqlite3, sys, time
@@ -15,6 +17,7 @@ import lengths as L
 from network import HERE
 
 nw = L.nw
+RUN_NAMES = ["lH_mm", "l1_mm", "l2_mm", "l3_mm", "l4_mm", "hF_mm", "h2_mm", "h3_mm", "hD_mm", "lg_mm"]     # the unknowns of the stored run, in its order
 
 
 def stored(em_dir):
@@ -31,26 +34,27 @@ def stored(em_dir):
 if __name__ == "__main__":
     t0 = time.time()
     run, z0, dz, z1 = stored(sys.argv[1])
-    assert z0.shape == z1.shape == (len(L.FREQ), len(nw.PORTS), len(nw.PORTS)) and dz.shape[1] == L.N, "the stored run is not of this model"
+    new = [n for n in L.NAMES if n not in RUN_NAMES]
+    assert z0.shape == z1.shape == (len(L.FREQ), len(nw.PORTS), len(nw.PORTS)) and dz.shape[1] == len(RUN_NAMES), "the stored run is not of this model"
+    dz = np.concatenate([dz, np.zeros((dz.shape[0], len(new)) + dz.shape[2:], dz.dtype)], axis=1)       # unknowns the run had not: the circuit model's dZ
+    print("Unknowns without a stored gradient, taken as the circuit model sees them (no change of Z): " + ", ".join(L.NAMES[n] for n in new))
     y = np.load(os.path.join(HERE, "results/final_stage_Y.npz"))
     zy = np.array([np.linalg.inv(y["Y"][int(np.argmin(np.abs(y["f"] - f * 1e9)))]) for f in L.FREQ])
     res = json.load(open(os.path.join(HERE, "results/lengths.json")))
     print(f"Lengths run {run}: start Z against results/final_stage_Y.npz, largest relative difference {np.abs(zy - z0).max() / np.abs(z0).max():.1e}; "
           f"the run's step against the stored trims, largest difference "
-          f"{max(abs(res['point_mm'][n] - v) for n, v in zip(L.NAMES.values(), L.START)):.1e} mm")
+          f"{max(abs(res['point_mm'][L.NAMES[n]] - v) for n, v in zip(L.NAMES, L.START) if n in RUN_NAMES):.1e} mm")
     lo, hi, why = L.ranges()
     print("Ranges of the lengths (mm): " + ", ".join(f"{n} {a:+.3f}..{b:+.3f}" for n, a, b in zip(L.NAMES.values(), lo, hi)))
     print("Capacitors (pF): " + ", ".join(f"{n} {c:g} ({a:g} to {b:g})" for n, c, a, b in zip(L.CAPS, L.C_START, L.C_LO, L.C_HI)))
-    xu, xc, xs, log = L.plan(z1, dz, lo, hi)
+    xc, xs, log = L.plan(z1, dz, lo, hi)
     lin = lambda x: np.asarray(L.lin(jnp.asarray(z1), jnp.asarray(dz), jnp.asarray(x[:L.N])))
     cap = lambda x: np.asarray(L.caps(jnp.asarray(x)))
-    print("\nStep without bounds (lengths inside +-2 mm, capacitors continuous): " + L.steps_line(xu))
-    print("Step inside the ranges, capacitors continuous: " + L.steps_line(xc))
+    print("\nStep inside the ranges, capacitors continuous: " + L.steps_line(xc))
     print("Standard capacitors, one at a time: " + "; ".join(f"{n} {a:.3f} -> {b:g} pF" for n, a, b in log))
     print("Step: " + L.steps_line(xs))
     _, bad, size, fits = L.geometry(xs[:L.N])
     print(f"Layout at the step: {'no clearance violation' if not bad else 'VIOLATION'}, stage 05 {size[0][0]:.2f} x {size[0][1]:.2f} mm, both stages "
           f"{size[1][0]:.2f} x {size[1][1]:.2f} mm")
-    L.report([("stored design (field)", z1, L.C_START), ("step, predicted", lin(xs), cap(xs)), ("capacitors continuous, predicted", lin(xc), cap(xc)),
-              ("without bounds, predicted", lin(xu), cap(xu))])
+    L.report([("stored design (field)", z1, L.C_START), ("step, predicted", lin(xs), cap(xs)), ("capacitors continuous, predicted", lin(xc), cap(xc))])
     print(f"\nWhole run {time.time() - t0:.0f} s")

@@ -42,10 +42,9 @@ if __name__ == "__main__":
     rows = L.efficiency_rows(zs)
     L.input_table(zs)
     viol = [L.violation(q, c)[0] for _, q, c in zs]
-    lossv = [L.met(q, c)["loss"][0] for _, q, c in zs]
     vg = L.violation(zp, cs)[1]
     adopted = L.adopt((viol[0], rows[0]["cell_mw"]), (viol[2], rows[2]["cell_mw"]))
-    print("violation: start %.3f, predicted %.3f, rebuilt %.3f; loss at 915 MHz %.4f, %.4f, %.4f dB" % tuple(viol + lossv))
+    print("violation: start %.3f, predicted %.3f, rebuilt %.3f" % tuple(viol))
     print("   predicted, by group (those not met): " + (", ".join(f"{k} {v:.3f}" for k, v in vg.items() if v > 0) or "none"))
     print(f"capacitors on stocked values: {stocked}; first fixed the nearest to its stock: {first}; lengths re-optimised: {moved}; "
           f"layout: {'no clearance violation' if not bad else 'VIOLATION'}, inside the outlines: {fits}; adopted: {adopted}")

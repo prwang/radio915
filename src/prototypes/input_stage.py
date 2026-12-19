@@ -24,7 +24,9 @@ Model (JAX, double precision; gradients and Jacobians by automatic differentiati
   parts     0402 C0G: ESL 0.45 nH, ESR 0.12 ohm at 1 GHz rising as sqrt(f); ground via pair 0.28 nH (the estimates of
             output_network_printed.py, not vendor data). 0402 resistor: ideal.
 Optimiser: SLSQP from the start point below, narrow bounds, minimise the network loss averaged over 902/915/928 MHz with the reflection
-at the GRF2013 output <= GAMMA_MAX at the three frequencies (nominal values, src/CLAUDE.md rule 4). Capacitors continuous first, then
+at the GRF2013 output <= GAMMA_MAX at the three frequencies (nominal values, src/CLAUDE.md rule 4; GAMMA_MAX because the GRF2013's data are into 50 ohm
+only, with no load pull). Conditions of the result: |Gamma|, the GRF2013's stability with B as its load, clearances, the outline and the drive margin
+against OP1dB at the design point and hot; the match loss is reported against the 0.3 dB that drain_hb.py's drive figure assumes, not judged. Capacitors continuous first, then
 fixed to E24 one at a time, nearest first, everything else re-optimised. In B the placement is part of the same optimisation: the position
 of the GRF2013, the two bars of L_D (its height follows from its length), the offsets of C_IN and R_EN are continuous variables; the gaps
 between the parts that can approach each other are conditions, and so is the outline of both stages together (input stage and the
@@ -75,8 +77,10 @@ ESL, ESR_1G, L_VIAS = 0.45e-9, 0.12, 0.28e-9
 ROUGH = 1.2
 R_BIAS = 470.0
 Z_REF = 50.0
-GAMMA_MAX = 0.10                 # reflection at the GRF2013 output against 50 ohm (return loss 20 dB): the load its data are taken into
-LOSS_LIMIT_DB = 0.3              # IN_MATCH_LOSS_DB of final_stage_drive.py: what the drive figures of PRD 04/05 assume
+GAMMA_MAX = 0.10                 # reflection at the GRF2013 output against 50 ohm (return loss 20 dB). A condition kept for missing data: the GRF2013's
+#                                  gain, OP1dB and stability are measured into 50 ohm only and there is no load-pull data, so its load stays near 50 ohm
+LOSS_LIMIT_DB = 0.3              # IN_MATCH_LOSS_DB of drain_hb.py, the match loss its drive figure assumes: the match loss is reported against it (information);
+#                                  the driver is judged by its drive margin against OP1dB
 LIMIT_S = 30.0                   # optimiser budget of the whole run (the field solutions and the drawing take the rest of the 45 s)
 BUDGET = {"left": LIMIT_S, "calls": 0}
 E24 = [10, 11, 12, 13, 15, 16, 18, 20, 22, 24, 27, 30, 33, 36, 39, 43, 47, 51, 56, 62, 68, 75, 82, 91, 100]
@@ -776,7 +780,7 @@ if __name__ == "__main__":
     print(f"Gate load at the design point (results/final_stage_drive.json): R_G part {g['r_g']:.2f} ohm + source-inductance part {g['r_ls']:.2f} ohm "
           f"= {g['r_g']+g['r_ls']:.2f} ohm, in series with {g['c_in']*1e12:.2f} pF ({-1/(2*math.pi*F0*g['c_in']):.1f}j ohm); swing +/-{g['amp']:.2f} V; "
           f"470 ohm feed to VG_FINAL at the gate node")
-    print(f"Conditions: |Gamma| <= {GAMMA_MAX} against 50 ohm at the GRF2013 output at 902/915/928 MHz; match loss <= {LOSS_LIMIT_DB} dB (the drive figures assume it)")
+    print(f"Conditions: |Gamma| <= {GAMMA_MAX} against 50 ohm at the GRF2013 output at 902/915/928 MHz (its data are into 50 ohm, no load pull); the match loss is reported")
 
     # ---------------- structure B
     t0 = time.time()
@@ -945,8 +949,8 @@ if __name__ == "__main__":
 
     # ---------------- verdict
     loss_b = max(r[4] for r in rows_b)
+    print(f"\nInformation: B match loss {loss_b:.3f} dB over the band (drain_hb.py's drive figure assumes {LOSS_LIMIT_DB} dB)")
     conds = [("B meets |Gamma| <= %.2f over 902-928 MHz with E24 capacitors" % GAMMA_MAX, ok_b),
-             (f"B match loss {loss_b:.3f} dB <= {LOSS_LIMIT_DB} dB over the band", loss_b <= LOSS_LIMIT_DB),
              ("GRF2013 stable with B as its load at 15-70 mA (|Gamma_in| < 1, 10 MHz-10 GHz)", stable_b),
              ("no clearance violation", not bad),
              (f"both stages inside {OUTLINE:.0f} x {OUTLINE:.0f} mm", fits),

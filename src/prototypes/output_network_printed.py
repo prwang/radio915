@@ -44,13 +44,13 @@ loss, the 2f short and the 3f open count by what they cost in power from the cel
 Conditions: the harmonic mask at the load, <= -40 dBc (2f), -70 dBc (3f..6f) and -55 dBc (7f), on all three channels: with the assumed harmonic
 currents of LIMITS at 0.8, 1.0 and 1.2 times the loops' stray capacitance, and with the harmonic currents of the balance itself (typical part,
 design point, stray capacitance as computed); stage <= 12 x 12 mm; each loop at least 3 trace widths + 0.7 mm on a side, so that it has an opening.
-Guard rails, the acceptance values of PRD 05: reflection at the die against R_L <= 0.10 on all three channels (05-4), |Z(2f)| <= 0.1 R_L and
-|Z(3f)| >= 3 R_L at 915 MHz (05-5). One guard rail is tighter, because the efficiency optimum needs it: the load was sized so that the RDS(on)-
-maximum part reaches +28.0 dBm at the lowest V_PA (epc2038_sizing.py), and the typical part's optimum spends that headroom on a higher load
-resistance; so for the RDS(on)-maximum part of drain_hb.CORNERS (the "R and I" reading, which needs the larger gate swing of the two) at the
-lowest V_PA and a 60 C board, on each channel, the peak gate voltage for +28.0 dBm stays inside the datasheet's 6 V rating. Two more: the drive the final needs at the design point stays at or below DRIVE_MAX_MW (25.31, 24.90, 26.34 mW) on each channel (the driver has little margin
-against its compression point); and the drain efficiency at the design point is at least the break-even of the efficiency budget on each channel
-(results/efficiency_budget.json). The run reports which conditions are active at the optimum.
+The gate rating: the load was sized so that the RDS(on)-maximum part reaches +28.0 dBm at the lowest V_PA (epc2038_sizing.py), and the typical part's
+optimum spends that headroom on a higher load resistance; so for the RDS(on)-maximum part of drain_hb.CORNERS (the "R and I" reading, which needs the
+larger gate swing of the two) at the lowest V_PA and a 60 C board, on each channel, +28.0 dBm is reached with the peak gate voltage inside the
+datasheet's 6 V rating. Battery-to-RF efficiency at least SYS-3 (efficiency_budget.SYS3_MIN, PRD 00) on each channel: +28.0 dBm over the power from the
+cell of the objective (drain_hb.py: the drain's DC power through the VRM read at 3.7 V, the overhead of efficiency_budget.py at the drive drain_hb
+computes). The run reports which conditions are active at the optimum. Reported, not conditions (PRD 05): reflection at the die against R_L (05-4),
+|Z(2f)| and |Z(3f)| (05-5), the network loss, the drain efficiency against the break-even of the budget, the drive against DRIVE_MAX_MW.
 
 The mask is a design goal at nominal values (src/CLAUDE.md rule 4). The unit-to-unit spread is computed and reported at the
 end as information for the first samples; it is not a constraint. The stray-capacitance cases are kept because the owner
@@ -80,7 +80,7 @@ from shapely.ops import unary_union
 import meander_inductor as mi
 import microstrip as ms
 import drain_hb as hb
-from efficiency_budget import P_DRIVER_MAX_3V_MW
+from efficiency_budget import P_DRIVER_MAX_3V_MW, SYS3_MIN
 from epc2038_sizing import R_L, C_OUT, L_PKG, LOSS_DB, V_PA_MIN, P_ANT_MIN
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "")
@@ -98,7 +98,7 @@ ESL, ESR_1G, L_VIAS, L_COLD, STUB_W = 0.45e-9, 0.12, 0.28e-9, 0.40e-9, 0.4e-3
 # 30 dB when the output power is measured as an average; the owner holds 2f at -40 dBc (19 December 2026), 10 dB inside the 30 dB case.
 LIMITS = [(2, 0.424, -40.0), (3, 0.1, -70.0), (4, 0.085, -70.0), (5, 0.1, -70.0), (6, 0.036, -70.0), (7, 0.1, -55.0)]
 MASK = {k: lim for k, r, lim in LIMITS}
-G_MAX, Z2_MAX, Z3_MIN = 0.10, 0.1, 3.0                            # guard rails, PRD 05 05-4 and 05-5: reflection at the die against R_L; |Z(2f)| / R_L at most; |Z(3f)| / R_L at least
+G_MAX, Z2_MAX, Z3_MIN = 0.10, 0.1, 3.0                            # reported against PRD 05 05-4 and 05-5 (information): reflection at the die against R_L; |Z(2f)| / R_L; |Z(3f)| / R_L
 # Layout constants [mm]
 MIN = 0.1524                                                      # process minimum width and gap (6 mil)
 CH_X, VIA_Y, VIA_Y2 = 0.97, 0.90, 1.40                               # CH branch on the drain pad; rows of source vias (the second on the -y side, where CH returns)
@@ -280,7 +280,7 @@ def unit_samples(x):
     return t.at[:, 10:15].set(0.05e-3 * _U[:, 8:13])
 
 
-def margins_fn(x, cal, extra, drive_max):
+def margins_fn(x, cal, extra):
     """All conditions as margins (>= 0 when met). One batched evaluation: three stray-capacitance scales, and the 16 capacitor
     tolerance corners if asked for."""
     lims = jnp.array([lim for k, r, lim in LIMITS])
@@ -288,14 +288,12 @@ def margins_fn(x, cal, extra, drive_max):
     if UNIT_SPREAD:
         t = jnp.concatenate([t, unit_samples(x)])
     res, hd, loss = jax.vmap(evaluate, in_axes=(None, None, None, 0))(x, cal, KL0, t)
-    nom = C_SCALES.index(1.0)
-    cls = jnp.stack([(G_MAX - res[nom, 0]) * 10, (G_MAX - res[nom, 3]) * 10, (G_MAX - res[nom, 4]) * 10, (Z2_MAX - res[nom, 1]) * 10, (1 / Z3_MIN - res[nom, 2]) * 10])
     lf, ls2, ls3, wf, w2, w3 = x[8], x[9], x[10], x[13], x[14], x[15]
     room = jnp.stack([loop_side_mm(l_, w_, cal[i]) - (3 * w_ + T_GAP + 0.40) for i, (l_, w_) in enumerate(((lf, wf), (ls2, w2), (ls3, w3)))])   # a loop needs an opening
     both = design_and_sizing(x, cal)                                   # one balance for both sets: one graph to compile
     op, rail = (jax.tree_util.tree_map(lambda a: a[:3], both), jax.tree_util.tree_map(lambda a: a[3:], both))
-    parts = [cls, ((lims - extra - hd[:3]) / 10).ravel(), (OUTLINE_DESIGN - extent(x, cal)) / 2, room, 1e3 * jnp.log10(rail["p_load"] / P_ANT_MIN),
-             ((lims - extra - op["hd"]) / 10).ravel(), 100 * jnp.log10(drive_max / op["drive"]), (op["eta_d"] - ETA_D_MIN) * 100]
+    parts = [((lims - extra - hd[:3]) / 10).ravel(), (OUTLINE_DESIGN - extent(x, cal)) / 2, room, 1e3 * jnp.log10(rail["p_load"] / P_ANT_MIN),
+             ((lims - extra - op["hd"]) / 10).ravel(), (op["p_load"] * 1e3 / op["cell_mw"] - SYS3_MIN) * 100]
     if UNIT_SPREAD:
         parts.append(((lims - hd[3:]) / 10).ravel())
     return jnp.concatenate(parts), jnp.maximum(rail["residual"].max(), op["residual"].max())
@@ -306,19 +304,16 @@ def margins_fn(x, cal, extra, drive_max):
 # guard rail, on each channel the peak gate voltage that gives +28.0 dBm stays inside the datasheet's 6 V rating. It is computed as: with the gate swung
 # up to 6 V peak, the power at the load is at least +28.0 dBm (the same condition, and a balance that has a solution at every trial point).
 SIZING_CASES = [(name, dev, cs) for name, (dev, cs) in hb.CORNERS.items() if "gm_scale" in dev]       # the "R and I" reading: it needs the larger gate swing of the two (both are reported)
-COND_NAMES = (["reflection 915 MHz", "reflection 902 MHz", "reflection 928 MHz", "|Z(2f)|", "|Z(3f)|"] + [f"{k}f, stray x {sc}" for sc in C_SCALES for k, r, lim in LIMITS]
+COND_NAMES = ([f"{k}f, stray x {sc}" for sc in C_SCALES for k, r, lim in LIMITS]
               + ["outline width", "outline height"] + [f"{k} opening" for k in ("LF", "L2", "L3")]
               + [f"+28.0 dBm at 6 V peak gate, RDS(on) max {name[name.index('(', 12) + 1:-1]}, {V_PA_MIN:.2f} V 60 C, {fc/1e6:.0f} MHz" for name, dev, cs in SIZING_CASES for fc in CHANNELS]
               + [f"{k}f from the harmonic balance, {fc/1e6:.0f} MHz" for fc in CHANNELS for k, r, lim in LIMITS]
-              + [f"drive, 8.28 V 25 C, {fc/1e6:.0f} MHz" for fc in CHANNELS]
-              + [f"drain efficiency floor, {fc/1e6:.0f} MHz" for fc in CHANNELS])
-# The driver (GRF2013) has little margin against its compression point: the drive the final needs at the design point (typical part, 8.28 V, 25 C board,
-# at the gate through the input match loss) stays at or below DRIVE_MAX_MW on each channel (915, 902, 928 MHz): the drive the stage needed when the owner
-# set this limit (19 December 2026), computed by drain_hb.py. The drain efficiency of the typical part at the design point stays at or above the
-# break-even of the efficiency budget on each channel.
+              + [f"battery-to-RF (SYS-3), {fc/1e6:.0f} MHz" for fc in CHANNELS])
+# Information, not conditions: the drive the final needs at the design point (typical part, 8.28 V, 25 C board, drain_hb.py: at the gate through the
+# assumed 0.3 dB input match loss) against DRIVE_MAX_MW (915, 902, 928 MHz), and the drain efficiency against the break-even of the efficiency budget.
+# The driver's real margin is the field's (src/em/stage05/ngsolve/network.input_j against input_stage.op1), and the efficiency is judged as SYS-3.
 ETA_D_MIN = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "results", "efficiency_budget.json")))["eta_d_break_even"]
 DRIVE_MAX_MW = (25.3131, 24.9014, 26.3357)
-DRIVE = {"max": jnp.asarray(DRIVE_MAX_MW) * 1e-3}
 _HB_P = {k: jnp.stack([hb.params(f0=fc)[k] for fc in CHANNELS]) for k in hb.params()}         # design point on the three channels
 _RAIL_P = {k: jnp.stack([hb.params(f0=fc, v_pa=V_PA_MIN, t_board=60.0, dev=dev, c_scale=cs, vgs_peak=hb.V_GS_LIMIT)[k] for name, dev, cs in SIZING_CASES for fc in CHANNELS])
            for k in hb.params()}
@@ -344,7 +339,7 @@ def cell_fn(x, cal):
     return jnp.mean(r["cell_mw"]), r["residual"].max()
 
 
-_mj = jax.jit(lambda x, cal, extra, dmax: (margins_fn(x, cal, extra, dmax), jax.jacfwd(margins_fn, has_aux=True)(x, cal, extra, dmax)[0]))     # conditions and their exact Jacobian
+_mj = jax.jit(lambda x, cal, extra: (margins_fn(x, cal, extra), jax.jacfwd(margins_fn, has_aux=True)(x, cal, extra)[0]))     # conditions and their exact Jacobian
 _lg = jax.jit(jax.value_and_grad(cell_fn, has_aux=True))                                                # power from the cell and its exact gradient
 _operating = jax.jit(operating)
 _MEMO = {}
@@ -356,7 +351,7 @@ def _both(kind, x, extra=0.0):
         if len(_MEMO) > 64:
             _MEMO.clear()
         xs = jnp.asarray(x, float)
-        (v, res), g = _mj(xs, CAL["v"], float(extra), DRIVE["max"]) if kind == "m" else _lg(xs, CAL["v"])
+        (v, res), g = _mj(xs, CAL["v"], float(extra)) if kind == "m" else _lg(xs, CAL["v"])
         if not float(res) < hb.TOL_A:                                # no silent fallback: an unconverged balance stops the run
             sys.exit(f"harmonic balance not converged at {np.asarray(x).round(4).tolist()}: residual {float(res):.1e} A")
         _MEMO[key] = (np.asarray(v), np.asarray(g))
@@ -767,8 +762,8 @@ def report(x, label):
     ext = extent(xs, CAL["v"])
     print(f"  {label}")
     print("    " + ", ".join(f"{n} {val:.3f}" if n[0] == "w" else f"{n} {val:.2f}" for n, val in zip(NAMES, x)))
-    print(f"    loss {float(jnp.mean(loss)):.3f} dB (band average); reflection at the die {float(res[0]):.3f} (guard rail {G_MAX}); |Z(2f)| {float(res[1])*R_L:.1f} ohm (at most {Z2_MAX*R_L:.1f}); "
-          f"|Z(3f)| {R_L/float(res[2]):.0f} ohm (at least {Z3_MIN*R_L:.0f}); outline model {float(ext[0]):.2f} x {float(ext[1]):.2f} mm")
+    print(f"    information: loss {float(jnp.mean(loss)):.3f} dB (band average); reflection at the die {float(res[0]):.3f} (05-4: {G_MAX}); |Z(2f)| {float(res[1])*R_L:.1f} ohm "
+          f"(05-5: {Z2_MAX*R_L:.1f}); |Z(3f)| {R_L/float(res[2]):.0f} ohm (05-5: {Z3_MIN*R_L:.0f}); outline model {float(ext[0]):.2f} x {float(ext[1]):.2f} mm")
     for sc in C_SCALES:
         print(f"    harmonics 2f..7f with stray capacitance x {sc}: " + " ".join(f"{h:6.1f}" for h in harmonics(x, sc)) + " dBc   (limits " + " ".join(f"{lim:.0f}" for k, r, lim in LIMITS) + ")")
     v_, rs = dict(zip(NAMES, x)), []
@@ -859,7 +854,7 @@ if __name__ == "__main__":
     t0 = time.time()
     xj, cal0 = jnp.asarray(x, float), CAL["v"]                       # compile the models in threads while the loops are field-solved (the values here are discarded)
     with ThreadPoolExecutor(6) as pool:
-        jobs = [pool.submit(f, *a) for f, a in ((_mj, (xj, cal0, 0.0, DRIVE["max"])), (_lg, (xj, cal0)), (_operating, (xj, cal0)), (_evaluate, (xj, cal0, KL0, TOL0)),
+        jobs = [pool.submit(f, *a) for f, a in ((_mj, (xj, cal0, 0.0)), (_lg, (xj, cal0)), (_operating, (xj, cal0)), (_evaluate, (xj, cal0, KL0, TOL0)),
                                                  (_evaluate_tol, (xj, cal0, KL0, jnp.tile(TOL0, (2000, 1)))),
                                                  (hb.point, (jnp.ones(7, complex), jnp.ones(7), hb.params(), hb.U0)))]
         geo, sol = field_solutions(x)
@@ -868,8 +863,8 @@ if __name__ == "__main__":
             j.result()
     print(f"Loops field-solved and models compiled in {time.time()-t0:.1f} s (automatic differentiation: exact gradient of the power from the cell through the "
           f"harmonic balance, exact Jacobian of {len(COND_NAMES)} conditions).")
-    print("Drive limit (typical part, 8.28 V, 25 C; 915, 902, 928 MHz): "
-          + ", ".join(f"{float(q)*1e3:.2f}" for q in DRIVE["max"]) + f" mW. Drain efficiency floor {ETA_D_MIN*100:.2f} % on every channel (efficiency_budget.py).")
+    print(f"Battery-to-RF at least {SYS3_MIN*100:.0f} % (SYS-3) on every channel. Information: drive against DRIVE_MAX_MW "
+          + ", ".join(f"{q:.2f}" for q in DRIVE_MAX_MW) + f" mW, drain efficiency against the break-even {ETA_D_MIN*100:.2f} % (efficiency_budget.py).")
     print(f"Optimiser budget for the whole run: {LIMIT_S:.0f} s.")
     hist, allv = [], list(range(len(NAMES)))
     for it in range(1, 7):
@@ -903,16 +898,16 @@ if __name__ == "__main__":
     m = margins(x)
     ok = bool(m.min() > -0.004)
     print(f"    all conditions met: {ok}")
-    active = [(n, float(q)) for n, q in zip(COND_NAMES, m) if q < (0.5 if n.startswith(("+28.0 dBm", "drive")) else 0.005)]
-    print("    active conditions (margin below 0.005: 0.05 dB on a harmonic, 0.0005 of reflection, 0.01 mm of outline, 0.005 point of efficiency; 0.005 dB of load power at 6 V peak gate or of drive): "
+    active = [(n, float(q)) for n, q in zip(COND_NAMES, m) if q < (0.5 if n.startswith("+28.0 dBm") else 0.005)]
+    print("    active conditions (margin below 0.005: 0.05 dB on a harmonic, 0.01 mm of outline, 0.005 point of battery-to-RF; 0.005 dB of load power at 6 V peak gate): "
           + (", ".join(f"{n} {q:+.4f}" for n, q in active) or "none"))
     eff = efficiency(x)
     print_efficiency(eff, "Final design")
     cor = corners(x)
     hot = [q["drive_mw"] for q in cor if q["case"] == "typical part" and q["t_board"] == 60.0]
-    print("  drive against its limit, dB (915, 902, 928 MHz): " + ", ".join(f"{10*np.log10(b/a):+.3f}" for a, b in zip(DRIVE_MAX_MW, [q["drive_mw"] for q in eff]))
+    print("  information: drain_hb's drive against DRIVE_MAX_MW, dB (915, 902, 928 MHz): " + ", ".join(f"{10*np.log10(b/a):+.3f}" for a, b in zip(DRIVE_MAX_MW, [q["drive_mw"] for q in eff]))
           + f"; drive at {V_PA_MIN:.2f} V 60 C (reported) " + ", ".join(f"{q:.1f}" for q in hot) + " mW"
-          + f"; drain efficiency above the {ETA_D_MIN*100:.2f} % floor: " + ", ".join(f"{q['channel_mhz']:.0f} MHz {(q['eta_d'] - ETA_D_MIN)*100:+.2f} points" for q in eff))
+          + f"; drain efficiency against the {ETA_D_MIN*100:.2f} % break-even: " + ", ".join(f"{q['channel_mhz']:.0f} MHz {(q['eta_d'] - ETA_D_MIN)*100:+.2f} points" for q in eff))
     print_corners(cor, "Final design")
 
     vd, (st, touch, paths) = drawn(dict(zip(NAMES, x)), {k: q[0] for k, q in geo.items()}, {k: q[1] for k, q in geo.items()})
@@ -928,7 +923,7 @@ if __name__ == "__main__":
     res_n, _, loss_n = _evaluate(jnp.asarray(x, float), CAL["v"], KL0, TOL0)
     loss = float(jnp.mean(loss_n))
     refl, z2, z3 = float(res_n[0]), float(res_n[1]) * R_L, R_L / float(res_n[2])
-    print(f"\nNetwork loss {loss:.3f} dB with rough copper on the loops (band average); the efficiency budget allows {LOSS_DB} dB (efficiency_budget.py).")
+    print(f"\nNetwork loss {loss:.3f} dB with rough copper on the loops (band average; information: the sizing of epc2038_sizing.py assumes {LOSS_DB} dB).")
     print(f"|Z(3f)| at the die {z3:.0f} ohm: final_stage_drive.py reads it from results/output_network_printed.json.")
     print(f"\nWhole run: {time.time()-t_run:.0f} s.")
     design_ok = ok and fits and not bad and all(q["within_rating"] for q in cor)
