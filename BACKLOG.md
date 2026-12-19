@@ -83,11 +83,17 @@ result, what is left) in the same commit as its work, and deletes it when the ta
    x1.2, 3f at 902 and 6f at 928 MHz binding), battery-to-RF 52.3 / 51.3 / 52.7 % at 915 / 902 / 928 MHz, 1211.4 mW from the cell; but the stage
    as drawn with the field trim is 12.04 x 11.90 mm, outside 12 x 12 mm: RESULT FAIL. Neither is stored; the owner decides here.
 
+27. **Power save on V_PA, what is left for the owner (item 26).** (a) 06-5, ripple at the stage-05 feed <= 20 mV peak, was set for the
+   converter-spur figure the owner removed; in power save the post-filter rings with the bursts, up to 47.9 mV peak (every judged limit holds,
+   PRD 06 §2.1.1). Drop 06-5, or damp the filter (about 0.21 ohm in series, Q = 1, 2.4 mW, 06-5 then met)? (b) The V_PA set-point trim
+   (VRM_TRIM, 620 kohm into FB) is removed: an upward trim would take a +3 % part above 9 V; the drive calibration absorbs the window. Keep it
+   removed? (c) PRD 07's fault threshold VPA_SENSE > 9.0 V sits 25 mV above a legitimate crest (8.975 V): raise it, filter VPA_SENSE, or keep?
+
 ## Next
 
 11. **V_PA backstop Zener:** a 5 %-low MMSZ5239B knees at 8.65 V, below the typical V_PA in power save (8.73 V) and inside the window
-   8.54–8.92 V (crest with the burst ripple 8.97 V); choose one whose knee at the low end of its tolerance is above 8.97 V and below the VOUT
-   pin's 12 V, and read its current at 8.97 V (PRD 06 06-CHK-1; the budget counts no Zener current).
+   8.54–8.92 V (crest with the burst ripple 8.98 V); choose one whose knee at the low end of its tolerance is above 8.98 V and below the VOUT
+   pin's 12 V, and read its current at 8.98 V (PRD 06 06-CHK-1; the budget counts no Zener current).
 12. **Stock checks with screenshots** (`src/CLAUDE.md` rule 11, checklist 12): 2.7 pF, 1.5 pF, 56 pF, 68 pF, and the XFL4020-152ME inductor (no BOM row yet).
 13. **Leftovers of the goal cleanup:** `output_network_tuning.py` still tunes to |Z(2f)| / |Z(3f)| (information rows now); docstrings that are false
     (capacitors "all stock-verified", input stage "study in branch", `run_all.sh` "efficiency floor").
@@ -188,23 +194,24 @@ result, what is left) in the same commit as its work, and deletes it when the ta
    criteria, 07: PS/SYNC tied high in hardware and the VRM_MODE line removed, `efficiency_budget.py` on Figure 13, BOM, READMEs, `run_all.sh`), 06-7
    rewritten to the judged limits; the chain run under `timeout 45`; merge into `drain-connection` after item 25's commits (rule 9: branch and
    worktree retired); add to item 6 that the MCU's VRM_MODE line goes. If a limit bites: say which, by how much, keep forced PWM. Update this item.
-   State (branch `vpa-pfm`, worktree /home/ubuntu/tx915_vpa_pfm; `src/prototypes/vpa_pfm.py`, 6 s, RESULT PASS): no judged limit bites, so
-   V_PA is in power save in every place (PRD 00, 05, 06 §2.1 and §2.1.1, 06-2/4/7, 07 without VRM_MODE and VRM_TRIM, BOM, both READMEs,
+   State (branch `vpa-pfm`, worktree /home/ubuntu/tx915_vpa_pfm; `src/prototypes/vpa_pfm.py`, 12 s, RESULT PASS): no judged limit bites, so
+   V_PA is in power save in every place (PRD 00, 04, 05, 06 §2.1 and §2.1.1, 06-2/4/7, 07 without VRM_MODE and VRM_TRIM, BOM, both READMEs,
    INPUT_STAGE.md, `efficiency_budget.py` on Figure 13, `epc2038_sizing.py` window -1/+3 %, `vrm_spec.py`, `run_all.sh`); items 4, 6, 11, 24
-   updated. Bursts: SLVSC58B Figures 32 / 34 (the only PFM ripple figures, 5 / 12 V in; none at 3.0-4.2 V): 0.58 A in a burst, TI's board
-   10-13 uF; this design 12-91 kHz over 3.0-4.2 V, 90-110 mA, 14-66 uF. The 1 uH + 22 uF post-filter resonates at 34 kHz inside that band:
-   up to 185 mV peak at the feed -> -41.2 dBc per sideband (AM 9.4 %/V, AM-to-PM 0.21 deg/V, stored network). Error vector 3.6 % (3.4 %
-   constant supply; SYS-7 10 %); outside 902-928 MHz -28.2 dB and from 960 MHz -71.3 dBc/MHz unchanged; switching inside a burst -139 dBc;
-   harmonic mask met at 8.643 and at the typical 8.730 V (active rows -0.37 / -0.74 dB there). Window 8.541-8.918 V; crest 8.970 V (9.0 V);
-   output at most +28.96 dBm; PSD +5.9 dBm / 3 kHz. Efficiency (Figure 13, 110 mA) 86.6 / 88.1 / 89.1 % against 85.5 / 86.0 / 86.4 %:
-   battery-to-RF on the stored network +0.5 / +0.9 / +1.3 points at 3.0 / 3.7 / 4.2 V at the set-point, +0.2 / +0.6-0.7 / +0.9 at the
-   typical 8.730 V (902 MHz: 50.3 / 50.6 / 50.8 % -> 50.5 / 51.2 / 51.6 %); design point of the budget 50.6 / 51.3 / 51.8 %.
-   For the owner: (a) 06-5 (feed ripple <= 20 mV peak, set for the removed spur figure) is not met at the resonance (185 mV); 0.21 ohm in
-   series damps the filter to Q = 1 for 2.4 mW; PRD 06 states it as not met, the owner decides. (b) The set-point trim is removed: an upward
-   trim would take a +3 % part above 9 V. (c) Requirements that are not computed: VP-to-VTUNE rejection >= 38 dB (LDO, ADF4106, loop) and
-   gate-bias buffer + LDO supply rejection >= 32 dB at 12-91 kHz (06-CHK-1, 06-MEAS-1, open question 7). (d) Item 4: with this efficiency
-   `output_network_printed.py` finds a feasible point (LO +9.71 dBm, 24.0 mA); its result is not stored (item 4).
-   Left: merge into `drain-connection` after item 25's commits (main tree has item 25's uncommitted edits to drain_hb.py, input_stage.py,
-   final_stage_drive.py): merge drain-connection into `vpa-pfm`, re-run the chain under `timeout 45` (without storing a moved network), then
-   merge back and retire the branch and worktree. The field rows of items 3 and 25 use `hb.ETA_VRM` and move with the merge (refresh by readout,
-   `runs.py` to confirm the field solves are read back, not recomputed).
+   and 27 updated. Bursts: SLVSC58B Figures 32 / 34 (the only PFM ripple figures, 5 / 12 V in; none at 3.0-4.2 V): 0.58 A in a burst, TI's
+   board 10-13 uF. The loop stepped in time (comparator, burst current into C_OUT, the 1 uH + 22 uF post-filter, the final's load) over
+   3.0-4.2 V, 90-110 mA, 14-66 uF and 20 / 50 mohm DCR: bursts 9-104 kHz, 50-55 mV p-p at the converter, 3.6-47.9 mV peak at the feed (the
+   filter, resonant at 34 kHz, rings with the bursts), -52.9 dBc per sideband at most (AM 9.4 %/V, AM-to-PM 0.21 deg/V, stored network).
+   Error vector 3.4 % (as with a constant supply; SYS-7 10 %); outside 902-928 MHz -28.2 dB and from 960 MHz -71.3 dBc/MHz unchanged;
+   switching inside a burst -138 dBc; harmonic mask met at 8.643 and at the typical 8.730 V (the stored network sits on its active rows at the
+   set-point, +0.003 dB inside output_network_printed.py's -0.004 dB; at 8.730 V they move by -0.37 / -0.74 dB; the stray x1.2 rows of the
+   harmonic balance exceed the mask at the set-point already, a pre-existing state the program judges on its current-ratio model). Window
+   8.541-8.918 V; crest 8.975 V at the converter (9.0 V); output at most +28.81 dBm; PSD +5.7 dBm / 3 kHz. Efficiency (Figure 13, 110 mA)
+   86.6 / 88.1 / 89.1 % against 85.5 / 86.0 / 86.4 %: battery-to-RF on the stored network +0.5 / +0.9 / +1.3 points at 3.0 / 3.7 / 4.2 V at
+   the set-point, +0.2 / +0.6-0.7 / +0.9 at the typical 8.730 V (902 MHz: 50.3 / 50.6 / 50.8 % -> 50.5 / 51.2 / 51.6 %); design point of the
+   budget 50.6 / 51.3 / 51.8 %. Requirements that are not computed: VP-to-VTUNE rejection >= 32 dB (LDO, ADF4106, loop) and gate-bias buffer
+   + LDO supply rejection >= 32 dB at 9-104 kHz (06-CHK-1, 06-MEAS-1, open question 7). Decisions for the owner: item 27.
+   Left: merge into `drain-connection`. Not done: item 25's field solve (field.py at ff03deac) is running in the main tree; merge when it has
+   ended and item 25 has committed: merge drain-connection into `vpa-pfm` again, re-run the chain under `timeout 45` (without storing a moved
+   network), `git merge --ff-only vpa-pfm` in the main tree, retire the branch and worktree, delete this item. The field keys do not depend on
+   drain_hb or the budget (field.py), so no field solve is recomputed; the field rows of items 3 and 25 (battery-to-RF) use `hb.ETA_VRM` and
+   move by about +0.9 point with the merge, to be refreshed by readout (`analyse.py`), not by scaling.

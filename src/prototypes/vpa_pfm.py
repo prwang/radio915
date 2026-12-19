@@ -16,12 +16,13 @@ Sources, all TI datasheet SLVSC58B (June 2016, revised March 2019):
   src/tools in branch vpa-survey; overlay picture data/tps63070_slvsc58b_fig13_read.png), at 110 mA: 86.6 % at V_IN 3.0 V,
   89.1 % at 4.2 V (efficiency_budget.ETA_VRM_READ).
 Burst model, calibrated on Figures 32 and 34: during a burst the inductor carries I_LB on average (Figure 32: I_LB = I_OUT T / t_on x V_OUT /
-(V_IN eta) = 0.58 A in boost; Figure 34: I_OUT T / t_on = 0.58 A in buck, the same), so the output gets I_BO = I_LB V_IN eta / V_OUT; the
-output capacitance C rises by DV in t_on = C DV / (I_BO - I) and falls in t_off = C DV / I; burst rate 1 / (t_on + t_off). TI's board gives
-C = I t_off / DV = 10-13 uF effective. This design: 4 x 22 uF (PRD 06 section 2.1): 14-18 uF effective with the derating of TI's parts, 66 uF as
-the PRD assumes; DV = 50 mV (TI's typical figure).
-Ripple at the drain feed: the triangle at the converter output (rise t_on, fall t_off, DV p-p) in harmonics through the post-filter (1 uH with
-its DCR, 22 uF with its ESR) into the final's incremental resistance (harmonic balance).
+(V_IN eta) = 0.58 A in boost; Figure 34: I_OUT T / t_on = 0.58 A in buck, the same), so the output gets I_BO = I_LB V_IN eta / V_OUT; TI's
+board's output capacitance follows from its fall, C = I t_off / DV = 10-13 uF effective. This design: 4 x 22 uF (PRD 06 section 2.1), 14-66 uF
+effective (TI's derating .. the PRD's figure); comparator window DV = 50 mV (TI's typical ripple).
+The loop in time (loop()): the comparator on the converter output switches I_BO into C_OUT; the post-filter (1 uH with its DCR, 22 uF with its
+ESR) runs from there to the drain feed, loaded by the final (V_PA / I_DC); exact steps of the linear circuit between switchings (matrix
+exponential, 0.2 us). Burst rate, ripple at the converter and at the feed come from the steady state, so the post-filter's resonance acts
+with the current the bursts can give.
 Carrier: drain_hb.py's harmonic balance at the design point on the stored network (results/output_network_printed.json, 915 MHz, the gate
 swing held): the change of the fundamental's amplitude (AM) and phase (AM-to-PM of the static device model; the model has no memory, so
 AM-to-PM from the device's dynamics is not in it) against V_PA and against the gate bias.
@@ -35,6 +36,7 @@ Run: timeout 45 python3 vpa_pfm.py (from src/prototypes)
 import json
 import math
 import numpy as np
+from scipy.linalg import expm
 from scipy.optimize import brentq
 import drain_hb as hb
 import jax.numpy as jnp
@@ -65,21 +67,32 @@ R_VP, C_VP, V_VP = 100.0, 10e-6, 5.0
 # Gate bias: buffer on +5.0 V VP, RC 1 kohm + 1 nF (PRD 06 section 3)
 R_GB, C_GB = 1e3, 1e-9
 CH = (903.0, 915.0, 927.0)
-MASK_TOL = 0.01                # dB: the stored network sits on its active harmonic conditions (output_network_printed.py's solver tolerance)
+MASK_TOL = 0.004               # dB: output_network_printed.py calls a condition met at a margin above -0.004; the stored network sits on its active ones
 
 
-def burst(v_in, i, c):
-    """Burst rate [Hz] and on-fraction at cell v_in, load i [A], effective output capacitance c [F]."""
+def loop(v_in, i, c, dcr, dt=0.2e-6, t_end=4e-3):
+    """The power-save loop in time at cell v_in, load i [A], effective output capacitance c [F], post-filter DCR [ohm]. Returns the burst rate
+    [Hz], the converter output's peak-to-peak [V], the feed's ripple (half its peak-to-peak) [V], its mean [V] and the feed's waveform over
+    the second half [V] (time step dt)."""
+    r = V_PA_NOM / i
     i_bo = I_LB * v_in * ETA_PFM[min(ETA_PFM, key=lambda k: abs(k - v_in))] / V_PA_NOM
-    if i >= i_bo:
-        return None, None
-    t_on, t_off = c * DV / (i_bo - i), c * DV / i
-    return 1 / (t_on + t_off), t_on / (t_on + t_off)
-
-
-def tri(n, d):
-    """Amplitude of harmonic n of a triangle of 1 V p-p rising for the fraction d of the period."""
-    return abs(math.sin(math.pi * n * d)) / (math.pi ** 2 * n ** 2 * d * (1 - d))
+    k = 1 / (1 + ESR_PF / r)                                            # feed voltage = k (v_C2 + ESR i_L)
+    a = np.zeros((4, 4))                                                # states v_out, i_L, v_C2; the fourth column carries the source
+    a[0, 1], a[0, 3] = -1 / c, 1 / c
+    a[1, :3] = [1 / L_PF, -(dcr + k * ESR_PF) / L_PF, -k / L_PF]
+    a[2, 1:3] = [(1 - k * ESR_PF / r) / C_PF, -k / (r * C_PF)]
+    e = expm(a * dt)
+    ad, bd = e[:3, :3], e[:3, 3]
+    x, on, n = np.array([V_PA_NOM, i, V_PA_NOM]), False, int(t_end / dt)
+    v1, v2, ons = np.empty(n), np.empty(n), np.zeros(n, bool)
+    for s in range(n):
+        on = True if x[0] < V_PA_NOM - DV / 2 else (False if x[0] > V_PA_NOM + DV / 2 else on)
+        x = ad @ x + bd * (i_bo if on else 0.0)
+        v1[s], v2[s], ons[s] = x[0], k * (x[2] + ESR_PF * x[1]), on
+    h = n // 2
+    starts = np.flatnonzero(ons[h + 1:] & ~ons[h:-1])
+    fb = (len(starts) - 1) / ((starts[-1] - starts[0]) * dt)
+    return fb, float(np.ptp(v1[h:])), float(np.ptp(v2[h:])) / 2, float(v2[h:].mean()), v2[h:]
 
 
 def h_pf(f, dcr, r_load, c=C_PF):
@@ -132,42 +145,30 @@ if __name__ == "__main__":
           f"AM-to-PM {math.degrees(k_pm):.3f} deg/V (static model); incremental load on V_PA {r_inc:.1f} ohm ({V_PA_NOM/i0:.1f} ohm DC)")
     print(f"  gate bias: AM {s_am_g*100:.1f} %/V, AM-to-PM {math.degrees(k_pm_g):.2f} deg/V")
 
-    # burst rate and ripple over the cell, the load and the output capacitance
-    print(f"\nBursts (DV = {DV*1e3:.0f} mV p-p at the converter output) and the ripple at the drain feed (post-filter {L_PF*1e6:.0f} uH + "
-          f"{C_PF*1e6:.0f} uF, DCR {DCR_PF[0]*1e3:.0f} / {DCR_PF[1]*1e3:.0f} mohm, ESR {ESR_PF*1e3:.0f} mohm, into {r_inc:.0f} ohm; resonance "
-          f"{1/(2*np.pi*math.sqrt(L_PF*C_PF))/1e3:.1f} kHz)")
-    print("  cell  load   C_out    rate   on    feed ripple pk [mV]   first sideband [dBc]")
+    # the loop in time over the cell, the load, the output capacitance and the post-filter's DCR
+    print(f"\nBursts in time (comparator window {DV*1e3:.0f} mV, post-filter {L_PF*1e6:.0f} uH + {C_PF*1e6:.0f} uF, ESR {ESR_PF*1e3:.0f} mohm, "
+          f"resonance {1/(2*np.pi*math.sqrt(L_PF*C_PF))/1e3:.1f} kHz):")
+    print("  cell  load   C_out    DCR      rate   converter p-p   feed ripple pk   first sideband bound [dBc]")
     rows = []
     for v_in in (3.0, 3.7, 4.2):
         for i in (0.090, 0.100, 0.110):
-            for c in C_OUT_EFF:
-                fb, d = burst(v_in, i, c)
-                if fb is None:
-                    print(f"  {v_in:.1f}  {i*1e3:3.0f}  PWM: the load needs more than a burst gives"); continue
-                feed = []
+            for c in np.geomspace(C_OUT_EFF[0], C_OUT_EFF[-1], 7):
                 for dcr in DCR_PF:
-                    b = [DV * tri(n, d) * abs(h_pf(n * fb, dcr, r_inc)) for n in range(1, 40)]
-                    feed.append(b)
-                sb = 20 * math.log10(math.hypot(s_am, k_pm) * feed[0][0] / 2)
-                rows.append(dict(v_in=v_in, i=i, c=c, fb=fb, d=d, feed=feed))
-                print(f"  {v_in:.1f}  {i*1e3:3.0f}  {c*1e6:5.1f} uF {fb/1e3:6.1f} kHz {d:4.2f}   {sum(feed[0])*1e3:6.1f} / {sum(feed[1])*1e3:6.1f}           "
-                      f"{sb:6.1f}")
-    # whatever the capacitance: the worst burst rate is the post-filter's resonance
-    fgrid = np.linspace(5e3, 150e3, 2901)
-    worst = max(((dcr, f, abs(h_pf(f, dcr, r_inc))) for dcr in DCR_PF for f in fgrid), key=lambda q: q[2])
-    q_pk = {dcr: max(abs(h_pf(f, dcr, r_inc)) for f in fgrid) for dcr in DCR_PF}
+                    fb, p1, a2, m2, w = loop(v_in, i, c, dcr)
+                    rows.append(dict(v_in=v_in, i=i, c=c, dcr=dcr, fb=fb, p1=p1, a2=a2, w=w))
+                    print(f"  {v_in:.1f}  {i*1e3:3.0f}  {c*1e6:5.1f} uF {dcr*1e3:3.0f} mohm {fb/1e3:6.1f} kHz   {p1*1e3:5.1f} mV        "
+                          f"{a2*1e3:5.1f} mV        {20*math.log10(math.hypot(s_am, k_pm)*a2/2):6.1f}")
     fb_lo, fb_hi = min(r["fb"] for r in rows), max(r["fb"] for r in rows)
-    print(f"  burst rates {fb_lo/1e3:.0f} ... {fb_hi/1e3:.0f} kHz: the post-filter's resonance lies inside; its peak gain {q_pk[DCR_PF[0]]:.1f} "
-          f"(DCR {DCR_PF[0]*1e3:.0f} mohm) / {q_pk[DCR_PF[1]]:.1f} ({DCR_PF[1]*1e3:.0f} mohm)")
-    a_res = DV * tri(1, 0.5) * worst[2]                     # fundamental at resonance, on-fraction 0.5 (largest fundamental near 0.5)
+    wr = max(rows, key=lambda r: r["a2"])
+    a_res, p1_max = wr["a2"], max(r["p1"] for r in rows)
     m_res = math.hypot(s_am, k_pm) * a_res
     sb_res = 20 * math.log10(m_res / 2)
-    print(f"  worst case: a burst rate at the resonance, {a_res*1e3:.1f} mV pk at the feed -> {sb_res:.1f} dBc per sideband "
-          f"(AM {20*math.log10(s_am*a_res/2):.1f}, PM {20*math.log10(abs(k_pm)*a_res/2):.1f} dBc)")
+    print(f"  burst rates {fb_lo/1e3:.0f} ... {fb_hi/1e3:.0f} kHz (below the post-filter's resonance the bursts see C_OUT and its 22 uF together)")
+    print(f"  largest feed ripple {a_res*1e3:.1f} mV pk at {wr['v_in']:.1f} V, {wr['i']*1e3:.0f} mA, {wr['c']*1e6:.1f} uF, {wr['dcr']*1e3:.0f} mohm, "
+          f"{wr['fb']/1e3:.1f} kHz -> {sb_res:.1f} dBc per sideband at most (AM {20*math.log10(s_am*a_res/2):.1f}, PM {20*math.log10(abs(k_pm)*a_res/2):.1f} dBc)")
     r20 = 0.020
-    print(f"  06-5 (ripple at the feed <= {r20*1e3:.0f} mV pk): {'met' if a_res <= r20 else 'NOT MET'} at the resonance "
-          f"({a_res*1e3:.0f} mV); damping the post-filter to Q = 1 needs about {math.sqrt(L_PF/C_PF):.2f} ohm in series "
-          f"({0.105**2*math.sqrt(L_PF/C_PF)*1e3:.1f} mW at 105 mA)")
+    print(f"  06-5 (ripple at the feed <= {r20*1e3:.0f} mV pk): {'met' if a_res <= r20 else 'NOT MET'} ({a_res*1e3:.0f} mV); damping the post-filter "
+          f"to Q = 1 needs about {math.sqrt(L_PF/C_PF):.2f} ohm in series ({0.105**2*math.sqrt(L_PF/C_PF)*1e3:.1f} mW at 105 mA)")
     # within a burst: switching at 2.1-2.7 MHz, through the post-filter
     h_sw = abs(h_pf(2.1e6, DCR_PF[0], r_inc))
     sw_pp = 0.65 * (1 - 3.0 / V_PA_NOM) / (2.1e6 * min(C_OUT_EFF))
@@ -200,17 +201,16 @@ if __name__ == "__main__":
     x = np.exp(0.5j * np.pi * np.cumsum(np.repeat(chips, T.K)) / T.K)
     v = T.play(tab, chips)
     shape = lambda w: np.tanh(g * w / np.abs(w).max())
-    # worst supply: burst at the resonance, harmonics of a triangle at on-fraction 0.5 through the post-filter at its peak (DCR low)
-    f_res = worst[1]
-    harm = [(n, DV * tri(n, 0.5) * abs(h_pf(n * f_res, worst[0], r_inc))) for n in range(1, 30)]
-    supply = lambda t: ((1 + s_am * sum(a * np.cos(2 * np.pi * n * f_res * 1e-6 * t) for n, a in harm))
-                        * np.exp(1j * k_pm * sum(a * np.cos(2 * np.pi * n * f_res * 1e-6 * t) for n, a in harm)))
+    # worst supply: the feed's waveform of the case with the largest ripple, through the final's AM and AM-to-PM
+    wave = wr["w"] - wr["w"].mean()
+    supply = lambda t: (1 + s_am * np.interp(t * 1e-6, np.arange(len(wave)) * 0.2e-6, wave, period=len(wave) * 0.2e-6)) * \
+        np.exp(1j * k_pm * np.interp(t * 1e-6, np.arange(len(wave)) * 0.2e-6, wave, period=len(wave) * 0.2e-6))
     print("\nChain (digital_if_chain.py's), columns: channel | before the limiter | after the final: in band %, EVM %, outside 902-928 dB, "
           "from 960 MHz dBc/MHz")
     res = {}
     for ch in CH:
         base = D.chain("supply constant", x, v, ch, F.lc, shape, chain["leak_dbc"], 2)[1]
-        pfm = D.chain(f"power save, {f_res/1e3:.0f} kHz bursts", x, v, ch, F.lc, shape, chain["leak_dbc"], 2, supply)[1]
+        pfm = D.chain(f"power save, {wr['fb']/1e3:.0f} kHz bursts", x, v, ch, F.lc, shape, chain["leak_dbc"], 2, supply)[1]
         res[ch] = dict(base=base, pfm=pfm)
     evm = max(r["pfm"][1] for r in res.values())
     oob = max(r["pfm"][2] for r in res.values())
@@ -219,13 +219,13 @@ if __name__ == "__main__":
     # power at the top of the window and with the ripple's crest; PSD
     # crest at the converter: the -1 / +3 % may hold the lower comparator threshold, so the crest is the window top plus the whole ripple; a load
     # release inside a burst adds the inductor's energy (L I_LB^2 / 2) to the output capacitance
-    crest = V_HI + DV + 0.5 * 1.5e-6 * I_LB ** 2 / (min(C_OUT_EFF) * V_HI)
-    v_top = V_HI + DV / 2 + a_res
+    crest = V_HI + p1_max + 0.5 * 1.5e-6 * I_LB ** 2 / (min(C_OUT_EFF) * V_HI)
+    v_top = V_HI + a_res
     p_top = 10 * math.log10(point(v_top, RON_TYP, R_L)["p_c"] * 1e3) - LOSS_DB
     psd_3k = -23.1                                                     # dB of total power in the peak 3 kHz, 1 Mchip/s MSK (fcc_psd.py)
     print(f"\nWindow top {V_HI:.3f} V; converter output crest {crest:.3f} V with the whole ripple above it and a load release inside a burst "
-          f"(06-3 / SYS-8: <= {V_VRM_MAX} V, the converter's output range; {(V_VRM_MAX - crest)*1e3:.0f} mV left); at the feed, mean plus the "
-          f"resonant ripple, {v_top:.3f} V (the EPC2038 is rated {VDS_MAX:.0f} V, the VP LDO's input 25 V)")
+          f"(06-3 / SYS-8: <= {V_VRM_MAX} V, the converter's output range; {(V_VRM_MAX - crest)*1e3:.0f} mV left); at the feed, the window's top plus "
+          f"the largest feed ripple, {v_top:.3f} V (the EPC2038 is rated {VDS_MAX:.0f} V, the VP LDO's input 25 V)")
     print(f"  output with the gate fully driven, typical RDS(on), at {v_top:.3f} V: {p_top:+.2f} dBm (<= +30 dBm); "
           f"{10*math.log10(point(v_top, RON_MAX, R_L)['p_c']*1e3)-LOSS_DB:+.2f} dBm with RDS(on) maximum")
     print(f"  PSD at that power: {p_top + psd_3k:+.1f} dBm / 3 kHz (<= 8 dBm)")
@@ -271,7 +271,7 @@ if __name__ == "__main__":
           f"{sb_res:.0f} dBc do not move it), harmonic mask {mask_worst:+.2f} dB, converter crest {crest:.3f} V (<= 9.0)")
     json.dump(dict(window_v=[V_LO, V_HI], v_typ=V_TYP, eta_pfm=ETA_PFM, burst_khz=[fb_lo / 1e3, fb_hi / 1e3], c_out_eff_uf=[c * 1e6 for c in C_OUT_EFF],
                    s_am_per_v=s_am, k_pm_rad_per_v=float(k_pm), r_inc_ohm=r_inc, feed_ripple_res_mv=a_res * 1e3, sideband_res_dbc=sb_res,
-                   post_filter_peak_gain=q_pk, evm_pct=evm, oob_db=oob, r960_dbc_mhz=r960, p_top_dbm=p_top, crest_v=crest,
+                   evm_pct=evm, oob_db=oob, r960_dbc_mhz=r960, p_top_dbm=p_top, crest_v=crest,
                    i_lb_a=I_LB, mask_margin_db=mask_worst, vp_ripple_uv=vp * 1e6, vtune_allowed_uv=v_tune * 1e6, chain=res, bites=bites),
               open("results/vpa_pfm.json", "w"), indent=1, default=float)
     print("\nRESULT: " + ("PASS: no judged limit bites in power save" if not bites else "FAIL: " + "; ".join(bites)))

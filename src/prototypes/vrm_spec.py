@@ -60,6 +60,6 @@ if __name__ == "__main__":
     print("  Start-up: needs V_CELL >= 3.0 V while the rail is below 3.0 V, as for V_PA: an empty cell starts neither converter")
     print(f"\nV_PA bursts (vpa_pfm.py): {PFM['burst_khz'][0]:.0f} ... {PFM['burst_khz'][1]:.0f} kHz over the cell, the load and the output capacitance "
           f"({PFM['c_out_eff_uf'][0]:.0f} ... {PFM['c_out_eff_uf'][-1]:.0f} uF effective), 50 mV p-p at the converter; at the drain feed up to "
-          f"{PFM['feed_ripple_res_mv']:.0f} mV peak where a burst rate meets the post-filter's resonance: {PFM['sideband_res_dbc']:.1f} dBc per sideband")
+          f"{PFM['feed_ripple_res_mv']:.0f} mV peak (the post-filter rings with the bursts): {PFM['sideband_res_dbc']:.1f} dBc per sideband at most")
     print(f"No set-point trim: the window's top ({V_PA_MAX:.3f} V) and the ripple leave {(V_CEILING-PFM['crest_v'])*1e3:.0f} mV under {V_CEILING} V, and an "
           f"upward trim of the FB node would take a high part above it; the output power is set by the drive (PRD 05 section 4.1)")

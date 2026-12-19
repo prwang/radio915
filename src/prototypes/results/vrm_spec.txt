@@ -1,7 +1,7 @@
 Feedback divider R1 = 100 k, R2 = 10.2 k, 0.1 % -> V_PA = 8.643 V (divider current 78.4 uA)
 Window, power save: reference -1 / +3 %, divider +/-0.18 %: 8.541 ... 8.918 V; typically 8.730 V (+1 %)
   lower edge vs the load's sizing corner (8.54 V): +1 mV
-  upper edge vs the 9.0 V ceiling: 82 mV left for ripple and turn-off overshoot; crest with the whole burst ripple above the window's top and a load release inside a burst 8.970 V (vpa_pfm.py; converter output range; the transistor is rated 100 V)
+  upper edge vs the 9.0 V ceiling: 82 mV left for ripple and turn-off overshoot; crest with the whole burst ripple above the window's top and a load release inside a burst 8.975 V (vpa_pfm.py; converter output range; the transistor is rated 100 V)
 Output power at the antenna:
   V_PA = 8.54 V (minimum): 28.00 dBm with RDS(on) 3.3 ohm, 28.39 dBm with 2.1 ohm
   V_PA = 8.64 V (nominal): 28.10 dBm with RDS(on) 3.3 ohm, 28.49 dBm with 2.1 ohm
@@ -19,5 +19,5 @@ Start-up: needs V_CELL >= 3.0 V while V_PA < 3.0 V; delay 70 us + soft start 850
   From a 3.0-4.2 V cell to 3.3 V the converter runs in buck mode above about 3.4 V of cell and in its buck-boost region below: the 5 V curve is boost-mode data; 06-MEAS-1 measures it
   Start-up: needs V_CELL >= 3.0 V while the rail is below 3.0 V, as for V_PA: an empty cell starts neither converter
 
-V_PA bursts (vpa_pfm.py): 12 ... 91 kHz over the cell, the load and the output capacitance (14 ... 66 uF effective), 50 mV p-p at the converter; at the drain feed up to 185 mV peak where a burst rate meets the post-filter's resonance: -41.2 dBc per sideband
-No set-point trim: the window's top (8.918 V) and the ripple leave 30 mV under 9.0 V, and an upward trim of the FB node would take a high part above it; the output power is set by the drive (PRD 05 section 4.1)
+V_PA bursts (vpa_pfm.py): 9 ... 104 kHz over the cell, the load and the output capacitance (14 ... 66 uF effective), 50 mV p-p at the converter; at the drain feed up to 48 mV peak (the post-filter rings with the bursts): -52.9 dBc per sideband at most
+No set-point trim: the window's top (8.918 V) and the ripple leave 25 mV under 9.0 V, and an upward trim of the FB node would take a high part above it; the output power is set by the drive (PRD 05 section 4.1)
