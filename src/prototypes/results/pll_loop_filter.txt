@@ -1,16 +1,40 @@
 f_PFD = 1.000 MHz (R = 26); prescaler P = 8; LO 888-905 MHz and 936-942 MHz
-  channel 903 MHz: LO 888 MHz, N = 888, B = 111, A = 0, prescaler output 111.0 MHz (300 MHz max)
-  channel 915 MHz: LO 900 MHz, N = 900, B = 112, A = 4, prescaler output 112.5 MHz (300 MHz max)
-  channel 920 MHz: LO 905 MHz, N = 905, B = 113, A = 1, prescaler output 113.1 MHz (300 MHz max)
-  channel 921 MHz: LO 936 MHz, N = 936, B = 117, A = 0, prescaler output 117.0 MHz (300 MHz max)
-  channel 927 MHz: LO 942 MHz, N = 942, B = 117, A = 6, prescaler output 117.8 MHz (300 MHz max)
-Kvco 14.9-38.2 MHz/V at the LO frequencies (vco_tank.py); design value 23.8 MHz/V (geometric centre)
-Exact solution for fc = 100 kHz, PM = 50 deg, Kvco = 23.8 MHz/V, Icp = 5 mA, C3 = 33 pF, N = 900:
-  C1 = 62.8 pF, R2 = 5.20 kohm, C2 = 826 pF, R3 = 3.6 kohm
-E24 values: C1 = 62 pF, R2 = 5.1 kohm, C2 = 820 pF, R3 = 3.6 kohm, C3 = 33 pF
-  -> crossover 99 kHz, phase margin 49.9 deg (N = 900)
-  N = 888: crossover 100 kHz, phase margin 49.9 deg
-  N = 942: crossover 95 kHz, phase margin 49.8 deg
-  Kvco = 14.9 MHz/V, N = 942: crossover 65 kHz, phase margin 47.0 deg
-  Kvco = 38.2 MHz/V, N = 888: crossover 148 kHz, phase margin 47.9 deg
-  attenuation of the 1 MHz reference by the filter poles beyond the loop: 31.1 dB open-loop gain at 1 MHz
+Kvco from vco_tank.py over the varactor tolerance: 26.2-51.3 MHz/V; at one LO frequency up to 1.76 : 1
+Design product Icp * Kvco = 180.0 mA MHz/V (start 146.9): exact solution for fc 100 kHz, PM 50 deg at N = 900: C1 110.7 pF, C2 1248 pF, R2 3.43 kohm, R3 3.6 kohm, C3 33 pF
+E24 values: C1 110 pF, R2 3.3 kohm, C2 1200 pF, R3 3.6 kohm, C3 33 pF
+
+Per channel: counters, charge-pump code (CPI3-CPI1) and current, Kvco over the varactor tolerance, crossover and phase margin at both Kvco ends
+  channel  LO/N  B    A   code  Icp mA   Kvco MHz/V     crossover kHz    phase margin deg
+  903     888  111  0   111   5.000   26.2-32.9     76.5- 91.8      47.7-48.9
+  904     889  111  1   111   5.000   26.5-33.2     77.0- 92.4      47.7-48.9
+  905     890  111  2   111   5.000   26.7-33.7     77.5- 93.3      47.8-49.0
+  906     891  111  3   111   5.000   27.0-34.7     78.0- 95.5      47.8-49.1
+  907     892  111  4   111   5.000   27.2-35.7     78.4- 97.6      47.9-49.1
+  908     893  111  5   111   5.000   27.5-36.6     78.9- 99.7      48.0-49.2
+  909     894  111  6   111   5.000   27.7-37.2     79.4-100.8      48.0-49.2
+  910     895  111  7   111   5.000   27.9-37.5     79.9-101.4      48.1-49.2
+  911     896  112  0   111   5.000   28.2-37.8     80.3-102.0      48.1-49.2
+  912     897  112  1   111   5.000   28.7-38.1     81.5-102.6      48.2-49.2
+  913     898  112  2   111   5.000   31.5-38.4     87.8-103.2      48.7-49.2
+  914     899  112  3   111   5.000   34.0-38.7     93.2-103.8      49.0-49.2
+  915     900  112  4   111   5.000   36.3-39.0     98.2-104.4      49.1-49.2
+  916     901  112  5   111   5.000   36.8-39.3     99.3-104.9      49.2-49.2
+  917     902  112  6   111   5.000   37.0-39.6     99.8-105.5      49.2-49.2
+  918     903  112  7   111   5.000   37.3-39.9    100.3-106.1      49.2-49.2
+  919     904  113  0   111   5.000   37.6-40.2    100.8-106.6      49.2-49.2
+  920     905  113  1   111   5.000   37.9-40.5    101.3-107.1      49.2-49.2
+  921     936  117  0   111   5.000   28.4-50.0     78.0-124.0      47.9-48.8
+  922     937  117  1   111   5.000   28.5-50.2     78.3-124.3      47.9-48.8
+  923     938  117  2   111   5.000   28.6-50.4     78.5-124.7      47.9-48.8
+  924     939  117  3   111   5.000   28.7-50.7     78.7-125.0      47.9-48.8
+  925     940  117  4   111   5.000   28.9-50.9     78.8-125.3      47.9-48.8
+  926     941  117  5   111   5.000   29.0-51.1     79.0-125.6      48.0-48.8
+  927     942  117  6   111   5.000   29.1-51.3     79.2-125.9      48.0-48.7
+All LO frequencies over the varactor tolerance: crossover 76.5-125.9 kHz (01-1: 75-130), phase margin 47.7-49.2 deg (01-1: 45-55)
+  smallest margin to the crossover window: 2.0 % above 75 kHz, 3.1 % below 130 kHz
+
+Information, not part of 01-1 as computed here:
+  typical varactor with L1 +-2 % or C_par +-0.1 pF (vco_tank.py): crossover 71.7-127.5 kHz with the same codes
+  charge-pump current 6 % low or high (datasheet: 2.5 % absolute, 1.5 % over VCP, 2 % over temperature, typical): crossover 72.8-132.2 kHz at the Kvco ends
+  open-loop gain at the 1 MHz reference, highest Icp Kvco / N: -28.5 dB
+RESULT: PASS
