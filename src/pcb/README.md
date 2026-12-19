@@ -83,7 +83,12 @@ routed, runs about 50 mm from the TCXO past the PLL, under the mixer and up to t
   IC, VAUX capacitor between the column and the IC; the IC-inductor gap reserved for the switch nodes), with these
   differences: the output capacitors C630-C633 are turned 180° against C605-C608 (output pads towards the IC), U2's
   output reaches them by a drawn 0.3 mm track through the gap of RJ4 (U9's by routed 0.5 mm copper round L601), and
-  the offsets differ by up to about 0.5 mm where the parts were legalised.
+  the offsets differ by up to about 0.5 mm where the parts were legalised. Why U2 is not an exact copy of U9: U9's
+  output runs as 0.5 mm copper round the east side of its inductor; copied to U2 it would lie at x ≈ 73.1 mm, 0.1 mm
+  from the U9 column (0.165 mm needed). The 0.95 mm channel between L603 and the U9 column also carries VRM PG to
+  U9 pin 2 (`trunks()` in `routing.py`); the output and PG together need about 1.2 mm there, and an output run round
+  L603 would enclose the PG line. So U2's output goes the other way, through RJ4 to output capacitors turned towards
+  the IC; the coordinator accepted this as the minimum deviation (19 December 2026).
 - Both converters are more than 20 mm from the VCO can and the PLL (`report.py`).
 
 ## Zero-ohm jumpers and crossing places
@@ -194,8 +199,33 @@ net):
 | 05 / 06 | DRV_TRIM_G (U15-PA1), VG_FINAL (to PA1 pad 5) |
 | 06 / 07 | MUXOUT (U11-U6), VG_TRIM (U6-U12), DRV_TRIM (U6-U15), IDQ_SENSE (U6-U14), VRM_EN (U6-R607), VRM_TRIM (U6-R604), VPA_SENSE, VCELL_SENSE |
 
-The 01/07 lines need the path under the mixer or a crossing of the LO line; the 06/07 control lines and VRM_EN/VRM_TRIM
-cross the +3.3 V trunk (RJ2 shows the way: one 0603 per line).
+Crossing analysis (19 December 2026, after the merge of the digital-IF design; a search that lets each open connection
+cross other nets' tracks at a high cost, then a check of the topology by hand). The open connections are not a few
+local blocks; with this placement each needs one to five crossings:
+
+- PLL_LE, PLL_DATA, PLL_CLK, REF_MCU: the router fed stage 03's +3.3 V (C301, U10, C302) by a diagonal from the LO stage
+  to C301, which separates the MCU from the PLL. Fed instead from U4 through the mixer body (south of the PLL lines),
+  the four lines need no bridge by topology: their pin order on U6 (LE, DATA, CLK on PC13-PC15, REF on PH0) matches
+  U1's (CLK, DATA, LE from the west, R105 further west). A trial build routed PLL_LE through the mixer body; the
+  others failed on routing order (LE took the inner track), and the feed collided with the ground pad of L11: east of
+  the mixer the feed must pass the IF shunts C11 and L11, whose ground pads leave no room (C11/L11 about 1 mm away,
+  or a bridge). The trial is not in the board.
+- MUXOUT and +5V0_VP to R102: U1 pins 14 (MUXOUT) and 16 (VP, through R102) lie east of LE (pin 13), so they are on
+  the inner side of the PLL lines, while U11 and the VP LDO U7 are on the outer side. REF_MCU is fixed on PH0 (pin 5),
+  so MUXOUT cannot take the outer place on U6's west side. Each costs a crossing of the four PLL lines (four 0603
+  bridges each, or one bridge with a gap for four tracks). U6 pin 6 (MUXOUT) is also walled in by C710.
+- STREAM (U6 pin 17 to U10): crosses the DAC lines from pins 14/15 (U10 lies south-west of their destinations U12/U15)
+  and the +3.3 V feed of U10/C301 from either side: 2-3 crossings.
+- VG_TRIM, DRV_TRIM: PA_EN (pin 13 to U11) and the lines into U11 from the north (+2V8_DIG, VRM_PG_G) and VG_BUF on
+  U12's west side lie across them: 2-5 crossings each.
+- IDQ_SENSE, VPA_SENSE: U14 and R611/R612/C614 sit east of the +3.3 V leg to PA1 pad 4 and of V_PA; north is the
+  +3.3 V branch, south the PA block: 2 crossings each (VPA one fewer if R611 straddles the leg).
+- VRM_EN, VRM_TRIM: the +3.3 V trunk (x = 60.9 mm), then +3V3_BUCK and VRM_PG_J/VRM_PG_U9 round U2: 2-3 each.
+- VCELL_SENSE: needs an ADC pin (only pins 10-19 have one) and its divider R613/R614 is at the cell connector J3; pin 19
+  is walled in by SMPS_LX and L701: 2-3 crossings.
+
+In total about 20-30 crossings, so 20-30 more 0603 bridges with this placement; the PA-block lines DRV_TRIM_G and
+VG_FINAL wait for the PA layout.
 
 ## Deviations from the PRDs made for the layout
 
