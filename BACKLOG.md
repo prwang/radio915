@@ -9,9 +9,16 @@ result, what is left) in the same commit as its work, and deletes it when the ta
 
 ## Now
 
-1. **Layered field solver** (branch `layered-field`). The field solve depends only on the copper: key = geometry hash + solver code; output = the
-   21-port Z over the sweep and dZ/dp of every copper unknown (adjoint), mesh refined for port-level goals. Terminations, part values, die,
-   harmonic balance, driver, efficiency, masks, stability, acceptance and the field step are post-processing on stored results (PRD 05 05-EM-2).
+1. **Layered field solver** (branch `layered-field`, agent running). The field solve depends only on the copper: its checkpoint key is a
+   canonical geometry hash (copper polygons, vias, port sheets at 1 nm, stackup) plus the solver code, never a design program or result
+   (`em.model_code()` today lists `drain_hb.py`, `input_stage.py`, drive and part results). Output stored per geometry: the 21-port Z over the
+   sweep, dZ/dp of every copper unknown at the 21 step frequencies (adjoint, `fem.shape_gradient`), the moved-mesh gradient check, mesh history.
+   Mesh refined for port-level goals with fixed per-port-type tolerances (no part values), within about 1.3 times today's unknowns; report the
+   trade if not. Part models (capacitor sites) keyed by site geometry. Post-processing on stored results, seconds, 45 s rule: terminations, die,
+   `drain_hb`, driver, efficiency, masks, stability, acceptance (`analyse.py`) and the step (linear model of Z in the copper unknowns, circuit
+   and balance exact on top, no Hessian). Old coupled paths and `dry_step.py` removed (rule 9). Tests: the ported stage-05 tests; a decoupling
+   test (part value, driver level, `drain_hb` parameter leave the key; a printed length changes it); a toy FEM store-and-read test. Docs: PRD 05
+   05-EM-2. Report the commands for the field solve, acceptance, step and re-solve, with memory and time.
 2. **Copper field solve of the current geometry** with the layered solver (task 1), then acceptance as post-processing. Last solve (809771a, the
    corrected geometry, old coupled solver): 2f −38.4 dBc, 3f −58.0 dBc (|Z(3f)| 122 Ω against 204 Ω in the circuit model, probably the T1 fold),
    battery-to-RF 49.4 / 50.0 / 50.3 % at 902 / 915 / 928 MHz, |Γ| at RF_OUT 0.32–0.39 (limit 0.10); 4f–7f, drive margin, stability, layout met.
