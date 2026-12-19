@@ -7,7 +7,9 @@ contain: the lands under the four bumps, the tabs that join the source bumps to 
 edge of the board region.
 Ports, all from the descriptors of the layout programs (output_network_printed.ports, input_stage.ports_b), all lumped:
   P1      drain land to both source lands, G gate land to both source lands: two sheets each, one along each die edge, driven in parallel
-  P2      vertical sheet on the board edge (+x), as wide as the 50 ohm line: from the ground plane (-) up to the line (+)
+  P2      J1, the U.FL output connector (KiCad's Connector_Coaxial:U.FL_Hirose_U.FL-R-SMT-1_Vertical, pads read from that file), in place of a 50 ohm
+          line: its signal pad on the right end of node C, ground pads above and below with two vias each to the ground plane; a same-plane lumped
+          port, one sheet from each ground pad (-) to the signal pad (+), driven in parallel
   RF_OUT  GRF2013 pin 4 to its paddle: the driver's output
   CH C2 C3 C4 CB CBY C_BLK C_BYP C_DEC C_IN   the gap under each capacitor;   R_BIAS R_EN   the gap under each resistor
   VPA VDD VG SAW TRIM   vertical sheets on the edge of the board region at the end of each DC feed, ground plane (-) to the feed (+): V_PA (up),
@@ -15,7 +17,7 @@ Ports, all from the descriptors of the layout programs (output_network_printed.p
 Every port stays open in the field solution; parts and terminations are attached afterwards (src/em/stage05/ngsolve/network.py), the capacitor values
 from field_parts() (data/final_stage_field_parts.json, chosen by the field step src/em/stage05/ngsolve/lengths.py).
 Units mm; origin at the die centre, +x toward the antenna; z = 0 is the top of the laminate. The board region covers both stages (copper without the
-continued feeds) with the margins of params/stage05.yaml on -x and +-y; on +x it ends at the end of the 50 ohm line, with air beyond.
+continued feeds) with the margins of params/stage05.yaml on every side (on +x beyond J1).
 """
 import json
 import math
@@ -60,6 +62,54 @@ def field_parts():
     return json.load(open(FIELD_PARTS))
 
 
+J1_FOOTPRINT = "/usr/share/kicad/footprints/Connector_Coaxial.pretty/U.FL_Hirose_U.FL-R-SMT-1_Vertical.kicad_mod"
+
+
+def j1_pads():
+    """J1's pads from KiCad's footprint file (Connector_Coaxial:U.FL_Hirose_U.FL-R-SMT-1_Vertical): number -> list of (x, y, w, h) [mm] about the
+    footprint origin, KiCad's y down (the footprint is symmetric in y). The pads' rounded corners are drawn square."""
+    import re
+    txt = open(J1_FOOTPRINT).read()
+    out = {}
+    for num, x, y, w, h in re.findall(r'\(pad "(\d)" smd \w+\s*\(at ([-\d.]+) ([-\d.]+)\)\s*\(size ([-\d.]+) ([-\d.]+)\)', txt):
+        out.setdefault(num, []).append(tuple(float(q) for q in (x, y, w, h)))
+    if set(out) != {"1", "2"} or len(out["1"]) != 1 or len(out["2"]) != 2:
+        sys.exit(f"{J1_FOOTPRINT}: expected one signal pad and two ground pads, read {out}")
+    return out
+
+
+def connector_j1(x_node):
+    """J1, the output connector and the load port of the field model (owner, 19 December 2026), in place of the 50 ohm line: its signal pad toward -x,
+    its left edge on the right end of node C (x_node), the ground pads above and below. Returns the pads {name: polygon} and the ground vias to the
+    ground plane, two in each ground pad."""
+    pads = j1_pads()
+    x1, y1, w1, h1 = pads["1"][0]
+    ox = x_node - (x1 - w1 / 2)                                        # footprint origin
+    rect = lambda x, y, w, h: box(ox + x - w / 2, y - h / 2, ox + x + w / 2, y + h / 2)
+    out = {"J1 signal pad": rect(x1, y1, w1, h1)}
+    vias = []
+    for x, y, w, h in pads["2"]:
+        out[f"J1 ground pad {'+y' if y > 0 else '-y'}"] = rect(x, y, w, h)
+        vias += [(ox + x + d, y) for d in (-0.55, 0.55)]
+    return out, vias
+
+
+def j1_port(j1):
+    """P2: a same-plane lumped port from J1's signal pad to its two ground pads, one sheet to each, driven in parallel (as G and P1): a parallelogram
+    across the gap from the signal pad's edge to the ground pad's edge, ground (-) to signal pad (+)."""
+    sp = j1["J1 signal pad"].bounds
+    out = []
+    for side, sg in (("+y", 1), ("-y", -1)):
+        gp = j1[f"J1 ground pad {side}"].bounds
+        ya, yb = (sp[3], gp[1]) if sg > 0 else (sp[1], gp[3])           # signal pad edge, ground pad edge
+        xb = sp[2]                                                      # half the signal pad's edge, ending at its right corner, shifted onto the
+        xa = xb - (sp[2] - sp[0]) / 2                                   # ground pad's edge, starting at its left corner (the gap crossed at a slant,
+        d = gp[0] - xa                                                  # as the die's port sheets cross theirs)
+        poly = Polygon([(xa, ya), (xb, ya), (xb + d, yb), (xa + d, yb)])
+        out.append((poly, (0.0, -float(sg))))
+    return out
+
+
 def sheet(poly, u):
     """(polygon, unit vector, width, length) of a port sheet: length along u, width across. A vertical sheet (u = (0, 0, 1)) is given by its trace on
     the board edge, a line of zero area: width its length, length the laminate thickness."""
@@ -85,18 +135,20 @@ def layout(lengths=None):
     v, sol = js["B"]["values"], js["B"]["field"]
     mine, ld_pts, q = inp.drawn_b(v, sol, {n: t[n] for n in INP_NAMES})
     tb = PAR["bump_tab_mm"] / 2
-    cu = [g for n, g in s.items() if "capacitor" not in n]
+    j1, j1_vias = connector_j1(s["node C"].bounds[2])
+    cu = [g for n, g in s.items() if "capacitor" not in n and n != "50 ohm line"] + list(j1.values())
     cu += [g for n, (g, nt) in mine.items() if "capacitor" not in n and "resistor" not in n]
     cu += [diamond(*p) for p in ((B, 0), (-B, 0), (0, B), (0, -B))]
     cu += [box(-tb, B, tb, 0.65), box(-tb, -0.65, tb, -B)]
     body = unary_union(cu)
     bx, m = body.bounds, PAR["air_side_mm"]
-    x_edge = s["50 ohm line"].bounds[2]
-    region = dict(x0=bx[0] - m, y0=bx[1] - m, y1=bx[3] + m, x1=x_edge + m, top=PAR["air_above_mm"])
+    x_edge = bx[2] + m                                                  # the laminate runs on past J1 as on the other sides; its outer face is the region's
+    region = dict(x0=bx[0] - m, y0=bx[1] - m, y1=bx[3] + m, x1=x_edge, top=PAR["air_above_mm"])
 
     p05, v05, _ = net.ports(s, paths, PAR["bump_pad_mm"], PAR["via_offset_mm"])
     pin, vin, _ = inp.ports_b(mine, q)
     raw = {**p05, **{("G" if n == "gate" else n): val for n, val in pin.items()}}
+    raw["P2"] = j1_port(j1)
     feeds, feed_shape = {}, {}
     for name, shape, side, wd in FEEDS:
         g = s[shape] if shape in s else mine[shape][0]
@@ -120,15 +172,15 @@ def layout(lengths=None):
     ports = {n: [sheet(p, u) for p, u in raw[n]] for n in PORTS}
     copper = unary_union([body] + list(feed_shape.values())).simplify(1e-6)
     return dict(shapes=s, touch=touch, paths=paths, input=mine, theirs=theirs, ld_pts=ld_pts, q=q, input_values=v, ld=sol, feeds=feeds, feed_shapes=feed_shape,
-                copper=copper, ports=ports, vias=v05 + vin, x_edge=x_edge, region=region, values=res["values"], result=res, input_result=js)
+                copper=copper, ports=ports, vias=v05 + vin + j1_vias, x_edge=x_edge, x_cu=bx[2], j1=j1, region=region, values=res["values"], result=res, input_result=js)
 
 
 def check(lay):
     """Layout check of both stages: clearance violations (a, b, distance) at the 6 mil process minimum (stage 05 inside itself by
     output_network_printed.clearances; the input stage and the pairs across by input_stage.clearances; the continued feeds against everything); the rules
     that hold whatever the nets (output_network_printed.process_rules: no copper slot, notch or sliver under 6 mil, part bodies 0.20 mm apart) on the
-    whole copper of the field model, with the bump lands, the source tabs and the continued feeds; the outline of stage 05 alone (12 x 12 mm) and of
-    both stages (15 x 15 mm). Returns bad, (w, h) of stage 05, (w, h) of both, inside both limits."""
+    whole copper of the field model, with the bump lands, the source tabs and the continued feeds; J1 against all copper (its signal pad joins node
+    C); the outline of stage 05 alone (12 x 12 mm, the network) and of both stages with J1 (15 x 15 mm). Returns bad, (w, h) of stage 05, (w, h) of both, inside both limits."""
     s, mine = lay["shapes"], lay["input"]
     bad = net.clearances(s, lay["touch"], lay["paths"]) + inp.clearances(mine, lay["theirs"], lay["ld_pts"], lay["input_values"]["wD_mm"])
     every = {**lay["theirs"], **mine}
@@ -140,16 +192,26 @@ def check(lay):
             d = f.distance(g)
             if d < net.MIN - 1e-6:
                 bad.append((f"{nm} feed to the board edge", n, d))
+    for nm, pad in lay["j1"].items():                                   # J1 against everything; its signal pad joins node C
+        for n, (g, nt) in every.items():
+            if (nm == "J1 signal pad" and n == "stage 05 node C") or n == "stage 05 50 ohm line":
+                continue
+            d = pad.distance(g)
+            if d < net.MIN - 1e-6:
+                bad.append((nm, n, d))
     part = lambda n: "capacitor" in n or "resistor" in n
     bad += [b for b in net.process_rules(lay["copper"], {n: g for n, (g, nt) in every.items() if part(n)}) if b not in bad]
     b5 = net.stage_box(s)
-    ball = inp.combined_box(mine, lay["theirs"])
+    jb = unary_union(list(lay["j1"].values())).bounds
+    cb = inp.combined_box(mine, lay["theirs"])
+    ball = (min(cb[0], jb[0]), min(cb[1], jb[1]), max(cb[2], jb[2]), max(cb[3], jb[3]))      # both stages with J1
     s5, sa = (b5[2] - b5[0], b5[3] - b5[1]), (ball[2] - ball[0], ball[3] - ball[1])
     return bad, s5, sa, max(s5) <= net.OUTLINE + 1e-6 and max(sa) <= inp.OUTLINE + 1e-6
 
 
 def solid(lay):
-    """OCC model: materials 'air', 'sub'; boundaries 'cu', 'gnd', 'abc_air', 'abc_sub', 'interface' and the ports. The laminate ends at x_edge (air beyond)
+    """OCC model: materials 'air', 'sub'; boundaries 'cu', 'gnd', 'abc_air', 'abc_sub', 'interface' and the ports. The laminate ends at x_edge (the
+    region's +x face)
     and at the outer faces on -x and +-y, where the continued feeds end on their port sheets."""
     from netgen.occ import Box, Cylinder, Face, Glue, Pnt, Segment, Wire, Z
     from shapely.geometry import Point
