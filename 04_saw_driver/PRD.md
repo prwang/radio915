@@ -32,7 +32,16 @@ The drive level comes from `final_stage_drive.py`, a harmonic balance on the EPC
 | Open data | `GRF2013_SPARS.zip` on the product page, and tune notes that cover this band: "3.3V 20mA 100-1000 MHz", "700-900 MHz S11 S22 optimized", "400-1000 MHz". No nonlinear model, and none is needed |
 | Stock, 11 December 2026 | Richardson RFPD 94,650 on reels, about $1.24; also listed at Mouser and RFMW. An AEC-Q100 version exists (GRF2013W) |
 
-**Not read yet (the curves and tune notes are PDFs and images): gain, compression point, saturated power and supply current at 915 MHz on 3.0 V.** The 18.5 dB figure is at 1.9 GHz; about 20 dB is expected at 915 MHz, and §3 assumes it. Its lifecycle status is not stated on the maker's page. Task 04-DAT-1 settles all of this before layout.
+**Read on 19 December 2026** (data sheet Release A, 18 December 2025; the tune notes' data tables; `data/grf2013_spars_3v3.json`):
+
+| Source | Bias | Frequency | Gain | OP1dB |
+|---|---|---|---|---|
+| S-parameters, −25 dBm in | 3.3 V, 15 / 30 / 50 / 70 mA | 915 MHz | 18.0 / 19.2 / 19.9 / 20.2 dB (S11 −12 to −21 dB, S22 −11 to −16 dB) | — |
+| Tune note "3.3V 20mA 100-1000 MHz" | 3.3 V, 20 mA | 941 MHz | 18.3 dB | 14.1 dBm |
+| Tune note "3.3V 56mA 100-6000 MHz" | 3.3 V, 56 mA | 1000 MHz | 19.4 dB | 17.9 dBm |
+| Tune note "700-900 MHz S11 S22 optimized" | 4.8 V, 85 mA | 900 MHz | 20.4 dB | 22.3 dBm |
+
+Guerrilla RF publishes nothing at 3.0 V and no saturated power or current under compression at any supply: on 3.0 V the compression point is the estimate of `input_stage.op1` (14.5 dBm at 25 mA, 15.6 dBm at 40 mA, 16.8 dBm at 56 mA, the 3.3 V points scaled by the voltage swing). Small-signal gain at 915 MHz is 19–20 dB at 30–70 mA on 3.3 V, against the 17.6–18.9 dB the chain needs compressed. Its lifecycle status is not stated on the maker's page. Task 04-DAT-1 remains open for the 3.0 V compression, saturation and current, which only a bench measurement (04-MEAS-1) gives.
 
 ## 3. Circuit (start values)
 
