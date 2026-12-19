@@ -95,18 +95,20 @@ def connector_j1(x_node):
 
 
 def j1_port(j1):
-    """P2: a same-plane lumped port from J1's signal pad to its two ground pads, one sheet to each, driven in parallel (as G and P1): a parallelogram
-    across the gap from the signal pad's edge to the ground pad's edge, ground (-) to signal pad (+)."""
+    """P2: a same-plane lumped port from J1's signal pad to its two ground pads, one sheet to each, driven in parallel (as G and P1): a rectangle
+    across the gap where the signal pad and the ground pad face each other (in KiCad's footprint they overlap by 0.1 mm in x), ground (-) to signal
+    pad (+). fem's port current density runs along u over the sheet, so the sheet's ends lie on the two pads' edges, at right angles to u; a sheet
+    slanted across the gap (u along its slanted sides, the ends along the pad edges) gives a different voltage path than its computed length, and
+    Z(P2, P2) did not converge with it (the field solve of geometry ff03deac, 19 December 2026)."""
     sp = j1["J1 signal pad"].bounds
     out = []
     for side, sg in (("+y", 1), ("-y", -1)):
         gp = j1[f"J1 ground pad {side}"].bounds
-        ya, yb = (sp[3], gp[1]) if sg > 0 else (sp[1], gp[3])           # signal pad edge, ground pad edge
-        xb = sp[2]                                                      # half the signal pad's edge, ending at its right corner, shifted onto the
-        xa = xb - (sp[2] - sp[0]) / 2                                   # ground pad's edge, starting at its left corner (the gap crossed at a slant,
-        d = gp[0] - xa                                                  # as the die's port sheets cross theirs)
-        poly = Polygon([(xa, ya), (xb, ya), (xb + d, yb), (xa + d, yb)])
-        out.append((poly, (0.0, -float(sg))))
+        x0, x1 = max(sp[0], gp[0]), min(sp[2], gp[2])
+        if x1 - x0 < 0.05:
+            sys.exit(f"J1: the signal pad and the {side} ground pad face each other over {x1 - x0:.3f} mm only: no port sheet")
+        ya, yb = (sp[3], gp[1]) if sg > 0 else (sp[1], gp[3])
+        out.append((box(x0, min(ya, yb), x1, max(ya, yb)), (0.0, -float(sg))))
     return out
 
 
