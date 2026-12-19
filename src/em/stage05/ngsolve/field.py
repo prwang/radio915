@@ -10,8 +10,9 @@ hash is the geometry key. The key of every checkpoint (src/em/runs.py) is that h
 this file) and the mesh a step starts from: a part value, a drive level or a parameter of drain_hb.py changes no field key.
 
 Steps, each a checkpoint of the runs database (src/CLAUDE.md rule 10):
-1. Adaption (adapt()): the mesh is refined for port-level goals of the 21-port closed by a fixed reference termination set (REF, by port type; no part
-   value): the S-parameters in that reference, written as impedances, of P1 (driven at an intrinsic drain node behind 0.15 nH with 3.8 pF across
+1. Adaption (adapt()): the mesh is refined for port-level goals of the 21-port closed by a fixed reference termination set (REF, by port type: fixed
+   numbers of this file, rounded from a die of the EPC2038's class and from typical parts; the design's part values and die model do not enter, and a
+   change of REF is a change of the field code, which re-keys every field step): the S-parameters in that reference, written as impedances, of P1 (driven at an intrinsic drain node behind 0.15 nH with 3.8 pF across
    it) and its transmission to P2 at f0, 2f0 and 3f0 of 915 MHz, and at f0 also the reflections at G (driven at an intrinsic gate node behind 4.8 ohm
    and 0.075 nH, 8.9 pF across) and at RF_OUT and the transmission from P1 to G; each to a relative tolerance (TOL, TOL_IN, TOL_GD). References: P2,
    RF_OUT and SAW 50 ohm; the RF capacitor sites (CH C2 C3 C4) 2.2 pF, the blocking and bypass sites (CB CBY C_BLK C_BYP C_IN) 47 pF, C_DEC 100 nF,

@@ -1,6 +1,6 @@
 """Test of the field layer's storage (field.result) on a toy geometry, with a small field solution (about 20 s): a microstrip line 3 mm long on a 0.5 mm
 laminate, a port sheet under each end (A, B), one geometric unknown: the line's length (the middle of the line stretches, its far end with port B moves
-to +x). The runs database of this test lies in a temporary folder.
+to +x). The runs database and the solver's scratch (fem.CACHE, with its own build of the solver driver) of this test lie in a temporary folder.
   1. The first call computes: adaption (two passes, the port goals of fem.port_goals), Z and the adjoint dZ/dp at the step frequencies, the gradient
      check by the moved mesh, the sweep at the rest of the frequencies; the record holds Z at every sweep frequency, dZ/dp at the step frequencies (one
      unknown, 2 x 2 ports), and the check (largest error below 0.01).
@@ -13,7 +13,8 @@ import numpy as np
 import field, fem, runs
 import ngsolve as ng
 t0 = time.time()
-runs.DIR, runs.DB = (lambda d: (os.path.join(d, "runs"), os.path.join(d, "runs.sqlite")))(tempfile.mkdtemp(prefix="field_store_"))
+TMP = tempfile.mkdtemp(prefix="field_store_")
+runs.DIR, runs.DB, fem.CACHE = os.path.join(TMP, "runs"), os.path.join(TMP, "runs.sqlite"), TMP        # the solver's scratch too: a field.py run is not disturbed
 LENGTH, ER, F_STEP, F_SWEEP = 3.0, 3.0, [1.0, 2.0], [0.5, 1.0, 2.0]
 
 

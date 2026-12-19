@@ -13,7 +13,8 @@ and the capacitor values of src/prototypes/data/final_stage_field_parts.json. Th
 gradient check passed. The step:
 1. Check of the last step: if results/lengths.json records a step whose geometry and capacitors are the stored design, the field solved at that
    geometry is its check: adopt() against the start point it recorded (less violation is better; with none at either, less power from the cell). If it
-   is not better, the start point's trims and capacitors are written back and the run stops.
+   is not better, the start point's trims and capacitors are written back and the run stops; a later run from that same start point stops too (the
+   same field result would give the same step).
 2. Range of each length: the tuning bounds of PRD 05 section 4.6 for the lengths, an opening of at least 0.7 mm for a loop (section 4.3) and for
    L_D (input_stage.OPEN_MIN), the least depth of T1 (output_network_printed.T1_DEPTH_MIN), narrowed to what the layout allows (final_stage.check:
    clearances of both stages, stage 05 inside 12 x 12 mm, both stages inside 15 x 15 mm). The width of both stages is not used for the ranges of the
@@ -469,6 +470,9 @@ def main():
     r0, (c0, _), cell0 = met(z), violation(z), c_start[1]
     caps_of = lambda c: {n: float(v) for n, v in zip(CAPS, c)}
     last = json.load(open(OUT)) if os.path.isfile(OUT) else {}
+    if "rejected" in last and last["start"]["geometry"] == key and all(abs(last["start"]["capacitors_pf"][n] - v) < 1e-9 for n, v in caps_of(C_START).items()):
+        sys.exit("The step from this start point was solved and rejected (results/lengths.json): the same field result would give the same step. "
+                 "No step until the start point, its field result or the step's model changes.")
     if last.get("point", {}).get("geometry") == key and all(abs(last["point"]["capacitors_pf"][n] - v) < 1e-9 for n, v in caps_of(C_START).items()):
         s0, pr = last["start"], last["predicted"]
         better = adopt((s0["violation"], s0["cell_mw"]), (c0, cell0))
