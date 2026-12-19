@@ -18,19 +18,21 @@ result, what is left) in the same commit as its work, and deletes it when the ta
    cap0402_sheet.py for the changed values, item 22). The next solve waits for J1 in the field model (item 25).
 5. **Mesh refinement stops at its unknowns cap** before its two-pass criterion (remaining error 0.8–1.3 tolerances at 3.3–3.6 M unknowns; the
    port-level goals of `field.py` behave the same, 0.95 at 3.34 M). Resolve before acceptance.
-6. **Front-end KiCad layout: blocks moved as rigid routed units, then only the links between them** (branch `frontend-layout`, worktree
-   /home/ubuntu/tx915_frontend, `src/pcb/`). State c5cd99e: owner's narrow floorplan (`src/pcb/floorplan_owner.webp`) placed at 52.0 × 53.0 mm,
-   34 open connections (11 inside stages), 3 DRC clearance errors. Cause (owner, 19 December 2026: "the route of the rotated and moved block, why
-   isn't that preserved? the routing should be easy"): `gen_board.py` / `routing.py` rebuild every track from the placement on each build, so moving
-   a block threw away its finished internal routing. Fix the method: (1) each stage block (01 PLL, 02 VCO with its can, 03 IF modulator and mixer,
-   04 SAWs, 06 converters and bias, 07 MCU) is a rigid unit: its footprints, tracks, vias and keep-outs in a local frame, taken from the last build
-   in which that stage had 0 open connections inside it (git history: before f9e5e4e) or routed once in its own frame; the build places each unit
-   with one rotation and one translation applied to all of it; a test checks that a unit's internal nets stay connected after the transform. (2) The
-   router then routes only the nets between units (and to the PA block's pads), with bridges as before (1206 or 0603/0805 zero-ohm, each stocked with
-   a parts-log row and screenshot, `src/CLAUDE.md` rule 11); L2 without tracks; dangling items are errors. (3) Floorplan as the owner drew it;
-   cell pads at the top right and the edge lanes as built. Open for the owner, do not decide: U9's 20 mm from the PLL and VCO (PRD 01 §3.2, PRD 06
-   §5); report its distance. Round 6 (b6a2a0b): units in place, 0 open inside units, DRC/ERC/parity 0; 33 open between units and in stage 06's bottom band (6 inside 06); the antenna line was narrowed to 1.0 mm, which is not 50 Ω: restore a 50 Ω line (2.08 mm microstrip, or a grounded coplanar line of 50 Ω on this stackup, computed and stated) by moving J1 or the PA block. Owner (19 December 2026): "the PA itself has the J1": J1 is part of the PA block, at its output edge (the field-solved block ends at the load, J1's pad), so no antenna line runs on the front-end board; remove that line, place J1 with the PA block at its output, and use the freed width (the PA block may move back east) for the 10 lines through the strip between the PLL unit and the mixer. Next: route every link between units and the bottom band, with the bridges it needs, until no open connection is left or a stated topological reason remains for each. Goal: 0 open inside units, the fewest between units, DRC 0, ERC 0, parity 0. Post the top-copper picture on the
-   desktop (`DISPLAY=:10`, `src/env/post.py`, detached), commit on the branch, update this item.
+6. **Front-end KiCad layout: RF chain on one side, PLL and converter/bias reach the MCU without crossing it** (branch `frontend-layout`, worktree
+   /home/ubuntu/tx915_frontend, `src/pcb/`). State fe58b0c: 52.0 × 53.0 mm, rigid routed units (`units.py`, internal routing kept under rotation
+   and translation, 46 nets checked), J1 inside the PA block, 32 open connections, DRC/ERC/parity 0. Owner (19 December 2026), on the picture of
+   the open connections (`src/pcb/floorplan_owner.webp`, his sketch over it): "the floorplan fails: the big 8 V and PLL blocks against the MCU are
+   crossing the RF chain; do the floorplan with the RF all on one side, to give way for the PLL and the converter/bias to reach the MCU". His
+   sketch: the RF chain down the left side (VCO with its can at the top left, then the mixer and the IF/SAW filter, the PA block with J1 at the
+   bottom left), the PLL in the bottom middle next to it, the 8.6 V converter (U9 and its chain) at the bottom right, the MCU and the +3.3 V
+   converter at the top; the MCU's lines to the PLL, the converter, the bias DACs and the sense lines then run down the middle and right without
+   crossing the RF path. Do: re-floorplan with the rigid units (rotate and move as needed, keep their internal routing), keep the RF path short and
+   continuous along the left (LO from the can to the mixer, mixer to the SAWs to the PA block input; the PLL tap from the LO line to the PLL),
+   then route the links between units and the bottom band; bridges 1206 or 0603/0805 where a crossing remains (stocked, parts-log row, screenshot,
+   `src/CLAUDE.md` rule 11); L2 without tracks; dangling items are errors; DRC 0, ERC 0, parity 0. Board size: as small as this allows, report it.
+   Open for the owner, do not decide: U9 within 20 mm of the PLL and VCO (PRD 01 §3.2, PRD 06 §5); report the distances. Post first the placement
+   picture with the open connections as black straight lines from pad to pad (as `/tmp/.../fe_open.png` was drawn: DRC unconnected items resolved
+   to their pads or track ends, board coordinates, no crop offset), then the routed result the same way; commit on the branch; update this item.
 
 ## Decisions (owner)
 
