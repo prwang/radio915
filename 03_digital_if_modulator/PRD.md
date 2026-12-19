@@ -21,9 +21,9 @@ Modulation: O-QPSK with half-sine chips (constant envelope), 1 Mchip/s. The synt
 | Port | Description | Level |
 |---|---|---|
 | `STREAM` | From stage 07: SPI data pin of the STM32U545 (PA7 or PB5), master, transmit only → U10 input | One bit per 12.8 ns (78 Mbit/s), 2.8 V logic; U10's input switches high from 2.0 V |
-| `RP_03_LO` | From stage 02 `LO_OUT`, 50 Ω, to the MX1 LO port | +6 dBm (+6.3 dBm at `RP_02_LO` less 0.3 dB of line and PLL tap); 888–905 and 936–942 MHz |
+| `RP_03_LO` | From stage 02 `LO_OUT`, 50 Ω, to the MX1 LO port | +6 dBm in the stored design (+6.3 dBm at `RP_02_LO` less 0.3 dB of line and PLL tap); a design variable of `output_network_printed.py` from +6 dBm to the mixer's level, +10 dBm; 888–905 and 936–942 MHz |
 | `RP_03_RF` | MX1 RF port → stage 04 SAW FL1, 50 Ω | −1.6 dBm typical, −2.3 dBm with the buffer at its data-sheet output limits (`digital_if_chain.py`) |
-| Rail | +3.3 V RF (stage 06) → U10 | 37.7 mW, 11.4 mA (32.8 mA peak of IF current, with the switching term) |
+| Rail | +3.3 V RF (stage 06) → U10 | 37.8 mW, 11.5 mA (33.0 mA peak of IF current, with the switching term) |
 
 ## 2. Circuit
 
@@ -45,30 +45,30 @@ Modulation: O-QPSK with half-sine chips (constant envelope), 1 Mchip/s. The synt
 - The 0805CS-222 carries 25.7 mA peak, 18.2 mA rms into 50 Ω against its 140 mA rating; 5.8 mW of loss in it.
 
 ### 2.3 Level (`diode_ring.py`, `digital_if_chain.py`)
-At 15 MHz the buffer and the filter give the mixer 1.14 V open circuit from 26 Ω; the ring takes 27.1 mA peak at +6 dBm of LO (68 % of the mixer's 40 mA IF limit), as a port of about 17 Ω, and the buffer gives 32.8 mA peak (its levels are specified at 24 mA; its limit is ±50 mA).
+At 15 MHz the buffer and the filter give the mixer 1.14 V open circuit from 26 Ω; the ring takes 27.1 mA peak at +6 dBm of LO (68 % of the mixer's 40 mA IF limit; 27.5 mA at +10 dBm), as a port of about 16 Ω, and the buffer gives 33.0 mA peak (its levels are specified at 24 mA; its limit is ±50 mA).
 
-Output of the generic ring model (Broadcom's published HSMS-282x parameters) at 915 MHz against the LO at the mixer:
+Output of the generic ring model (Broadcom's published HSMS-282x parameters) at 915 MHz against the LO at the mixer. The ring runs once per level, in parallel; the design range +6 to +10 dBm in 0.5 dB steps (`results/diode_ring.txt`), shown here in 1 dB steps:
 
-| LO at the mixer, dBm | −6 | −3 | 0 | +3 | +6 | +10 | +13 |
-|---|---|---|---|---|---|---|---|
-| Output, dBm, generic ring | −11.8 | −8.8 | −5.9 | −3.0 | −0.3 | +1.8 | +2.4 |
-| 3-IF product, dBc | −14.0 | −14.1 | −14.5 | −15.4 | −18.2 | −26.3 | −30.7 |
+| LO at the mixer, dBm | −6 | −3 | 0 | +3 | +6 | +7 | +8 | +9 | +10 |
+|---|---|---|---|---|---|---|---|---|---|
+| Output, dBm, generic ring | −11.78 | −8.80 | −5.85 | −2.97 | −0.29 | +0.46 | +1.06 | +1.49 | +1.82 |
+| 3-IF product, dBc | −14.0 | −14.1 | −14.5 | −15.4 | −18.2 | −20.2 | −22.4 | −24.5 | −26.3 |
 
-Below about +3 dBm the output is the LO less 6 dB; above it the IF current can no longer switch the larger LO current and the output saturates. As an ordinary mixer the same ring gives 5.95 dB of conversion loss where the MCA1-24LH+ datasheet gives 7.26 dB, so 1.31 dB is taken off its outputs.
+Below about +3 dBm the output is the LO less 6 dB; above it the IF current can no longer switch the larger LO current and the output compresses: 0.79 dB per dB of LO between +6 and +6.5 dBm, 0.31 dB per dB between +9.5 and +10 dBm. `diode_ring.curve` makes each column a smooth monotone function of the LO level (cubic Hermite pieces with PCHIP slopes, in JAX); `digital_if_chain.py` and, through `efficiency_budget.p_drv_in_dbm`, the optimiser of `output_network_printed.py` use that one function. As an ordinary mixer the same ring gives 5.95 dB of conversion loss where the MCA1-24LH+ datasheet gives 7.26 dB, so 1.31 dB is taken off its outputs.
 
 | Item | Value |
 |---|---|
-| LO at the mixer | **+6 dBm** |
+| LO at the mixer | **+6 dBm** (stored design; design variable from +6 to +10 dBm) |
 | Output at `RP_03_RF` | −1.6 dBm with the buffer typical, −2.3 dBm at its data-sheet output limits (26 Ω; the ring then takes 20.9 mA); −5.60 dBm after the two SAWs at 2.0 dB, the driver's input (`results/digital_if_chain.json`) |
 | Level the mixer must give for the driver at the top of its current range | −1.7 dBm (`results/diode_ring.json`: drive +13.85 dBm at the design point of the idealised network, the GRF2013's compressed gain 19.55 dB at 56 mA, two SAWs at 2.0 dB); with the stage-05 network and SYS-3 the driver's gain does not close (PRD 04, task 04-SIM-2) |
-| With the LO at +10 dBm | +0.5 dBm |
+| Driver input after the two SAWs against the LO at the mixer | −5.60 / −4.84 / −4.25 / −3.81 / −3.48 dBm at +6 / +7 / +8 / +9 / +10 dBm (`results/digital_if_chain.json`, `drv_in_table`) |
 | LO through the mixer | −34.4 dBc against the signal (L–R isolation 42 dB) |
 | 3-IF product | −18.2 dBc at the mixer; in the masks of §2.4 |
 
 The MCA1-24LH+ in its ordinary mode is switched by a +10 dBm LO, about 20 mA peak, and +5 dBm of signal is its 1 dB compression. Here the IF switches it with 27 mA peak, harder than that LO, and the LO port carries +6 dBm (12.6 mA peak): just past that +5 dBm, which agrees with the model's saturation above +3 dBm.
 
 ### 2.4 Masks (`digital_if_chain.py`)
-IF port as a soft limiter fitted to the ring's 3-IF product, LO leakage, SAWs at their guaranteed attenuation, final as a hard limiter (the worst case for the mirrored image), after the final:
+IF port as a soft limiter fitted to the ring's 3-IF product at the design's LO level (read from `results/output_network_printed.json`), LO leakage, SAWs at their guaranteed attenuation, final as a hard limiter (the worst case for the mirrored image), after the final; the program ends with RESULT: PASS when every mask holds. At the stored LO of +6 dBm:
 
 | Channel, MHz | 903 | 909 | 915 | 920 | 921 | 924 | 927 |
 |---|---|---|---|---|---|---|---|
@@ -76,7 +76,7 @@ IF port as a soft limiter fitted to the ring's 3-IF product, LO leakage, SAWs at
 | Outside 902–928 MHz, dB (limit −20) | −28.2 | −32.7 | −42.0 | −33.8 | −32.7 | −27.8 | −28.2 |
 | Error vector (system limit 10 %, SYS-7) | 3.4 % | 3.4 % | 3.4 % | 3.4 % | 3.4 % | 3.4 % | 3.4 % |
 
-With one SAW, from 960 MHz up: −53.1, −60.6 and −67.7 dBc/MHz at 920, 924 and 927 MHz, all above the limit. The SAW attenuation between 882.5 and 902 MHz and between 928 and 970 MHz is interpolated, not guaranteed; the images of most channels fall there.
+At +10 dBm, the top of the LO range, the 3-IF product falls to −26.3 dBc and the LO through the mixer rises to −32.5 dBc; the worst row from 960 MHz is −77.7 dBc/MHz at 927 MHz, outside 902–928 MHz −27.8 dB, error vector 3.4 %: the masks do not bound the LO level. With one SAW, from 960 MHz up: −53.1, −60.6 and −67.7 dBc/MHz at 920, 924 and 927 MHz, all above the limit. The SAW attenuation between 882.5 and 902 MHz and between 928 and 970 MHz is interpolated, not guaranteed; the images of most channels fall there.
 
 ## 3. Sub-layouts
 

@@ -9,9 +9,15 @@ Diodes: HSMS-282x SPICE parameters as Broadcom publishes them (IS 2.2e-8 A, N 1.
 one per arm, as a generic Schottky ring. The MCA1-24LH+ has no open model; its own ring (level 10) has a higher drive level, so the
 figures here are a pointer, to be measured on the part (PRD 03, task 03-MEAS-1). The same ring run as an ordinary mixer gives its
 conversion loss, which digital_if_chain.py compares with the MCA1-24LH+ datasheet.
+Table against the LO level at the mixer (LO_ROWS): -6 to +3 dBm in 3 dB steps (the ring's linear range, information) and the design range
++6 to +10 dBm in 0.5 dB steps, from the start of output_network_printed.py's LO variable up to the MCA1-24LH+'s own LO level (level 10,
++10 dBm). The table is over a physical operating point, not a design scan: the ring runs in parallel, once per level. curve() turns a column
+of it into a smooth monotone function of the LO level (piecewise cubic Hermite with the Fritsch-Carlson slopes of scipy's PCHIP, evaluated
+in JAX): digital_if_chain.py and efficiency_budget.py, and through it the optimiser of output_network_printed.py, use the one function.
 Level the mixer must give: the drive of the final at the design point (results/final_stage_drive.json, final_stage_drive.py) less the
 driver's compressed gain at that drive at the top of its current range (grf2013.py: measured 3.3 V data, I_DRV_HI_MA) plus two SAWs at
-2.0 dB (SF2098H datasheet, typical). The driver's conditions on each channel are judged in output_network_printed.py.
+2.0 dB (SF2098H datasheet, typical), and the LO that gives it, read from the table; information. The driver's conditions on each channel are
+judged in output_network_printed.py with the LO level chosen there.
 ngspice is an external circuit solver; the run still takes a few seconds.
 """
 import os
@@ -19,14 +25,20 @@ import subprocess
 import tempfile
 import json
 import math
+from concurrent.futures import ThreadPoolExecutor
 import numpy as np
+import jax.numpy as jnp
+from scipy.interpolate import PchipInterpolator
 from scipy.optimize import brentq
 import if_filter as F
 import grf2013
 
+HERE = os.path.dirname(os.path.abspath(__file__))
+
 F_LO, F_IF, R0 = 900e6, 15e6, 50.0
 SAW_IL, N_SAW = 2.0, 2                             # dB: SAW loss typical; SAWs in the chain
-P_DRV = 10 * math.log10(json.load(open("results/final_stage_drive.json"))["reference"]["p_drive"] * 1e3)   # dBm, design point
+LO_ROWS = (-6.0, -3.0, 0.0, 3.0) + tuple(6.0 + 0.5 * k for k in range(9))      # dBm at the mixer: information rows, then the design range +6 ... +10
+P_DRV = 10 * math.log10(json.load(open(os.path.join(HERE, "results", "final_stage_drive.json")))["reference"]["p_drive"] * 1e3)   # dBm, design point
 G_DRV = float(grf2013.gain_db(grf2013.I_DRV_HI_MA, P_DRV))   # dB, the driver's compressed gain at that drive, top of its current range
 TARGET = P_DRV - G_DRV + N_SAW * SAW_IL            # dBm the mixer must give
 T_STOP, T_STEP, T_SKIP = 2.0e-6, 5e-12, 0.4e-6     # 24 IF cycles analysed after the start-up
@@ -84,6 +96,22 @@ def run(p_lo_dbm, v_if, r_if=R0):
     return dbm(amp(F_LO + F_IF)), dbm(amp(F_LO)), dbm(amp(F_LO + 3 * F_IF)), np.abs(i).max()
 
 
+def curve(lo_dbm, values):
+    """Smooth monotone function of the LO level through the table points (lo_dbm, values): cubic Hermite pieces with scipy's PCHIP slopes,
+    evaluated in JAX (continuous first derivative, exact gradient). Defined over the table's range."""
+    xs, ys = np.asarray(lo_dbm, float), np.asarray(values, float)
+    ds = PchipInterpolator(xs, ys).derivative()(xs)
+    xj, yj, dj = jnp.asarray(xs), jnp.asarray(ys), jnp.asarray(ds)
+
+    def f(lo):
+        i = jnp.clip(jnp.searchsorted(xj, lo) - 1, 0, len(xs) - 2)
+        h = xj[i + 1] - xj[i]
+        t = (lo - xj[i]) / h
+        return ((2 * t**3 - 3 * t**2 + 1) * yj[i] + (t**3 - 2 * t**2 + t) * h * dj[i] + (-2 * t**3 + 3 * t**2) * yj[i + 1]
+                + (t**3 - t**2) * h * dj[i + 1])
+    return f
+
+
 def thevenin(flt, r_buf):
     """Open-circuit amplitude and source impedance of buffer + IF filter at the IF, for a buffer output resistance r_buf."""
     zs, zp = F.arms(np.array([F_IF]), r_buf)
@@ -91,23 +119,29 @@ def thevenin(flt, r_buf):
 
 
 if __name__ == "__main__":
-    flt = json.load(open("results/if_filter.json"))
+    flt = json.load(open(os.path.join(HERE, "results", "if_filter.json")))
     v_if, z_if = thevenin(flt, flt["R_BUF"])
     print(f"Buffer: {flt['E_BUF']:.2f} V fundamental, {flt['R_BUF']:.1f} ohm; filter CS {flt['CS']*1e12:.0f} pF, LP {flt['LP']*1e9:.0f} nH, "
           f"CP {flt['CP']*1e12:.0f} pF; at the mixer: {v_if:.2f} V open circuit from {z_if.real:.1f}{z_if.imag:+.1f}j ohm")
     print(f"Level the mixer must give: {TARGET:.1f} dBm ({P_DRV:.2f} dBm from the driver, {G_DRV:.2f} dB of compressed gain from the GRF2013 at {grf2013.I_DRV_HI_MA:.0f} mA, two SAWs at {SAW_IL} dB)")
+    with ThreadPoolExecutor(len(LO_ROWS) + 1) as pool:                  # one ngspice process per LO level, and the ordinary mixer
+        jobs = [pool.submit(run, p, v_if, z_if.real) for p in LO_ROWS]
+        ordinary = pool.submit(run, 10.0, 0.1)
+        res = [j.result() for j in jobs]
+        s0 = ordinary.result()[0]
     print(" LO dBm | 915 MHz out dBm | loss from LO dB | LO+3IF dBc | IF current peak mA")
     rows = []
-    for p in (-6, -3, 0, 3, 6, 10, 13):
-        s_, lo, h3, ipk = run(p, v_if, z_if.real)
+    for p, (s_, lo, h3, ipk) in zip(LO_ROWS, res):
         rows.append((p, s_, h3 - s_, ipk))       # LO dBm, output dBm, 3-IF product dBc, IF current A
-        print(f" {p:+6.0f} | {s_:15.1f} | {p - s_:15.1f} | {h3 - s_:10.1f} | {ipk*1e3:8.1f}")
-    lo_need = brentq(lambda p: run(p, v_if, z_if.real)[0] - TARGET, -3, 13, xtol=0.1)
-    s_, lo, h3, ipk = run(lo_need, v_if, z_if.real)
-    print(f"LO for {TARGET:.1f} dBm out: {lo_need:+.1f} dBm at the mixer; 3 IF product {h3 - s_:.1f} dBc; IF current {ipk*1e3:.1f} mA peak")
+        print(f" {p:+6.1f} | {s_:15.2f} | {p - s_:15.2f} | {h3 - s_:10.1f} | {ipk*1e3:8.1f}")
+    out = curve([r[0] for r in rows], [r[1] for r in rows])
+    slope = np.diff([r[1] for r in rows]) / np.diff(LO_ROWS)
+    print(f"Output against LO, +6 to +10 dBm: {', '.join(f'{q:.2f}' for q in slope[4:])} dB per dB between the rows (monotone: {bool(np.all(slope > 0))})")
+    lo_need = brentq(lambda p: float(out(p)) - TARGET, LO_ROWS[0], LO_ROWS[-1])
+    print(f"LO for {TARGET:.1f} dBm out (the ring model, before digital_if_chain.py's correction to the MCA1-24LH+ datasheet): {lo_need:+.2f} dBm at the mixer")
     print("Same ring as an ordinary mixer: LO +10 dBm, IF 0.1 V from 50 ohm")
-    s0 = run(10, 0.1)[0]
     p_if = 10 * np.log10((0.1 / 2) ** 2 / (2 * R0) * 1e3)
     print(f"  915 MHz out {s0:.1f} dBm from {p_if:.1f} dBm of IF: conversion loss {p_if - s0:.1f} dB (MCA1-24LH+ datasheet: 7.26 dB at 901 MHz)")
-    json.dump(dict(v_if=v_if, lo_dbm=lo_need, out_dbm=s_, h3_dbc=h3 - s_, i_if_pk=ipk, target=TARGET, p_drv=P_DRV, g_drv=G_DRV,
-                   saw_il=SAW_IL, n_saw=N_SAW, conv_loss_ordinary=p_if - s0, rows=rows), open("results/diode_ring.json", "w"), indent=1)
+    json.dump(dict(v_if=v_if, lo_need_dbm=lo_need, target=TARGET, p_drv=P_DRV, g_drv=G_DRV, saw_il=SAW_IL, n_saw=N_SAW,
+                   conv_loss_ordinary=p_if - s0, lo_design_range_dbm=[LO_ROWS[4], LO_ROWS[-1]], rows=rows),
+              open(os.path.join(HERE, "results", "diode_ring.json"), "w"), indent=1)

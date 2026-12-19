@@ -1,8 +1,18 @@
-EPC2038 class F output network, all inductors printed. R_L = 56.5 ohm, C_OUT = 3.84 pF. 19 variables: 13 printed dimensions (continuous), the driver current (continuous), 5 capacitors (standard values).
+EPC2038 class F output network, all inductors printed. R_L = 56.5 ohm, C_OUT = 3.84 pF. 23 variables: 13 printed dimensions, the driver current, the LO level and the three gate swings (continuous), 5 capacitors (standard values).
 Objective: power from the cell for +28.0 dBm at the load, typical part at the design point, mean of the 902, 915 and 928 MHz channels (drain_hb.py).
-Start point (the stored design of commit 41aaf20): CH 3, lH 2.32732, l1 5.40417, C2 1.8, l2 0.429405, C3 2.4, l3 0.93798, CB 47, LF 4.03488, L2 5.43204, L3 5.93547, C4 1.8, l4 5.13231, wF 0.563727, w2 0.2, w3 0.206038, w1 0.300874, d1 0.9, Idrv 30
-Loops field-solved and models compiled in 10.4 s (automatic differentiation: exact gradient of the power from the cell through the harmonic balance, exact Jacobian of 53 conditions).
-Battery-to-RF at least 50 % (SYS-3) on every channel. Information: drive against DRIVE_MAX_MW 25.31, 24.90, 26.34 mW, drain efficiency against the break-even 76.59 % (efficiency_budget.py).
+Start point (the stored design of commit 41aaf20): CH 3, lH 2.32732, l1 5.40417, C2 1.8, l2 0.429405, C3 2.4, l3 0.93798, CB 47, LF 4.03488, L2 5.43204, L3 5.93547, C4 1.8, l4 5.13231, wF 0.563727, w2 0.2, w3 0.206038, w1 0.300874, d1 0.9, Idrv 30, LO 6, A915 1.45, A902 1.45, A928 1.45
+Loops field-solved and models compiled in 3.4 s (automatic differentiation: exact gradient of the power from the cell through the harmonic balance, exact Jacobian of 56 conditions).
+Battery-to-RF at least 50 % (SYS-3) on every channel. Information: drive against DRIVE_MAX_MW 25.31, 24.90, 26.34 mW, drain efficiency against the break-even 77.25 % (efficiency_budget.py).
 Optimiser budget for the whole run: 45 s.
 
 Iteration 1: calibration of the loops (kL, kR, kC, lead length mm): LF 0.742 0.843 1.000 2.200; L2 0.728 0.936 1.000 2.250; L3 0.742 0.939 1.000 2.253
+  no point meets the conditions with 1.0 dB of harmonic margin (SLSQP: Positive directional derivative for linesearch, 96 iterations). Least shortfall, capacitors continuous, the limits themselves (no margin): the largest compressed-gain margin of the driver with every other condition held
+  SLSQP: Optimization terminated successfully, 75 iterations; worst margin of any other condition -0.0000
+  CH 3.308, lH 2.089, l1 6.500, C2 1.500, l2 0.300, C3 2.700, l3 0.571, CB 47.000, LF 4.305, L2 6.000, L3 6.500, C4 2.300, l4 2.391, wF 0.770, w2 0.200, w3 0.200, w1 0.300, d1 1.916, Idrv 25.879, LO 9.702, A915 1.476, A902 1.446, A928 1.548
+  compressed gain against the gain needed: 915 MHz +0.36 dB, 902 MHz +0.65 dB, 928 MHz -0.16 dB
+  conditions active there (margin below 0.005): 2f, stray x 1.0 +0.0029, 2f, stray x 1.2 +0.0000, 3f, stray x 1.2 +0.0000, outline width +0.0000, LF opening +0.0000, 6f from the harmonic balance, 928 MHz +0.0000, battery-to-RF (SYS-3), 902 MHz -0.0000
+  variables at a bound: l1_mm 6.500 (upper), C2_pF 1.500 (lower), l2_mm 0.300 (lower), C3_pF 2.700 (upper), CB_pF 47.000 (upper), L2_nH 6.000 (upper), L3_nH 6.500 (upper), w2_mm 0.200 (lower), w3_mm 0.200 (lower), w1_mm 0.300 (lower)
+
+Optimiser time used: 9.7 s in 2 calls (limit 45 s); whole run 13 s
+
+RESULT: FAIL: no point meets the conditions inside the bounds; the shortfall is printed above
