@@ -1,7 +1,7 @@
 """Battery-to-RF efficiency budget (PRD 00 section 1, PRD 06, design doc "Power and efficiency budget").
 
 Power tree (single Li-ion cell, 3.0-4.2 V, 3.7 V nominal):
-  cell -> TPS63070 (forced PWM) -> V_PA (8.64 V) -> final drain (EPC2038, class F)
+  cell -> TPS63070 (power save) -> V_PA (8.64 V) -> final drain (EPC2038, class F)
                                                  -> 5.0 V LDO (0.45 mA quiescent) -> ADF4106 charge-pump supply VP (0.5 mA)
   cell -> TPS63070 (power save) -> +3.3 V RF     -> driver (GRF2013, class A, its quiescent current), LO stage Q2c, 74LVC1G34 IF buffer
                                                  -> LDOs (2.8 V) -> synthesizer, VCO, gate bias: their current drawn from 3.3 V;
@@ -23,11 +23,11 @@ from epc2038_sizing import P_ANT_MIN, LOSS_DB, P_C, V_PA_NOM, V_PA_MIN
 from grf2013 import I_DRV_LO_MA, I_DRV_HI_MA, OP1_POINTS, op1_dbm, gain_db   # noqa: F401  (the driver's conditions read them from here)
 
 SYS3_MIN = 0.50              # battery-to-RF efficiency, all converters included (PRD 00, SYS-3): the judged figure of the stages
-# TPS63070 efficiency in forced PWM (PS/SYNC low, the TX mode), read on 19 December 2026 from the vector curves of TI datasheet SLVSC58B
-# (revised March 2019) Figure 14 (PWM only, V_OUT = 9 V, 25 C, TI's 1.5 uH inductor) at 110 mA: 85.5 % at V_IN = 3.0 V, 86.4 % at 4.2 V,
-# 86.0 % at 3.7 V interpolated; over 100-121 mA 84.6-86.5 / 85.0-87.0 / 85.3-87.5 %. V_OUT = 8.6 V lies between Figure 12 (7 V) and
-# Figure 14 (9 V); the 9 V figure is used.
-ETA_VRM_READ = {3.0: 0.855, 3.7: 0.860, 4.2: 0.864}
+# TPS63070 efficiency in power save (PS/SYNC high), read on 19 December 2026 from the vector curves of TI datasheet SLVSC58B (revised March 2019)
+# page 21, Figure 13 (PFM/PWM, V_OUT = 9 V, 25 C, TI's 1.5 uH inductor; overlay data/tps63070_slvsc58b_fig13_read.png) at 110 mA: 86.6 % at
+# V_IN = 3.0 V, 89.1 % at 4.2 V, 88.1 % at 3.7 V interpolated; over 100-121 mA 86.2-87.1 / 87.6-88.5 / 88.7-89.4 %. V_OUT = 8.6 V lies between
+# Figure 11 (7 V) and Figure 13 (9 V); the 9 V figure is used. The bursts and what they do to the carrier: vpa_pfm.py.
+ETA_VRM_READ = {3.0: 0.866, 3.7: 0.881, 4.2: 0.891}
 # Drive of the final: computed by final_stage_drive.py (drain_hb.py's harmonic balance with an idealised network) from the EPC2038 datasheet curves.
 # Driver: one GRF2013 gain block on the +3.3 V RF rail, no pre-driver (grf2013.py: OP1dB and gain at 3.3 V). Its input is the mixer's output
 # through the two SAWs, typical buffer and typical SAW loss (digital_if_chain.py). Its DC power is 3.3 V times the quiescent current.
@@ -141,7 +141,7 @@ if __name__ == "__main__":
     print(f"  outside the target: STM32U545 on +2.8 V DIG, {I_MCU_MA * 2.8:.0f} mW ({I_MCU_MA} mA typical at 160 MHz) -> "
           f"{V_RF * I_MCU_MA / float(eta_rf(i_mcu)):.0f} mW from the cell through the +3.3 V RF converter")
     print(f"  driver input from the SAWs {P_IN_DRV_DBM:.2f} dBm at LO {LO_DBM:+.2f} dBm (digital_if_chain.py)")
-    print("V_PA converter (TPS63070, forced PWM) read from TI Figure 14 (V_OUT = 9 V, 110 mA): "
+    print("V_PA converter (TPS63070, power save) read from TI Figure 13 (V_OUT = 9 V, PFM/PWM, 110 mA): "
           + ", ".join(f"{e*100:.1f} % at a {v:.1f} V cell" for v, e in ETA_VRM_READ.items()))
     cells = tuple(ETA_VRM_READ.items())
     print(f"\n1. Operating points of the final from final_stage_drive.py (datasheet typical curves), +28.0 dBm at the antenna, driver at {I_DRV_MA:.1f} mA")

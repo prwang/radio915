@@ -1,45 +1,45 @@
-Window in power save, 0.1 % divider: 8.541 ... 8.918 V (reference -1 / +3 %, divider +/-0.18 %); typically 8.730 V (+1 %); forced PWM would be 8.541 ... 8.745 V
+Window in power save, 0.1 % divider: 8.541 ... 8.918 V (reference -1 / +3 %, divider +/-0.18 %); typically 8.730 V (+1 %)
 Burst calibration: Figure 32 (5 V in, boost) inductor current in a burst 0.580 A; Figure 34 (12 V in, buck) 0.580 A; TI board's effective output capacitance 10.2 / 13.4 uF; rates 133 / 115 kHz
 
-Final at the design point (gate swing 1.418 V held, 8.643 V): AM 8.96 %/V of V_PA (0.775 dB/V), AM-to-PM 0.000 deg/V (the static model gives none); incremental load on V_PA 121.3 ohm (87.1 ohm DC)
-  gate bias: AM 39.2 %/V, AM-to-PM 0.00 deg/V
+Final at the design point, 915 MHz, stored network (gate swing 1.446 V held, 8.643 V): AM 9.43 %/V of V_PA (0.815 dB/V), AM-to-PM 0.207 deg/V (static model); incremental load on V_PA 115.9 ohm (89.9 ohm DC)
+  gate bias: AM 35.1 %/V, AM-to-PM -4.46 deg/V
 
-Bursts (DV = 50 mV p-p at the converter output) and the ripple at the drain feed (post-filter 1 uH + 22 uF, DCR 20 / 50 mohm, ESR 3 mohm, into 121 ohm; resonance 33.9 kHz)
+Bursts (DV = 50 mV p-p at the converter output) and the ripple at the drain feed (post-filter 1 uH + 22 uF, DCR 20 / 50 mohm, ESR 3 mohm, into 116 ohm; resonance 33.9 kHz)
   cell  load   C_out    rate   on    feed ripple pk [mV]   first sideband [dBc]
-  3.0   90   13.6 uF   63.9 kHz 0.52      8.1 /    8.0            -69.0
-  3.0   90   17.9 uF   48.6 kHz 0.52     19.3 /   18.5            -61.4
-  3.0   90   66.0 uF   13.2 kHz 0.52     31.6 /   30.3            -59.4
-  3.0  100   13.6 uF   62.6 kHz 0.57      8.6 /    8.5            -68.5
-  3.0  100   17.9 uF   47.6 kHz 0.57     21.1 /   20.1            -60.7
-  3.0  100   66.0 uF   12.9 kHz 0.57     35.5 /   33.8            -59.5
-  3.0  110   13.6 uF   59.6 kHz 0.63     10.0 /    9.8            -67.4
-  3.0  110   17.9 uF   45.3 kHz 0.63     25.9 /   24.3            -59.0
-  3.0  110   66.0 uF   12.3 kHz 0.63     36.5 /   34.7            -59.8
-  3.7   90   13.6 uF   77.8 kHz 0.41      4.9 /    4.9            -73.5
-  3.7   90   17.9 uF   59.1 kHz 0.41     10.2 /   10.0            -67.1
-  3.7   90   66.0 uF   16.0 kHz 0.41     46.5 /   38.3            -58.7
-  3.7  100   13.6 uF   79.7 kHz 0.46      4.6 /    4.6            -74.0
-  3.7  100   17.9 uF   60.6 kHz 0.46      9.4 /    9.3            -67.7
-  3.7  100   66.0 uF   16.4 kHz 0.46     39.6 /   33.7            -58.6
-  3.7  110   13.6 uF   80.3 kHz 0.50      4.5 /    4.4            -74.1
-  3.7  110   17.9 uF   61.0 kHz 0.50      9.2 /    9.0            -67.8
-  3.7  110   66.0 uF   16.6 kHz 0.50     29.7 /   28.8            -58.5
-  4.2   90   13.6 uF   84.8 kHz 0.36      4.0 /    4.0            -75.4
-  4.2   90   17.9 uF   64.4 kHz 0.36      8.0 /    7.9            -69.3
-  4.2   90   66.0 uF   17.5 kHz 0.36     61.1 /   43.8            -58.3
-  4.2  100   13.6 uF   88.4 kHz 0.40      3.6 /    3.6            -76.2
-  4.2  100   17.9 uF   67.2 kHz 0.40      7.1 /    7.1            -70.2
-  4.2  100   66.0 uF   18.2 kHz 0.40     45.6 /   39.1            -58.0
-  4.2  110   13.6 uF   90.8 kHz 0.44      3.4 /    3.4            -76.7
-  4.2  110   17.9 uF   69.0 kHz 0.44      6.6 /    6.6            -70.8
-  4.2  110   66.0 uF   18.7 kHz 0.44     38.2 /   35.5            -57.7
+  3.0   90   13.6 uF   63.9 kHz 0.52      8.1 /    8.0            -68.5
+  3.0   90   17.9 uF   48.6 kHz 0.52     19.3 /   18.5            -60.9
+  3.0   90   66.0 uF   13.2 kHz 0.52     31.6 /   30.3            -59.0
+  3.0  100   13.6 uF   62.6 kHz 0.57      8.6 /    8.5            -68.1
+  3.0  100   17.9 uF   47.6 kHz 0.57     21.1 /   20.1            -60.2
+  3.0  100   66.0 uF   12.9 kHz 0.57     35.5 /   33.8            -59.1
+  3.0  110   13.6 uF   59.6 kHz 0.63     10.0 /    9.8            -66.9
+  3.0  110   17.9 uF   45.3 kHz 0.63     25.9 /   24.3            -58.5
+  3.0  110   66.0 uF   12.3 kHz 0.63     36.5 /   34.7            -59.3
+  3.7   90   13.6 uF   77.8 kHz 0.41      4.9 /    4.9            -73.0
+  3.7   90   17.9 uF   59.1 kHz 0.41     10.2 /   10.0            -66.7
+  3.7   90   66.0 uF   16.0 kHz 0.41     46.6 /   38.3            -58.3
+  3.7  100   13.6 uF   79.7 kHz 0.46      4.6 /    4.6            -73.5
+  3.7  100   17.9 uF   60.6 kHz 0.46      9.4 /    9.3            -67.2
+  3.7  100   66.0 uF   16.4 kHz 0.46     39.7 /   33.8            -58.1
+  3.7  110   13.6 uF   80.3 kHz 0.50      4.5 /    4.4            -73.6
+  3.7  110   17.9 uF   61.0 kHz 0.50      9.1 /    9.0            -67.4
+  3.7  110   66.0 uF   16.6 kHz 0.50     29.6 /   28.8            -58.0
+  4.2   90   13.6 uF   84.8 kHz 0.36      4.0 /    4.0            -75.0
+  4.2   90   17.9 uF   64.4 kHz 0.36      8.0 /    7.9            -68.9
+  4.2   90   66.0 uF   17.5 kHz 0.36     61.0 /   43.8            -57.9
+  4.2  100   13.6 uF   88.4 kHz 0.40      3.6 /    3.6            -75.7
+  4.2  100   17.9 uF   67.2 kHz 0.40      7.1 /    7.1            -69.8
+  4.2  100   66.0 uF   18.2 kHz 0.40     45.6 /   39.1            -57.5
+  4.2  110   13.6 uF   90.8 kHz 0.44      3.4 /    3.4            -76.2
+  4.2  110   17.9 uF   69.0 kHz 0.44      6.6 /    6.6            -70.4
+  4.2  110   66.0 uF   18.7 kHz 0.44     38.2 /   35.5            -57.3
   burst rates 12 ... 91 kHz: the post-filter's resonance lies inside; its peak gain 9.1 (DCR 20 mohm) / 4.0 (50 mohm)
-  worst case: a burst rate at the resonance, 185.1 mV pk at the feed -> -41.6 dBc per sideband (AM -41.6, PM -326.1 dBc)
-  06-5 (ripple at the feed <= 20 mV pk; set for the forced-PWM spur figure): NOT MET at the resonance (185 mV); damping the post-filter to Q = 1 needs about 0.21 ohm in series (2.4 mW at 105 mA)
-  switching inside a burst (2.1-2.7 MHz, 0.65 A peak): 14.8 mV p-p at the converter, x3.5e-04 -> -139 dBc at +/-2.1-2.7 MHz
+  worst case: a burst rate at the resonance, 185.0 mV pk at the feed -> -41.2 dBc per sideband (AM -41.2, PM -69.5 dBc)
+  06-5 (ripple at the feed <= 20 mV pk): NOT MET at the resonance (185 mV); damping the post-filter to Q = 1 needs about 0.21 ohm in series (2.4 mW at 105 mA)
+  switching inside a burst (2.1-2.7 MHz, 0.65 A peak): 14.8 mV p-p at the converter, x3.5e-04 -> -138 dBc at +/-2.1-2.7 MHz
 
-Charge-pump supply: at most 185 mV at the LDO, through 100 ohm + 10 uF (x0.013 at 12 kHz and above): 2397 uV pk = 479 ppm of VP. In lock the phase detector's output is the phase error times I_CP; even with I_CP following VP one to one this modulates the correction by 479 ppm of the residual error (<= 1 deg rms, 01-5): -108 dBc
-Gate bias (buffer on +5.0 V VP, 1 kohm + 1 nF): the same ripple on the gate would give -28.8 dBc; LDO + buffer supply rejection >= 33 dB at 12-91 kHz keeps it 20 dB under the drain's sidebands (a requirement on the buffer, PRD 06 open question 7)
+Charge-pump supply: at most 185 mV at the LDO, through 100 ohm + 10 uF (x0.013 at 12 kHz and above): 2395 uV pk at VP. VTUNE ripple that would take the error vector to 10 %: 0.13 rad x 12 kHz / 54 MHz/V = 30 uV pk (no credit for the loop, whose crossover is above the bursts): VP-to-VTUNE rejection of the LDO, the ADF4106 and the loop together >= 38 dB at 12-91 kHz (a requirement: 06-CHK-1, 06-MEAS-1)
+Gate bias (buffer on +5.0 V VP, 1 kohm + 1 nF): the same ripple on the gate would give -29.6 dBc; LDO + buffer supply rejection >= 32 dB at 12-91 kHz keeps it 20 dB under the drain's sidebands (a requirement on the buffer, PRD 06 open question 7)
 
 Chain (digital_if_chain.py's), columns: channel | before the limiter | after the final: in band %, EVM %, outside 902-928 dB, from 960 MHz dBc/MHz
 supply constant                          903   99.4   5.7  -31.2  -102.0 |  99.6   3.4  -28.2   -81.5
@@ -52,17 +52,24 @@ power save, 34 kHz bursts                927   99.5   5.7  -31.2   -86.6 |  99.6
 Window top 8.918 V; converter output crest 8.970 V with the whole ripple above it and a load release inside a burst (06-3 / SYS-8: <= 9.0 V, the converter's output range; 30 mV left); at the feed, mean plus the resonant ripple, 9.128 V (the EPC2038 is rated 100 V, the VP LDO's input 25 V)
   output with the gate fully driven, typical RDS(on), at 9.128 V: +28.96 dBm (<= +30 dBm); +28.58 dBm with RDS(on) maximum
   PSD at that power: +5.9 dBm / 3 kHz (<= 8 dBm)
-  harmonics of the stored network at +28.0 dBm (drain_hb, network of output_network_printed.json), change from the set-point 8.643 V, dB at 2f..7f:
-    915 MHz: 8.73 V +0.05 -0.37 +0.14 -1.67 -0.83 +0.13;  8.92 V +0.14 -1.21 +0.51 -4.48 -2.92 -0.29
-    902 MHz: 8.73 V +0.03 -0.36 -0.05 -0.29 -1.11 -0.03;  8.92 V +0.10 -1.21 -0.14 -0.45 -4.13 -0.98
-    928 MHz: 8.73 V +0.08 -0.37 +1.08 -2.04 -0.74 -0.37;  8.92 V +0.23 -1.22 +2.90 -7.86 -2.57 -1.27
+Harmonics at the load, +28.0 dBm, stored network (drain_hb), 2f..7f [dBc] (limits -40 -70 -70 -70 -70 -55); judged at 8.643 and 8.730 V with the computed stray capacitance:
+  stray x 1.0, 915 MHz: 8.64 V  -45.3  -79.0  -76.9  -95.2  -74.0  -69.0 (-3.99) | 8.73 V  -45.2  -79.4  -76.7  -96.9  -74.8  -68.9 (-4.82) | 8.92 V  -45.1  -80.2  -76.4  -99.7  -76.9  -69.3 (-5.14)
+  stray x 1.0, 902 MHz: 8.64 V  -43.6  -70.0  -71.5  -96.3  -79.2  -73.2 (-0.00) | 8.73 V  -43.6  -70.4  -71.6  -96.6  -80.3  -73.2 (-0.37) | 8.92 V  -43.5  -71.2  -71.7  -96.7  -83.3  -74.2 (-1.21)
+  stray x 1.0, 928 MHz: 8.64 V  -47.5  -75.0  -83.9  -90.6  -70.0  -63.8 (+0.00) | 8.73 V  -47.4  -75.3  -82.8  -92.6  -70.7  -64.1 (-0.74) | 8.92 V  -47.3  -76.2  -81.0  -98.4  -72.6  -65.0 (-2.57)
+  stray x 0.8, 915 MHz: 8.64 V  -45.4  -79.1  -77.7  -97.0  -78.6  -76.9 (-5.40) | 8.73 V  -45.4  -79.4  -77.6  -98.5  -79.4  -76.6 (-5.35) | 8.92 V  -45.3  -80.3  -77.3 -101.1  -81.5  -76.8 (-5.26)
+  stray x 0.8, 902 MHz: 8.64 V  -43.8  -70.0  -72.3  -98.2  -83.7  -80.8 (-0.00) | 8.73 V  -43.8  -70.4  -72.4  -98.5  -84.8  -80.7 (-0.36) | 8.92 V  -43.7  -71.2  -72.5  -98.7  -87.8  -81.5 (-1.19)
+  stray x 0.8, 928 MHz: 8.64 V  -47.6  -75.1  -85.2  -92.7  -74.8  -71.5 (-4.81) | 8.73 V  -47.5  -75.5  -84.2  -94.7  -75.5  -71.8 (-5.50) | 8.92 V  -47.4  -76.3  -82.5 -100.3  -77.3  -72.6 (-6.34)
+  stray x 1.2, 915 MHz: 8.64 V  -45.2  -78.9  -76.0  -93.2  -68.9  -63.7 (+1.13) | 8.73 V  -45.1  -79.3  -75.8  -95.1  -69.7  -63.7 (+0.27) | 8.92 V  -45.0  -80.1  -75.3  -98.3  -71.9  -64.4 (-1.86)
+  stray x 1.2, 902 MHz: 8.64 V  -43.5  -70.0  -70.7  -94.2  -74.1  -67.7 (+0.03) | 8.73 V  -43.4  -70.3  -70.7  -94.5  -75.3  -67.8 (-0.34) | 8.92 V  -43.4  -71.2  -70.7  -94.6  -78.2  -68.9 (-0.73)
+  stray x 1.2, 928 MHz: 8.64 V  -47.4  -74.8  -82.4  -88.0  -64.7  -58.8 (+5.32) | 8.73 V  -47.3  -75.2  -81.3  -90.1  -65.5  -59.3 (+4.54) | 8.92 V  -47.2  -76.0  -79.4  -96.0  -67.3  -60.3 (+2.66)
+  worst margin to the mask, judged rows: +0.003 dB (in brackets: the largest harmonic less its limit; the stored network sits on its active conditions, 3f at 902 MHz and 6f at 928 MHz, at the set-point). With stray x 1.2 the harmonic balance exceeds the mask at the set-point already: the stray conditions are judged on output_network_printed.py's current-ratio model, which V_PA does not change
 
-Efficiency, Figure 13 (PFM/PWM) against Figure 14 (PWM only) at 110 mA: 86.6 % against 85.5 % at 3.0 V, 88.1 % against 86.0 % at 3.7 V, 89.1 % against 86.4 % at 4.2 V
-Battery-to-RF per channel of the stored network (output_network_printed.json; its overhead), power save / forced PWM:
-  915 MHz: 52.2 / 51.7 % at 3.0 V, 52.9 / 51.9 % at 3.7 V, 53.4 / 52.1 % at 4.2 V
-  902 MHz: 51.1 / 50.6 % at 3.0 V, 51.8 / 50.8 % at 3.7 V, 52.3 / 51.0 % at 4.2 V
-  928 MHz: 52.6 / 52.0 % at 3.0 V, 53.3 / 52.3 % at 3.7 V, 53.8 / 52.5 % at 4.2 V
+Efficiency, Figure 13 (PFM/PWM, 9 V) at 110 mA: 86.6 % at 3.0 V, 88.1 % at 3.7 V, 89.1 % at 4.2 V
+Battery-to-RF per channel, stored network, overhead 256 mW (efficiency_budget.py):
+  915 MHz: 8.64 V 51.9 / 52.6 / 53.1 % at 3.0 / 3.7 / 4.2 V; 8.73 V 51.6 / 52.3 / 52.7 % at 3.0 / 3.7 / 4.2 V
+  902 MHz: 8.64 V 50.8 / 51.5 / 52.0 % at 3.0 / 3.7 / 4.2 V; 8.73 V 50.5 / 51.2 / 51.6 % at 3.0 / 3.7 / 4.2 V
+  928 MHz: 8.64 V 52.3 / 53.0 / 53.5 % at 3.0 / 3.7 / 4.2 V; 8.73 V 52.0 / 52.7 / 53.2 % at 3.0 / 3.7 / 4.2 V
 
-Judged limits, worst channel, worst burst rate: error vector 3.6 % (constant supply 3.4 %; <= 10 %), outside 902-928 MHz -28.2 dB (<= -20), from 960 MHz -71.3 dBc/MHz (<= -69.2), output +28.96 dBm (<= +30), PSD +5.9 dBm / 3 kHz (<= 8), 6 dB bandwidth 820 kHz (sidebands -42 dBc do not move it), converter crest 8.970 V (<= 9.0)
+Judged limits, worst channel, worst burst rate: error vector 3.6 % (constant supply 3.4 %; <= 10 %), outside 902-928 MHz -28.2 dB (<= -20), from 960 MHz -71.3 dBc/MHz (<= -69.2), output +28.96 dBm (<= +30), PSD +5.9 dBm / 3 kHz (<= 8), 6 dB bandwidth 820 kHz (sidebands -41 dBc do not move it), harmonic mask +0.00 dB, converter crest 8.970 V (<= 9.0)
 
 RESULT: PASS: no judged limit bites in power save

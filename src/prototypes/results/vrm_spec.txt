@@ -1,30 +1,23 @@
 Feedback divider R1 = 100 k, R2 = 10.2 k, 0.1 % -> V_PA = 8.643 V (divider current 78.4 uA)
-Window, forced PWM: reference +/-1 %, divider +/-0.18 %: 8.541 ... 8.745 V
+Window, power save: reference -1 / +3 %, divider +/-0.18 %: 8.541 ... 8.918 V; typically 8.730 V (+1 %)
   lower edge vs the load's sizing corner (8.54 V): +1 mV
-  upper edge vs the 9.0 V ceiling: 255 mV left for ripple and turn-off overshoot (converter output range; the transistor is rated 100 V)
+  upper edge vs the 9.0 V ceiling: 82 mV left for ripple and turn-off overshoot; crest with the whole burst ripple above the window's top and a load release inside a burst 8.970 V (vpa_pfm.py; converter output range; the transistor is rated 100 V)
 Output power at the antenna:
   V_PA = 8.54 V (minimum): 28.00 dBm with RDS(on) 3.3 ohm, 28.39 dBm with 2.1 ohm
   V_PA = 8.64 V (nominal): 28.10 dBm with RDS(on) 3.3 ohm, 28.49 dBm with 2.1 ohm
-  V_PA = 8.75 V (maximum): 28.21 dBm with RDS(on) 3.3 ohm, 28.59 dBm with 2.1 ohm
-Load: 105 mA DC at the upper edge (ideal class F); the part is rated 2 A
+  V_PA = 8.92 V (maximum): 28.38 dBm with RDS(on) 3.3 ohm, 28.76 dBm with 2.1 ohm
+Load: 107 mA DC at the upper edge (ideal class F); the part is rated 2 A
 Operating region: V_CELL 3.0-4.2 V is always below V_PA, so the converter always boosts.
-Conduction loss only, from the datasheet on-resistances (switching loss is not published):
-  V_CELL = 3.0 V: inductor current 336 mA, conduction loss 14.7 mW = 1.6 % of the output
-  V_CELL = 3.7 V: inductor current 272 mA, conduction loss 9.4 mW = 1.0 % of the output
-  V_CELL = 4.2 V: inductor current 240 mA, conduction loss 7.2 mW = 0.8 % of the output
+Conduction loss only, from the datasheet on-resistances, bursts at 0.58 A (switching loss is not published):
+  V_CELL = 3.0 V: inductor current 342 mA, conduction loss 25.9 mW = 2.8 % of the output
+  V_CELL = 3.7 V: inductor current 277 mA, conduction loss 20.5 mW = 2.2 % of the output
+  V_CELL = 4.2 V: inductor current 244 mA, conduction loss 17.7 mW = 1.9 % of the output
 Start-up: needs V_CELL >= 3.0 V while V_PA < 3.0 V; delay 70 us + soft start 850 us; power good at 96 %.
 
 +3.3 V RF rail: a second TPS63070, power save (PS/SYNC high), same 1.5 uH inductor and layout; divider R1 = 316 k, R2 = 100 k (1 %) -> 3.328 V
   load 67.9 mA (2.8 V LDO loads, IF buffer, LO stage at LO +6.0 dBm, driver at 24.1 mA); efficiency 91.7 % at a 3.7 V cell (Figure 38, 5 V out: the nearest curve TI publishes)
   From a 3.0-4.2 V cell to 3.3 V the converter runs in buck mode above about 3.4 V of cell and in its buck-boost region below: the 5 V curve is boost-mode data; 06-MEAS-1 measures it
   Start-up: needs V_CELL >= 3.0 V while the rail is below 3.0 V, as for V_PA: an empty cell starts neither converter
-Load release at TX turn-off, dV = I * t_loop / C_out (loop response is not published; simulate with TI's PSpice model):
-  C_out =  44 uF effective, response 20 us: dV =   48 mV
-  C_out =  66 uF effective, response 20 us: dV =   32 mV
-  C_out =  66 uF effective, response 50 us: dV =   79 mV
-  C_out =  88 uF effective, response 50 us: dV =   60 mV
-Ripple to AM, AM = ripple / (V_PA - Vk):
-  20 mV pk at the feed (06-5): -58.0 dBc per sideband
-  8 mV pk: -66.0 dBc per sideband
-  2 mV pk: -78.0 dBc per sideband
-Set-point trim from a 0-2.8 V output through 620 kohm into FB: +129 mV (0 V) ... -323 mV (2.8 V); over the window 8.22 ... 8.87 V; firmware keeps V_PA <= 8.8 V, 200 mV below the ceiling
+
+V_PA bursts (vpa_pfm.py): 12 ... 91 kHz over the cell, the load and the output capacitance (14 ... 66 uF effective), 50 mV p-p at the converter; at the drain feed up to 185 mV peak where a burst rate meets the post-filter's resonance: -41.2 dBc per sideband
+No set-point trim: the window's top (8.918 V) and the ripple leave 30 mV under 9.0 V, and an upward trim of the FB node would take a high part above it; the output power is set by the drive (PRD 05 section 4.1)
