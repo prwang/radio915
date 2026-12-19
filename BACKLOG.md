@@ -153,7 +153,13 @@ result, what is left) in the same commit as its work, and deletes it when the ta
    3D). Solve 1 (geometry ff03deac, 40.8 min, 38 GB peak): adaption not converged (remaining error 27.5) and GRADIENT CHECK FAIL (up to
    9.3 %): its P2 sheets were slanted across the pad gap and fem's port voltage was wrong for them (Z(P2,P2) −j4749 Ω on the start mesh against
    −j205 Ω for a vertical sheet); P2 is now two rectangles across the 0.1 mm where the pads face each other (−j205 Ω, as the vertical sheet).
-   Solve 2 at geometry 40d83d41 started 19 December 2026 (nice 19, background). Left: lengths.py (check of the step, next step) and
+   Solve 2 (geometry 40d83d41, 52.2 min, 47 GB peak; 3.64 M unknowns, adaption not converged, remaining 1.35; gradient check 1.8e-5):
+   every electrical row met in the field: 2f −40.6, 3f −70.9, 4f −84.9, 5f −85.6, 6f −83.1, 7f −61.0 dBc; battery-to-RF 51.6 / 51.0 / 51.5 %;
+   |Γ| at RF_OUT 0.065 / 0.092 / 0.092; drive margin +2.20 / +2.67 dB; loop 0.73, GRF2013 |Γ_in| 0.94; stage 05 11.91 mm; clearance 0;
+   MISSED: both stages with J1 17.66 mm wide (15). Match loss 0.61 dB (information). The step from it (T1 fold to the end of its range,
+   +0.366 mm; C2 1.8, C_BLK 33, C_BYP 33 pF) narrows to 16.93 mm predicted, every electrical row still met; stored, geometry 77207927,
+   solve 3 started 19 December 2026. The width cannot reach 15 mm by the step (T1 fold and gate trace only): about 1.9 mm stays over.
+   Left: lengths.py (check of the step, next step) and
    analyse.py on that field, input_diagnosis.py and final_stage_drive.py after them, the next solve (≤ 1 more), stock checks and
    cap0402_sheet.py for C3 2.2 / C4 1.8 / 47 pF sites, `input_stage.py` with the calibrated gate model (redesigns copper) and its figures
    (INPUT_STAGE.md drive table, PRD 07 hot margin +1.38 dB, input_stage.json), `test_step.py` / `test_snap.py` over 45 s with the stored step.
