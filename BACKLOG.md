@@ -108,3 +108,21 @@ result, what is left) in the same commit as its work, and deletes it when the ta
    in the background), then `lengths.py` (check of the step) and `analyse.py`. (5) Repeat steps while the judged rows are not all met in the field
    and the steps improve them, at most three field solves, posting each step picture before its solve. Commit each step; update this item and
    items 3 and 4 with the field results; report the acceptance table, Z_in at RF_OUT per step, and what is left.
+26. **V_PA converter in power save (PFM) unless a real limit bites** (owner, 19 December 2026: "if the converter spur doesn't break the frequency
+   mask and we can still receive it (MSK is phase modulation, the spur doesn't hurt the receiver's SNR), the −50 dBc should not exist; study what
+   actually bites, if nothing, then PFM"). Owner decision: criterion 06-7's "≤ −50 dBc" converter-spur figure is removed; the judged limits are the
+   FCC ones (15.247: 6 dB bandwidth ≥ 500 kHz, ≤ +30 dBm, PSD ≤ 8 dBm/3 kHz, 15.247(d) −20 dB outside 902–928 MHz, the restricted band from 960 MHz,
+   the harmonic mask of PRD 05) and the reception of the signal (the receiver's chip or error-vector figure of PRD 00/07, whichever the documents
+   judge by). Work in a worktree on a new branch `vpa-pfm` from `drain-connection` (the main tree is used by item 25; no FEM). Study, each with its
+   source: (1) the TPS63070's power-save behaviour at 8.643 V out, 90–110 mA, 3.0–4.2 V in: burst rate and ripple from SLVSC58B (figures, typical
+   application) or TI's transient model in ngspice/Xyce (06-SIM-2) with this design's inductor and capacitors and the drain feed's LC filter; the
+   reference's −1/+3 % in power save: window 8.54–8.92 V with the 0.1 % divider. (2) What the ripple does to the carrier: AM through the saturated
+   final (output follows V_PA), AM-to-PM of the final if the models give it, and V_PA ripple through the +5.0 V VP LDO into the PLL's charge pump;
+   the resulting sidebands against each FCC limit above, and against reception (error vector or chip errors from `digital_if_chain.py`'s error
+   vector model with the sidebands added). (3) The window's top: output power (≤ +30 dBm), the converter's 9 V output range with ripple, the
+   EPC2038 rating; the bottom stays 8.54 V, so R_L and the +28.0 dBm guarantee are unchanged; the mask at nominal values (`src/CLAUDE.md` rule 4).
+   (4) The gain: power-save efficiency from SLVSC58B Figure 13 (9 V, PFM) read at 100–110 mA as the Figure 14 reading was (overlay picture kept),
+   and battery-to-RF per channel (`efficiency_budget.py`). If no judged limit bites: V_PA in power save in every place (PRD 00, 05, 06 §2.1 and
+   criteria, 07: PS/SYNC tied high in hardware and the VRM_MODE line removed, `efficiency_budget.py` on Figure 13, BOM, READMEs, `run_all.sh`), 06-7
+   rewritten to the judged limits; the chain run under `timeout 45`; merge into `drain-connection` after item 25's commits (rule 9: branch and
+   worktree retired); add to item 6 that the MCU's VRM_MODE line goes. If a limit bites: say which, by how much, keep forced PWM. Update this item.
