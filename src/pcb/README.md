@@ -1,23 +1,22 @@
-# TX915 front end: initial KiCad layout (all stages except the PA)
+# TX915 front end: KiCad layout (all stages except the PA)
 
 One board, all parts on the top side, signal copper on L1 only, L2 a solid ground plane.
 KiCad 10.0.9. The project is generated: `design.py` (parts, pins and nets, named as in the PRDs) and `placement.py` are
 the sources; `build.sh` makes the schematic, the board and the checks from them.
 
-**Status: the requirement of zero unconnected items is not met. Placement is done; 69 connections have no L1 path
-(DRC: 69 unconnected items).** Apart from those, DRC has no errors, and the schematic-parity check reports 0 issues.
-The open connections and their causes are listed below.
+**Status: open connections inside every stage: 0. Open connections between stages: 17** (listed below). DRC has no
+errors (dangling tracks and vias are errors and there are none), schematic parity 0 issues, ERC 0 errors.
 
 ## Files
 
 | File | What |
 |---|---|
-| `design.py` | parts, values, part numbers, pins and nets (156 parts incl. the PA block, 88 nets) |
-| `placement.py` | position and rotation of every part, with the floor plan in its docstring |
+| `design.py` | parts, values, part numbers, pins and nets (169 parts incl. the PA block, 95 nets) |
+| `placement.py` | position and rotation of every part, with the floor plan in its docstring; frozen: a courtyard overlap stops the build and prints the legal positions |
 | `gen_footprints.py` | project footprint library `tx915.pretty` (sources below) |
-| `gen_schematic.py` | `tx915.kicad_sym`, `tx915_frontend.kicad_sch` (one A0 sheet; every pin on a stub with a global label), `.kicad_pro` (rules, net classes), library tables |
-| `gen_board.py`, `routing.py`, `astar.c` | board: outline, footprints, the drawn 50 ohm lines and +3.0 V RF trunk, ground vias, L1 router, pours, fences |
-| `report.py` | the figures of this file (area, stages, vias, L2, crossings) |
+| `gen_schematic.py` | `tx915.kicad_sym`, `tx915_frontend.kicad_sch` (one A0 sheet; every pin on a stub with a global label), `.kicad_pro` (rules, severities, net classes), library tables |
+| `gen_board.py`, `routing.py`, `astar.c` | board: outline, footprints, drawn copper (50 ohm lines, +3.3 V RF trunk and branch, MCU fan-out and power, the short links where lines interlock), ground vias, L1 router, pours, fences |
+| `report.py` | the figures of this file: area, stages, vias, L2, crossings, converter distances, open connections by stage |
 | `render.py` | pictures with kicad-cli |
 | `pictures/` | `top_copper_silk.png` (L1, silk, fab), `l2_ground.png`, `render_3d_top.png` (no 3D models installed: bare board) |
 
@@ -25,13 +24,12 @@ Build: `./build.sh` (about 3 minutes). It needs `~/opt/ngsolve-venv` for the foo
 
 ## Board
 
-- Outline 90.0 x 53.0 mm = **4770 mm²**. This is a placement figure with the routing not closed: it is not a lower
-  bound, since closing needs more crossing parts. Part of it is empty (the strip under the RF line, the corner under
-  the PLL: about 900 mm²).
+- Outline 90.0 x 53.0 mm = **4770 mm²**, the floor plan of the first layout (kept; the owner ruled out a re-floorplan).
+  Part of it is empty (the strip under the RF line, the corner under the PLL: about 900 mm²).
 - Stack-up as PRD 00: L1, 0.762 mm laminate (Dk 2.65), L2 ground; 0.832 mm thick.
 - Rules: 0.1524 mm (6 mil) minimum track and clearance; via 0.3 mm drill, 0.6 mm pad (PRD 00 §2); copper to edge 0.3 mm.
   Net classes: Default 0.2 mm, PWR 0.4 mm, RF 2.08 mm. Router widths per net in `routing.py` (V_CELL 0.8, V_PA 0.5,
-  rails 0.3 to 0.4, 0.2 at the MCU and PLL pins).
+  switch nodes 0.6, rails 0.3 to 0.5, 0.2 at the MCU and PLL pins).
 - Drawn RF copper: 2.08 mm (50 ohm) on RF_MIX, SAW_OUT and ANT and on the LO run from L204 to the LO line;
   1.2 mm between C218 and RJ1; 0.76 mm into the mixer's LO pin and out of its RF pin; 0.6 mm at the SAW pads;
   RF_FB (PLL tap) 0.3 mm.
@@ -42,12 +40,12 @@ Build: `./build.sh` (about 3 minutes). It needs `~/opt/ngsolve-venv` for the foo
 | Stage | Parts | Box (x0, y0)-(x1, y1) mm | Box mm² | Courtyards mm² |
 |---|---|---|---|---|
 | 01 reference + PLL | 25 | (17.8, 19.9)-(35.2, 33.6) | 238 | 96 |
-| 02 VCO + buffer (can 26.8 x 15 mm, LO line parts) | 45 | (10.9, 6.9)-(41.7, 29.6) | 701 | 135 |
+| 02 VCO + buffer (can 26.8 x 15 mm, LO line parts) | 45 | (10.9, 5.9)-(41.7, 29.6) | 730 | 140 |
 | 03 IF modulator | 8 | (38.3, 29.8)-(60.0, 38.6) | 190 | 103 |
 | 04 SAWs | 2 | (50.6, 37.9)-(57.4, 40.3) | 16 | 12 |
 | 05 PA block (keep-out) + J1 | 2 | 15 x 15 mm block | **225** | 247 |
-| 06 power + bias, power region only (x > 44 mm) | 59 | (58.2, 0.6)-(89.3, 35.7) | 1094 | 350 (all of 06) |
-| 07 MCU + J5 pads | 12 | (43.6, 1.1)-(58.8, 20.3) | 292 | 155 |
+| 06 power + bias, power region only (x > 44 mm) | 72 | (58.2, 0.6)-(89.3, 35.7) | 1094 | 428 (all of 06) |
+| 07 MCU + J5 pads | 12 | (43.8, 1.1)-(59.4, 22.7) | 336 | 155 |
 
 Stage 06 also has the LDOs placed at their loads (U3 in the VCO can, U4 at the PLL, U5 at the MCU).
 
@@ -59,44 +57,111 @@ right edge -> J1. On one copper layer this line, with the PA block and J1 at the
 
 - left of the LO line / below the can: PLL U1 with loop filter, TCXO Y1, PLL LDO U4;
 - right of it / above the RF line: MCU U6 (J5 pads at the top edge), IF modulator U10 beside the mixer, power region
-  (cell pads J3, VRM U9, buck U2, VP LDO U7, V_PA filter, current sense U14, dividers) and the PA bias (U12, U13, U15)
-  at the PA block's left edge, where the DC pads are: V_PA top-left; +3.0 V RF, VG_FINAL, DRV_TRIM_G on the left edge
+  (cell pads J3, VRM U9, +3.3 V buck-boost U2, VP LDO U7, V_PA filter, current sense U14, dividers) and the PA bias (U12, U13, U15)
+  at the PA block's left edge, where the DC pads are: V_PA top-left; +3.3 V RF, VG_FINAL, DRV_TRIM_G on the left edge
   above the RF input.
 
 A net crosses the LO line only between the pads of a part in the line (C218 1206, RJ1 0805) or under the mixer body:
-the 3.3 mm between its pad rows is reserved for the PLL lines, REF_MCU and the IF, but no track runs there yet (the
-mixer drawing has not been checked for copper under the body). The +3.0 V RF trunk is drawn along the top edge,
-round the VCO can. The VRM and the buck are more than 20 mm from the can and the PLL.
+the 3.3 mm between its pad rows is reserved for the PLL lines, REF_MCU and the IF, and +3.3 V RF uses it now (the
+mixer drawing has not been checked for copper under the body). The +3.3 V RF trunk is drawn along the top edge,
+round the VCO can. Both TPS63070 converters are more than 20 mm from the can and the PLL (`report.py`: U2 24.1 mm from the can and
+29.4 mm from the PLL parts, U9 35.5 / 41.1 mm).
 The tank loop L1 has a 3 mm keep-out and no pour; the VCO can is drawn (silk, fab) with a via fence. The tank is 30 mm
 and the loop filter about 12 mm from the MCU; STREAM leaves the MCU on the side away from both. REF_MCU (26 MHz), once
 routed, runs about 50 mm from the TCXO past the PLL, under the mixer and up to the MCU.
 
+## Power tree (owner's change of 19 December)
+
+- +3V0_RF became **+3V3_RF**. The TPS62842 buck, its VSET resistor and its inductor are gone. **U2 is a second TI
+  TPS63070RNMR** in power-save mode (PS/SYNC to V_CELL through R621, 100 kohm; EN to V_CELL), with the VRM's parts:
+  L603 1.5 µH XFL4020 class, C616/C617 10 µF + C628 100 nF in, C630-C633 4 x 22 µF out, C629 VAUX, and divider
+  R615/R620 = 75k/24k 0.1 % (Panasonic ERA-2AEB753X / ERA-2AEB243X; 0.8 V x 4.125 = 3.30 V). 100k/32.0k was the first
+  choice; ERA-2AEB323X is not listed. L604/C618 (post-filter) stay, now on the U2 output, and feed the LDOs U3, U4, U5,
+  the LO stage and the driver (PA1 pad 4).
+- U2 uses U9's placement pattern (same offsets of inductor, input and output capacitors; divider under the IC, VAUX
+  capacitor between the column and the IC, the same for both). The gap between each IC and its inductor is reserved
+  for the switch nodes.
+- VRM U9: divider R601/R602 = 100k/10.2k 0.1 % (ERA-2AEB104X / ERA-2AEB1022X), 8.643 V; R603 620 kohm; PS/SYNC to
+  ground (forced PWM). VRM_MODE is gone, MCU pin 32 is free. **Stock flag:** ERA-2AEB104X 2 pieces and ERA-2AEB1022X 0
+  at the authorised distributors on findchips (19 Dec): see `00_system/BOM_verified.md`.
+
 ## Zero-ohm jumpers and crossing places
+
+Every crossing is a part whose pad gap carries another net (`report.py`, "crossing"):
 
 | Part | Carries | Over | Why |
 |---|---|---|---|
-| RJ1, 0 ohm 0805 (Yageo RC0805JR-070RL) | LO line (LO_OUT -> LO_MX) | +5V0_VP | the 5 V VP supply (U7, right side) to the PLL's VP filter R102 (left side); the +5V0_VP track under it reaches R102 but not yet U7 (U7.5, C613 unrouted) |
-| C218, 100 pF 1206 (DC block) | LO line | nothing yet | crossing place |
-| R108, 3.6 kohm 0603 (loop filter R3) | CP -> VTUNE | RF_FB | the PLL feedback reaches RFIN past the loop filter |
-| C605 1206, C617 0805 (router's choice) | their own nets | VRM_FB, BUCK_VSET | tracks between the pads of a capacitor |
+| RJ1, 0 ohm 0805 (Yageo RC0805JR-070RL) | LO line (LO_OUT -> LO_MX) | +5V0_VP | VP from U7 (right) to the PLL's VP filter R102 (left) |
+| RJ2, 0 ohm 0603 (Yageo RC0603JR-070RL) | VRM_PG -> VRM_PG_J | +3V3_RF trunk | PG of the VRM (U9, east) to the MCU and the PA gate (west) |
+| RJ4, 0 ohm 0603 (RC0603JR-070RL) | VRM_PG_J -> VRM_PG_U9 | +3V3_BUCK | the same line under U2, between U2 and its output capacitors |
+| RJ6, 0 ohm 0603 (RC0603JR-070RL) | VRM_PG -> VRM_PG_G | +2V8_DIG | PG into the PA gate U11; +2.8 V DIG reaches U11 and C623 |
+| RJ3, 0 ohm 0603 (RC0603JR-070RL) | +5V0_VP -> +5V0_VPB | +3V3_RF branch | VP from U7 to the bias column U12, U13, U15 |
+| RJ5, 0 ohm 0603 (RC0603JR-070RL) | +3V3_RF -> +3V3_CSA | V_PA | +3.3 V to the current-sense amplifier U14 over the V_PA line to the PA |
+| C208, 1 pF 0603; C213, 100 pF 0603 | their own nets | +2V8_VCO | VCO can: the rail reaches Q1, C206/C207 and L202/C211/C212 (both were 0402) |
+| L701 (MCU step-down inductor) | SMPS_LX -> VDD11 | +2V8_DIG | MCU pin 21 (VDDSMPS) to C707 |
+| C218, 100 pF 1206 (LO DC block) | LO line | crossing place (unused) | |
+| R108, 3.6 kohm 0603 (loop filter R3) | CP -> VTUNE | RF_FB | the PLL feedback reaches RFIN |
+| MX1 body | (pad rows) | +3V3_RF | the 3.3 mm between the mixer's pad rows |
 
-**1 zero-ohm jumper** on the board.
+**6 zero-ohm jumpers** (RJ1-RJ6). Stock: RC0603JR-070RL Avnet 990,000, RC0805JR-070RL Newark 160,000 / Avnet 864,804
+(findchips, 19 Dec; lifecycle not shown).
+
+## Dangling tracks and vias
+
+- The `.kicad_pro` had no entries for `track_dangling` and `via_dangling`, so KiCad's defaults applied: **warning**.
+  The first reports counted errors only; nothing was excluded (no DRC exclusions). KiCad does check both.
+- With both set to error (now in `gen_schematic.py`, with `isolated_copper`), the committed boards gave: 650c382 and
+  f3f9a21 199 via_dangling each (board saved without the zone fill, the ground vias of the unpoured board), 4fee3f3 one
+  track_dangling (the end of the +3.0 V trunk), 19736bd none. The visible "antennae" were track ends that stopped at a
+  pad edge instead of the pad centre (about 168), which DRC counts as connected; the router now pulls every end to the
+  pad centre where it is clear.
+- Now: **0 track_dangling, 0 via_dangling** (errors), and a geometric check finds no track end that touches nothing.
+
+## Routing
+
+Two passes (`routing.route_all`): first, for every net, only the pads of one stage (one area colour), with rip-up;
+then the legs between stages on top of that copper, without rip-up. Where a stage's own lines interlock, the copper is
+drawn (`trunks`, `mcu_power`): the +3.3 V RF trunk and its branch to RJ5 and the PA pad, the VTUNE lane along the
+bottom of the can, the MCU's VDD11 and +2V8_DIG under the body, the J5 fan-out (pins and pads in the same order),
+SWDIO outside it, pin 21 through the gap of L701, SMPS_LX, U2's output through RJ4, VRM PG to U9, +2V8_DIG round the
+PG line at U5/U11, V_PA through RJ5, VG_BUF.
+
+### Reorientations and moves (all inside the floor plan)
+
+- VCO can: Q4 group (Q4, R210-R212, C214-C217, L203, L204) 1.3 mm right; U3 rotated 270 and C219/C220 beside it;
+  C213 rotated 0 at (29.25, 16.6); C205, R202, R203 moved inside the can; Q1-Q4 SAV-541+ with the source pads joined.
+- PLL/reference: C114, C115, R109 turned so RFINB reaches C115; R103 270, C110 90, C109 below R104, R105 180; R109
+  0.3 mm down off the VTUNE lane; L10 and C10 turned 180 (IF chain in pin order).
+- MCU: C701-C710 and L701 moved round the IC (C708/C709 at L701, C703 left of the fan-out); J5 at x 52.16 (pad 11
+  clear of the trunk and of C618, pad 2 above pin 47); U5, C621, C622 at the MCU's south-east corner.
+- Power: the U2 block as above; R601/R602 under U9, C604 between the column and U9, R603/R604/C609 in the column;
+  D2 east of the output row; L602 270; U7 180; U14 90; R609/R610 270; R611/R612/C614 below U14; U12 group 0.65 mm
+  right, R616-R618/C625 below U12; R608 270; U5 180 (VRM PG runs under its body; its ground pin goes to C621's ground
+  pad); C613 beside U7; C623 180.
+
+### MCU pin assignment (DS14216, STM32U545CETxQ; changes in this layout)
+
+| Signal | Was | Now | Why |
+|---|---|---|---|
+| PA_EN | pin 26 (PB13) | pin 13 (PA3) | GPIO output; leaves the south side towards U11 |
+| VRM_PG | pin 31 (PA10) | pin 29 (PA8) | GPIO input; lowest of the VRM lines, so PG goes both east (RJ2) and south (U11) |
+| VRM_TRIM | pin 29 (PA8, TIM1_CH1) | pin 31 (PA10, TIM1_CH3) | the same timer, another channel |
+| VRM_MODE | pin 32 (PA11) | — | PS/SYNC of U9 tied to ground (owner) |
+| J5 order | | 1 +2V8_DIG, 2 GND, 3 VID_READY, 4 UART_RX, 5 UART_TX, 6 VID_MOSI, 7 VID_MISO, 8 VID_CLK, 9 VID_CS, 10 SWCLK, 11 SWDIO | pads in the order of the MCU pins (no crossing in the fan-out) |
 
 ## Ground plane
 
 - No track on L2 (`report.py`: 0). L2 is one ground zone, 4628 mm² filled.
-- 536 vias, all ground: a via at every ground pad (the tank's ground end L1.2 at a fixed place beside the loop; C115.2,
-  C704.2 and C710.2 by a short track to a neighbouring ground pad), fences along the 50 ohm lines, the can fence,
-  stitching every 2.5 mm. Every ground pad is connected.
-- L1 is poured with ground (clearance 0.25 mm), except at the tank and inside the PA block.
+- 512 vias, all ground: a via at every ground pad (fixed places, `GND_VIA_AT`, where the pads' neighbours leave no
+  room: L1.2, U6 pins 8/22/24/35/44, R602.2; U6.47 and C604.2 by a track to a ground pin with a via; U5.2 onto C621's
+  ground pad), fences along the 50 ohm lines, the can fence, stitching every 2.5 mm.
+- L1 is poured with ground (clearance 0.25 mm, minimum width 0.3 mm), except at the tank and inside the PA block.
 
-## Checks (`build/drc.rpt`, `build/erc.rpt`)
+## Checks (`build/drc.rpt`, `build/drc.json`, `build/erc.rpt`)
 
-- DRC with schematic parity: **0 errors except 69 unconnected items**; parity 0. Warnings: 156 silkscreen over copper
-  (reference texts; silk is not cleaned up), 10 connection width (diagonal track ends that meet a pad, or a pour neck,
-  narrower than 0.1524 mm).
-- ERC: 1 warning, U6 pin 44 (BOOT0, bidirectional) tied to ground, which has a power flag. BOOT0 is tied directly to
-  ground (boot from flash); the PRD's 10 kohm pull-down was left out for routing room.
+- DRC with schematic parity: **0 errors**; 17 unconnected items, all between stages; parity 0. Warnings: 170 silkscreen
+  over copper (reference texts; silk is not cleaned up), 1 connection width.
+- ERC: 0 errors, 1 warning: U6 pin 44 (BOOT0) tied to ground, which has a power flag.
 
 ## Footprints
 
@@ -105,35 +170,41 @@ library `tx915.pretty`, made by `gen_footprints.py`:
 
 | Footprint | Part | Source |
 |---|---|---|
+| SOT-343_SAV541 | SAV-541+ (Q1-Q4) | KiCad SOT-343 (SC-70-4) with a jumper pad group on pads 2 and 4: both are the source lead, joined inside the package (to be confirmed on the Mini-Circuits case drawing); the router and DRC treat the two pads as one |
 | VCO_TANK_LOOP | printed tank L1 (6.99 nH) | `src/prototypes/results/vco_tank.json`, `meander_inductor.loop_pts`; net tie |
 | MiniCircuits_DZ885 | MCA1-24LH+ | Mini-Circuits case DZ885-2 (datasheet M151777 rev. B, suggested layout PL-288) |
 | RFM_SM2016-4 | SF2098H | RFM SM2016-4 pad figure; the pad size labels read from the drawing, to be confirmed |
-| TI_RNM0015A_VQFN-HR-15 | TPS63070 | TI SLVSC58B p. 40 land pattern, pad positions read from the drawing at scale |
-| TI_DGR0008A_HVSSOP-8 | TPS62842 | TI SLVSEC6D p. 43 land pattern (KiCad's HVSSOP-8 has 0.15 mm pad gaps) |
+| TI_RNM0015A_VQFN-HR-15 | TPS63070 (U9, U2) | TI SLVSC58B p. 40 land pattern, pad positions read from the drawing at scale |
 | PA_BLOCK_15x15 | PA keep-out | this layout: pads where the PA's interfaces cross its edge |
 | PADS_CELL_2x3mm, PADS_1x11_P1.27mm | cell pads J3, J5 | wire / pogo pads, no part |
 
-## Unrouted connections (69)
+## Open connections (17, all between stages)
 
-From `diagnose()` in `routing.py`: for each open connection, the first relaxation under which the A* finds a path
-(no detour limit; no reservations; other nets' tracks ignored, with the nets it would cross). `gen_board.py` prints
-the full list (`DIAG` lines).
+`report.py` counts copper clusters per net and stage: a stage whose pads of one net lie in k clusters has k - 1 open
+connections inside the stage. **Inside every stage: 0.** Between stages (DRC ratsnest pairs, "tr" = a track of the
+net):
 
-| Group | Open connections | Count | Blocked by |
-|---|---|---|---|
-| MCU lines | PLL_LE, PLL_DATA, PLL_CLK, MUXOUT (2), REF_MCU, STREAM, VG_TRIM, DRV_TRIM, IDQ_SENSE, VPA_SENSE, VCELL_SENSE, VRM_EN, VRM_MODE, VRM_TRIM, VRM_PG (U11), PA_EN, NRST, SMPS_LX, VDD11 (2), J5.2 VID_READY, J5.3 UART_RX | 23 | +5V0_VP, +2V8_DIG, +2V8_SYN tracks; the MCU's own fan-out (J5 lines) |
-| +2V8_DIG | C622, U5.5, U6.21, C706, C702, U6.36, C623 | 7 | VRM_PG, +5V0_VP; detour limit |
-| Power region, PA bias | +3V0_RF (U14.5, C611, PA1.4, U10.5, C301, C302), +5V0_VP (U7.5, C613), V_PA_F (4), V_PA_RAW, V_CELL (U2.3), VAUX, VG_FB (2), VG_FINAL, PA_EN_G (2) | 20 | V_PA, +5V0_VP, +3V0_BUCK, VRM nets; detour limit; VAUX: no path even with the other tracks removed |
-| VCO can | +2V8_VCO (9), VCO_S (5), VTUNE | 15 | the cascode chain Q1-Q4 and its nets (Q2A_D, Q2A_S, Q2B_D, VCO_G) |
-| PLL, reference, IF | RFINB (C115), REF_OSC (R103, no path even with the other tracks removed), REF_SEL (C110), IF_A (C10) | 4 | CP, RSET, RF_FB, REFIN, IF_DRV |
+| Stages | Open connections |
+|---|---|
+| 01 / 07 | PLL_LE, PLL_DATA, PLL_CLK, MUXOUT (U1-U6), REF_MCU (R105-U6) |
+| 01 / 06 | +5V0_VP to R102 (PLL VP filter; RJ1 carries it under the LO line, the rest is open) |
+| 03 / 07 | STREAM (U6-U10) |
+| 05 / 06 | DRV_TRIM_G (U15-PA1), VG_FINAL (to PA1 pad 5) |
+| 06 / 07 | MUXOUT (U11-U6), VG_TRIM (U6-U12), DRV_TRIM (U6-U15), IDQ_SENSE (U6-U14), VRM_EN (U6-R607), VRM_TRIM (U6-R604), VPA_SENSE, VCELL_SENSE |
+
+The 01/07 lines need the path under the mixer or a crossing of the LO line; the 06/07 control lines and VRM_EN/VRM_TRIM
+cross the +3.3 V trunk (RJ2 shows the way: one 0603 per line).
 
 ## Deviations from the PRDs made for the layout
 
 - REF_EXT (U.FL J2 and the select resistor R106 of PRD 01 §1/§3.1) removed: the connector and its line took the space
   the PLL needs; R104 (series 100 ohm) stays.
-- BOOT0 tied straight to ground (no 10 kohm), MCU VDDA 1 µF dropped (100 nF kept).
+- BOOT0 tied straight to ground (no 10 kohm), MCU VDDA 1 µF dropped (100 nF kept). C709 (VDD11) sits at L701 with
+  C708, not at pin 46; pin 46 is reached by the VDD11 run under the body (to be checked against DS14216).
 - MCU pin assignment made here (PRD 07 has none, 07-DAT-1): PLL bit-bang lines on PC13-PC15 (low-speed pins), MUXOUT
   on PH1, REF on PH0 (HSE bypass), DAC1 PA4 = VG_TRIM, DAC2 PA5 = DRV_TRIM, STREAM PA7 (SPI1 MOSI), sense on PA6, PB0,
-  PB1 (ADC), VRM_TRIM PA8 (TIM1_CH1), video SPI on SPI3 (PA15, PB3, PB4, PB5), UART PB6/PB7, SWD PA13/PA14.
+  PB1 (ADC), VRM_TRIM PA10 (TIM1_CH3), VRM_PG PA8, PA_EN PA3, video SPI on SPI3 (PA15, PB3, PB4, PB5), UART PB6/PB7, SWD PA13/PA14.
 - Tag-Connect footprint removed; SWD is on the J5 pads with the video SPI and the UART (NRST is not on J5).
 - C218 (LO DC block) is a 1206 so that its pad gap can carry a crossing.
+- VRM_PG, +5V0_VP and +3V3_RF are split by the jumpers RJ2-RJ6 into VRM_PG / VRM_PG_J / VRM_PG_U9 / VRM_PG_G,
+  +5V0_VP / +5V0_VPB and +3V3_RF / +3V3_CSA (the same node through 0 ohm).

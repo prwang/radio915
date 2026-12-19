@@ -288,8 +288,8 @@ C("C628", "100n", "V_CELL", G, S6, note="U2 input, as C603")
 C("C629", "100n", "BUCK_VAUX", G, S6, note="U2 VAUX, as C604")
 for k in range(4):
     C(f"C63{k}", "22u 16V", "+3V3_BUCK", G, S6, size="1206", note="U2 output, 4 x 22 uF, as C605-C608")
-R("R615", "100k", "+3V3_BUCK", "BUCK_FB", S6, mpn="Panasonic ERA-2AEB104X", note="feedback 0.1 %: 0.8 V x (1 + 100/32.0) = 3.30 V")
-R("R620", "32.0k", "BUCK_FB", G, S6, mpn="Panasonic ERA-2AEB323X", note="feedback 0.1 %, R615/R620 = 3.125")
+R("R615", "75k", "+3V3_BUCK", "BUCK_FB", S6, mpn="Panasonic ERA-2AEB753X", note="feedback 0.1 %: 0.8 V x (1 + 75/24) = 3.30 V")
+R("R620", "24k", "BUCK_FB", G, S6, mpn="Panasonic ERA-2AEB243X", note="feedback 0.1 %, R615/R620 = 3.125")
 R("R621", "100k", "V_CELL", "BUCK_PS", S6, note="PS/SYNC pulled high: power-save mode (TI: 1 kohm to 1 Mohm)")
 L("L604", "1u", "+3V3_BUCK", "+3V3_RF", S6, size="2016", note="post-filter (PRD 06 §1), not selected")
 C("C618", "10u", "+3V3_RF", G, S6, size="0805", note="post-filter (PRD 06 §1)")
@@ -346,7 +346,7 @@ part("J5", "CONN11", "video MCU, UART, SWD", {"1": "+2V8_DIG", "2": G, "3": "VID
                                               "9": "VID_CS", "10": "SWCLK", "11": "SWDIO"},
      "tx915:PADS_1x11_P1.27mm", S7, note="video MCU SPI (PRD 07 §1.1), test UART (07-HIL) and SWD: wire / pogo pads (no part)")
 
-POWER_FLAGS = ["GND", "V_CELL", "+3V3_RF", "VP_PLL", "V_PA_F", "V_PA", "VDD11", "SMPS_LX"]
+POWER_FLAGS = ["GND", "V_CELL", "+3V3_RF", "+3V3_CSA", "+5V0_VPB", "VP_PLL", "V_PA_F", "V_PA", "VDD11", "SMPS_LX"]
 
 
 def nets():

@@ -162,7 +162,34 @@ def open_clusters():
         print(f"  within {st}: " + "; ".join(within[st]))
 
 
+def converter_distance():
+    """PRD 01 §3.2 / PRD 06 §5: both TPS63070 converters (IC, inductor, input and output capacitors) at least 20 mm from
+    the VCO can and from the PLL (stage 01 parts). Distance between courtyard boxes and the can outline."""
+    import placement as pl
+    b = pcbnew.LoadBoard(os.path.join(HERE, "tx915_frontend.kicad_pcb"))
+    fps = {fp.GetReference(): fp for fp in b.GetFootprints()}
+    ox, oy = mm(b.GetBoardEdgesBoundingBox().GetX()), mm(b.GetBoardEdgesBoundingBox().GetY())
+
+    def box(ref):
+        r = fps[ref].GetCourtyard(pcbnew.F_CrtYd).BBox()
+        return (mm(r.GetLeft()) - ox, mm(r.GetTop()) - oy, mm(r.GetRight()) - ox, mm(r.GetBottom()) - oy)
+
+    def gap(a, c):
+        dx = max(c[0] - a[2], a[0] - c[2], 0.0)
+        dy = max(c[1] - a[3], a[1] - c[3], 0.0)
+        return (dx * dx + dy * dy) ** 0.5
+    pll = [p["ref"] for p in design.PARTS if p["stage"].startswith("01")]
+    groups = {"U2": ["U2", "L603", "C616", "C617", "C628", "C630", "C631", "C632", "C633"],
+              "U9": ["U9", "L601", "C601", "C602", "C603", "C605", "C606", "C607", "C608"]}
+    for name, refs in groups.items():
+        d_can = min(gap(box(r), pl.CAN) for r in refs)
+        d_pll = min(gap(box(r), box(q)) for r in refs for q in pll if q in fps)
+        ok = "PASS" if min(d_can, d_pll) >= 20.0 else "FAIL"
+        print(f"converter {name}: {d_can:.1f} mm from the VCO can, {d_pll:.1f} mm from the PLL parts (>= 20 mm): {ok}")
+
+
 if __name__ == "__main__":
     main()
+    converter_distance()
     open_by_stage()
     open_clusters()

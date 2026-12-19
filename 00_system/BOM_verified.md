@@ -7,12 +7,11 @@ Rule (00 §4.3): a part is named here only if its page, opened in a live browser
 | Q5 | EPC EPC2038 | Final (eGaN FET) | DigiKey product page | Active; 79,367 in stock | 01 |
 | U8 | Guerrilla RF GRF2013 | Driver gain block | Mouser, In Stock + Active filters | 112,591 in stock | 02 |
 | Q1, Q2a–c | Mini-Circuits SAV-541+ (×4) | VCO, cascode, LO stage | DigiKey product page | Active; 7,569 in stock | 03 |
-| U9 | TI TPS63070RNMR | VRM for the final | DigiKey product page | Active; 39,870 in stock | 04 |
+| U9, U2 | TI TPS63070RNMR (×2) | VRM for the final (8.643 V, forced PWM); +3.3 V RF buck-boost (power-save mode) | DigiKey product page | Active; 39,870 in stock | 04 |
 | U1 | Analog Devices ADF4106BRUZ | PLL | DigiKey product page | Active; **448 in stock, lead time 52 weeks** | 05 |
 | FL1, FL2 | RFMi SF2098H (×2) | Two SAWs in series, 902–928 MHz | Mouser, In Stock + Active filters | 52,747 in stock | 06 |
 | U3, U4, U5 | TI LP5907MFX-2.8/NOPB | 2.8 V regulators | DigiKey product page | Active; 70,914 in stock | 10 |
 | U7 | ROHM BD50FA1MG-MTR | 5.0 V regulator for the charge pump | DigiKey product page | Active; 4,696 in stock | 12 |
-| U2 | TI TPS62842DGRR | 3.0 V buck | Mouser, In Stock + Active filters | 5,189 in stock | 13 |
 | D1 | MACOM MAVR-001350-12790T | Varactor | Mouser, In Stock + Active filters | 9,719 in stock | 16 |
 | MX1 | Mini-Circuits MCA1-24LH+ | Level-10 diode mixer, switched by the IF | Mouser, In Stock + Active filters | **255 in stock** | 18 |
 | MX alternate | Mini-Circuits MAC-24LH+ | Same footprint | Mouser product page | 126 in stock | 19 |
@@ -33,6 +32,8 @@ Rule (00 §4.3): a part is named here only if its page, opened in a live browser
 | C4 (stage 02) | Murata GJM1555C1HR20WB01D | 0.2 pF ±0.05 pF C0G 0402, VCO tank trim (nominal) | findchips.com (headless) | Newark 40,000 and 19,476; Avnet 300,000; **lifecycle not shown** | `findchips_GJM1555C1HR20WB01D.png` |
 | J1 | Hirose U.FL-R-SMT-1(10) | Antenna connector (U.FL), board edge after the PA block | findchips.com (headless) | Newark 12,500 and 117,462; Sager 37,500; **lifecycle not shown** | `findchips_U.FL-R-SMT-1_10_.png` |
 | RJ1 | Yageo RC0805JR-070RL | 0 ohm 0805 jumper, crossing in the LO line | findchips.com (headless) | Newark 160,000; Avnet 864,804; **lifecycle not shown** | `findchips_RC0805JR-070RL.png` |
+| RJ2–RJ6 | Yageo RC0603JR-070RL (×5) | 0 ohm 0603 jumpers: crossings of the layout (VRM PG ×3, VP, sense-amp supply) | findchips.com (headless) | Avnet 990,000; **lifecycle not shown** | `findchips_RC0603JR-070RL.png` |
+| R615, R620 | Panasonic ERA-2AEB753X, ERA-2AEB243X | U2 divider 75k/24k 0.1 %, 3.30 V | findchips.com (headless) | TME 7,174 / Newark 10,190, TME 8,384; **lifecycle not shown** | `findchips_ERA-2AEB753X.png`, `findchips_ERA-2AEB243X.png` |
 | LF, L2, L3, T1 | printed on layer 1 | Inductors of the output network (PRD 05 §4.3) | — | no part | — |
 | L1 | printed on layer 1 | VCO tank loop (PRD 02 §2) | — | no part | — |
 
@@ -40,6 +41,7 @@ Rule (00 §4.3): a part is named here only if its page, opened in a live browser
 Op-amps (gate-bias buffer, current-sense amplifier), analog switch, sense MOSFET, the inductor and capacitors of the STM32U545's step-down converter, the PLL tap resistor, the VCO feedback divider C1/C2 (PRD 02 §2), the loop-filter parts (PRD 01 §2), and generic resistors, decoupling capacitors and chokes. Each needs a part number and the same live check before layout.
 
 ## Flags
+- R601, R602 (VRM divider 100k/10.2k 0.1 %, owner's values of 19 Dec): Panasonic ERA-2AEB104X shows 2 pieces at the authorised distributors on findchips (TME; Avnet and Newark 0), ERA-2AEB1022X 0 (Avnet, 12-week lead time). **Not in stock: owner to decide** (same values from another 0.1 % series, or wait). Kept in the design as the owner set them.
 - ADF4106BRUZ: 448 pieces and a 52-week lead time. MCA1-24LH+: 255 pieces, and its datasheet names MAC-24LH+ as the recommended replacement.
 - STM32U545CET6Q: 64 at Newark and 36 at Avnet with a 30-week lead time (authorised); 4,500 only at an independent distributor, listed under another maker's name. Lifecycle status not shown; DigiKey, Mouser and st.com could not be opened from this machine.
 - SAV-541+ (PRD 02 §2.1): bias, flicker noise and model are open.
