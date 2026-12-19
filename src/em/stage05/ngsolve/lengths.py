@@ -8,7 +8,7 @@ Start point: the stored design, that is the network program plus the field trim 
 from there. The step:
 1. Build and adapt the mesh at the start point as em.py does; solve the 8-port field problem at the 21 frequencies on it, keeping the fields.
 2. dZ/dp of all 8 ports at all 21 frequencies for all unknowns by the adjoint method (fem.shape_gradient): the port solutions are their own adjoints,
-   so the gradient needs no solution beyond step 1, whatever the number of unknowns. Checked against a moved mesh at 1.83 GHz, +-0.001 mm.
+   so the gradient needs no solution beyond step 1, whatever the number of unknowns. Checked against a moved mesh at 1.83 GHz, +-0.0002 mm.
 3. Range of each unknown: the tuning bounds of PRD 05 section 4.6 for the lengths, an opening of at least 0.7 mm for a loop (section 4.3),
    narrowed to what the layout allows (clearance check and 12 x 12 mm outline).
 4. Step: Z linear in the lengths, the circuit on top of it exact; the smallest change of length that removes the violations of the conditions
@@ -40,7 +40,7 @@ TRIM = os.path.join(g.ROOT, "prototypes/data/stage05_field_trim.json")
 START = np.array([g.trim()[n] for n in NAMES])                                    # the stored design: where the last adopted step ended
 MARGIN = 0.3                                                                      # dB on every harmonic that a step aims at: the error of the linear model and of the mesh
 N = len(NAMES)
-H = 0.001                                                                         # mm, the moves of the gradient check: thin flat elements of the adapted mesh far from the copper allow little more
+H = 0.0002                                                                        # mm, the moves of the gradient check: the adapted mesh has slivers a micrometre thin far from the copper; this keeps them above 0.8 of their volume
 LINES = []
 
 
