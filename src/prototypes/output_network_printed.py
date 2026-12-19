@@ -35,7 +35,7 @@ Model (JAX, double precision; gradients and Jacobians by automatic differentiati
 Layout (build): the chain on the +x axis from the drain, LF above it with the V_PA island at its foot; the V_PA feed rises beside LF to its top
 (vpa_feed), so that the -x side of the die is left to the input stage (input_stage.py). ports() gives the port sheets, the via centres and the
 board edge of the 50 ohm line (+x) for a field model.
-Objective: the power drawn from the cell for +28.0 dBm at the load (P_ANT_MIN of epc2038_sizing.py), typical part at the design point (V_PA 8.28 V,
+Objective: the power drawn from the cell for +28.0 dBm at the load (P_ANT_MIN of epc2038_sizing.py), typical part at the design point (V_PA_NOM,
 board 25 C, quiescent current 10 mA), averaged over the 902, 915 and 928 MHz channels: the drain's DC power over the VRM efficiency plus the
 driver for the drive needed and the rest of the transmitter (efficiency_budget.py). It comes from the harmonic balance of drain_hb.py (the EPC2038
 on its datasheet curves, k = 1 ... 7, self-heating, gate swing solved for the load power) into the model's impedance at the intrinsic drain and
@@ -309,7 +309,7 @@ COND_NAMES = ([f"{k}f, stray x {sc}" for sc in C_SCALES for k, r, lim in LIMITS]
               + [f"+28.0 dBm at 6 V peak gate, RDS(on) max {name[name.index('(', 12) + 1:-1]}, {V_PA_MIN:.2f} V 60 C, {fc/1e6:.0f} MHz" for name, dev, cs in SIZING_CASES for fc in CHANNELS]
               + [f"{k}f from the harmonic balance, {fc/1e6:.0f} MHz" for fc in CHANNELS for k, r, lim in LIMITS]
               + [f"battery-to-RF (SYS-3), {fc/1e6:.0f} MHz" for fc in CHANNELS])
-# Information, not conditions: the drive the final needs at the design point (typical part, 8.28 V, 25 C board, drain_hb.py: at the gate through the
+# Information, not conditions: the drive the final needs at the design point (typical part, V_PA_NOM, 25 C board, drain_hb.py: at the gate through the
 # assumed 0.3 dB input match loss) against DRIVE_MAX_MW (915, 902, 928 MHz), and the drain efficiency against the break-even of the efficiency budget.
 # The driver's real margin is the field's (src/em/stage05/ngsolve/network.input_j against input_stage.op1), and the efficiency is judged as SYS-3.
 ETA_D_MIN = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "results", "efficiency_budget.json")))["eta_d_break_even"]
@@ -790,7 +790,7 @@ def efficiency(x):
 
 
 def print_efficiency(rows, label):
-    print(f"  {label}: drain_hb, typical part, 8.28 V, board 25 C, +28.0 dBm at the load")
+    print(f"  {label}: drain_hb, typical part, {hb.V_PA_NOM:.2f} V, board 25 C, +28.0 dBm at the load")
     print("    channel  drain eff  drain DC  from cell  gate swing  drive    loss      reflection  |Z(2f)|  |Z(3f)|   harmonics at the load 2f..7f (dBc)")
     for q in rows:
         print(f"    {q['channel_mhz']:.0f} MHz  {q['eta_d']*100:6.2f} %  {q['p_dc_mw']:6.1f} mW  {q['cell_mw']:6.1f} mW  +/-{q['amp_v']:.3f} V  {q['drive_mw']:5.2f} mW  {q['loss_db']:.3f} dB  "
@@ -799,7 +799,7 @@ def print_efficiency(rows, label):
 
 
 def corners(x):
-    """Each channel: the process corners of drain_hb.py at 8.28 V with a 25 C board and at the lowest V_PA with a 60 C board.
+    """Each channel: the process corners of drain_hb.py at V_PA_NOM with a 25 C board and at the lowest V_PA with a 60 C board.
     +28.0 dBm must be reached with the peak gate voltage inside its 6 V rating."""
     vi, pl, _ = drain_view(jnp.asarray(x, float), CAL["v"], KL0, TOL0)
     out = []
@@ -929,7 +929,7 @@ if __name__ == "__main__":
     design_ok = ok and fits and not bad and all(q["within_rating"] for q in cor)
     print("\nRESULT: " + ("PASS: conditions met, no clearance violation, inside the outline, +28.0 dBm within the gate rating at every limit case" if design_ok else "FAIL: see the lines above"))
     json.dump(dict(values=dict(zip(NAMES, [float(v) for v in x])), values_drawn=vd, inductors=sol, calibration=np.asarray(CAL["v"]).tolist(), loss_db=loss, conditions_met=ok,
-                   objective="power from the cell for +28.0 dBm at the load, typical part, 8.28 V, board 25 C, mean of 902, 915, 928 MHz (drain_hb.py)",
+                   objective=f"power from the cell for +28.0 dBm at the load, typical part, {hb.V_PA_NOM:.2f} V, board 25 C, mean of 902, 915, 928 MHz (drain_hb.py)",
                    cell_mw=float(np.mean([q["cell_mw"] for q in eff])), efficiency=eff, start_point=dict(zip(NAMES, X0)),
                    limit_cases=cor, active_conditions=active, drive_max_mw=list(DRIVE_MAX_MW), eta_d_min=ETA_D_MIN, conditions={n: float(q) for n, q in zip(COND_NAMES, m)},
                    stage_outline_mm=[bx[2] - bx[0], bx[3] - bx[1]], clearance_violations=[[a, b, d] for a, b, d in bad], tolerance=tol, iterations=hist,

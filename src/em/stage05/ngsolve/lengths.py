@@ -22,7 +22,7 @@ and the capacitor values of src/prototypes/data/final_stage_field_parts.json; ea
    gate trace and the T1 fold: it is linear in them (W_SLOPE: +1 and -2 per mm), and the step holds it at 15 mm as a condition of all unknowns
    together, so that the fold makes room for a longer gate trace.
 4. Step (plan()): Z linear in the lengths, the parts exact on top, the circuit on top exact (network.two_port), the drain on top of that by drain_hb.py:
-   the least power from the cell for +28.0 dBm at the load (typical part, 8.28 V, 25 C board, mean of the three channels), the objective of
+   the least power from the cell for +28.0 dBm at the load (typical part, V_PA_NOM, 25 C board, mean of the three channels), the objective of
    output_network_printed.py, subject to the conditions it shares with that program and analyse.py (evaluate()): 2f to 7f against the mask with
    0.3 dB of margin both with the assumed harmonic currents and with the balance's own, the RDS(on)-maximum part at the lowest V_PA and a 60 C board
    inside the 6 V gate rating, battery-to-RF efficiency at least SYS-3 on each channel (with the drive the field's input network takes); and the input
@@ -111,7 +111,8 @@ def motion(p, lay, info):
     land = lambda n, k: s[f"{n} ground land"].bounds[k]
     side = {"CH": (max(low) + 0.03, s["L2"].bounds[0] - 0.03), "C2": (s["LF"].bounds[2] + 0.03, land("C3", 0) - 0.03),
             "C3": (land("C2", 2) + 0.03, land("C4", 0) - 0.03), "C4": (land("C3", 2) + 0.03, 20.0)}
-    reach = {"LF": (-1e9, land("C2", 0) - 0.03), "L2": (land("CH", 2) + 0.03, s["L3"].bounds[0] - 0.03), "L3": (s["L2"].bounds[2] + 0.03, 1e9)}      # a loop's window
+    reach = {"LF": (-1e9, land("C2", 0) - 0.03), "L2": (max(land("CH", 2), x2 + w / 2) + 0.03, s["L3"].bounds[0] - 0.03),       # a loop's window; L2's
+             "L3": (s["L2"].bounds[2] + 0.03, 1e9)}                                                                                 # ends at T1's right leg too
     for h, k in LOOP.items():                                           # the far side of the loop moves away from the axis, the loop's sides stretch
         pts, w = lay["paths"][k]
         loop = pts[1:-1] if k == "LF" else pts[2:-2]
@@ -477,7 +478,7 @@ def efficiency_rows(zs):
     channels); per channel battery-to-RF (the condition), drain efficiency, the drive the field's input network takes, power at the load at 6 V gate in
     the sizing case; information: drain_hb's drive against DRIVE_MAX_MW and the drain efficiency against its break-even."""
     out = []
-    say(f"\nEfficiency (drain_hb.py, typical part, 8.28 V, 25 C, +28.0 dBm at the load), channels " + ", ".join(CH) + f"; condition: battery-to-RF at least "
+    say(f"\nEfficiency (drain_hb.py, typical part, {hb.V_PA_NOM:.2f} V, 25 C, +28.0 dBm at the load), channels " + ", ".join(CH) + f"; condition: battery-to-RF at least "
         f"{eb.SYS3_MIN * 100:.0f} % (SYS-3). Information: drain efficiency break-even {net.ETA_D_MIN*100:.2f} %, drain_hb's drive (0.3 dB match loss assumed) "
         "against DRIVE_MAX_MW " + ", ".join(f"{float(q)*1e3:.2f}" for q in DRIVE_MAX) + " mW")
     say(f"  {'':34s}  from the cell   battery-to-RF %          drain efficiency %       drive mW (field)       drive mW (drain_hb)    "

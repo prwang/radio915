@@ -1,18 +1,21 @@
 """VRM design values for the TI TPS63070 buck-boost that feeds the final (PRD 06 section 2).
 
-Datasheet facts used (TPS63070, SLVSC58B): V_FB = 0.8 V, accuracy +/-1 % in forced PWM and
--1/+3 % in power-save mode; fsw 2.1/2.4/2.7 MHz; power-save below about 650 mA inductor current;
+Mode: forced PWM (PS/SYNC low) whenever the converter feeds the final: the tighter reference accuracy and a fixed
+switching frequency with its low ripple.
+Datasheet facts used (TPS63070, SLVSC58B): V_FB = 0.8 V, accuracy +/-1 % with PS/SYNC = GND (forced PWM);
+fsw 2.1/2.4/2.7 MHz; output range 2.5-9 V, VOUT pin absolute maximum 12 V;
 soft start 850 us in boost mode after a 70 us delay; start-up needs VIN >= 3.0 V while VOUT < 3.0 V;
 power good at 96 % rising; on-resistances at VIN = 5 V: buck high side 50 mohm, boost low side
 80 mohm, boost high side 40 mohm; 1.5 uH inductor (XFL4020-152ME: 14.4 mohm); output capacitance
-15-470 uF; power-save ripple about 50 mV p-p with 22 uF effective. No numeric efficiency is given
-for this operating point: only curves.
+15-470 uF. No numeric efficiency is given for this operating point: only curves (Figure 14, forced PWM at
+V_OUT = 9 V, read in efficiency_budget.py).
 """
 import numpy as np
-from epc2038_sizing import (V_PA_NOM, V_PA_SIZING, V_PA_MIN, V_PA_MAX_PWM, V_PA_MAX, V_FB, VK, R1, R2,
+from epc2038_sizing import (V_PA_NOM, V_PA_SIZING, V_PA_MIN, V_PA_MAX, V_FB, FB_TOL, DIV_TOL, R_TOL, VK, R1, R2,
                             RON_TYP, RON_MAX, VDS_MAX, V_VRM_MAX, R_L, LOSS_DB, point)
 
 V_CEILING = V_VRM_MAX                       # the TPS63070 output range ends at 9 V; the EPC2038 is rated 100 V
+R_TRIM, V_TRIM_MAX = 1.2e6, 8.8              # optional set-point trim into FB from a filtered MCU PWM output; the firmware's ceiling for V_PA
 R_BUCK_HS, R_BOOST_LS, R_BOOST_HS, R_DCR = 0.050, 0.080, 0.040, 0.0144
 I_LOAD = point(V_PA_MAX, RON_TYP, R_L)["i_dc"]
 
@@ -25,15 +28,14 @@ def conduction_loss(v_in, v_out, i_out, eta=0.9):
 
 
 if __name__ == "__main__":
-    print(f"Feedback divider R1 = {R1/1e3:.0f} k, R2 = {R2/1e3:.1f} k -> V_PA = {V_FB*(1+R1/R2):.3f} V "
+    print(f"Feedback divider R1 = {R1/1e3:.0f} k, R2 = {R2/1e3:.1f} k, {R_TOL*100:.1f} % -> V_PA = {V_FB*(1+R1/R2):.3f} V "
           f"(divider current {V_FB/R2*1e6:.1f} uA)")
-    print(f"Window with 1 % resistors: forced PWM {V_PA_MIN:.2f} ... {V_PA_MAX_PWM:.2f} V; "
-          f"power save {V_PA_MIN:.2f} ... {V_PA_MAX:.2f} V")
+    print(f"Window, forced PWM: reference +/-{FB_TOL*100:.0f} %, divider +/-{DIV_TOL*100:.2f} %: {V_PA_MIN:.3f} ... {V_PA_MAX:.3f} V")
     print(f"  lower edge vs the load's sizing corner ({V_PA_SIZING} V): {(V_PA_MIN-V_PA_SIZING)*1e3:+.0f} mV")
     print(f"  upper edge vs the {V_CEILING} V ceiling: {(V_CEILING-V_PA_MAX)*1e3:.0f} mV left for ripple and "
           f"turn-off overshoot (converter output range; the transistor is rated {VDS_MAX:.0f} V)")
     print("Output power at the antenna:")
-    for v, name in ((V_PA_MIN, "minimum"), (V_PA_NOM, "nominal"), (V_PA_MAX_PWM, "max, forced PWM"), (V_PA_MAX, "max, power save")):
+    for v, name in ((V_PA_MIN, "minimum"), (V_PA_NOM, "nominal"), (V_PA_MAX, "maximum")):
         print(f"  V_PA = {v:.2f} V ({name}): {10*np.log10(point(v, RON_MAX, R_L)['p_c']*1e3)-LOSS_DB:5.2f} dBm with RDS(on) {RON_MAX} ohm, "
               f"{10*np.log10(point(v, RON_TYP, R_L)['p_c']*1e3)-LOSS_DB:5.2f} dBm with {RON_TYP} ohm")
     print(f"Load: {I_LOAD*1e3:.0f} mA DC at the upper edge (ideal class F); the part is rated 2 A")
@@ -41,16 +43,15 @@ if __name__ == "__main__":
     print("Conduction loss only, from the datasheet on-resistances (switching loss is not published):")
     for v_in in (3.0, 3.7, 4.2):
         i_l, p = conduction_loss(v_in, V_PA_NOM, I_LOAD)
-        print(f"  V_CELL = {v_in:.1f} V: inductor current {i_l*1e3:.0f} mA (power-save threshold about 650 mA), "
+        print(f"  V_CELL = {v_in:.1f} V: inductor current {i_l*1e3:.0f} mA, "
               f"conduction loss {p*1e3:.1f} mW = {p/(V_PA_NOM*I_LOAD)*100:.1f} % of the output")
     print("Start-up: needs V_CELL >= 3.0 V while V_PA < 3.0 V; delay 70 us + soft start 850 us; power good at 96 %.")
     print("Load release at TX turn-off, dV = I * t_loop / C_out (loop response is not published; simulate with TI's PSpice model):")
     for c_uf, t_us in ((44, 20), (66, 20), (66, 50), (88, 50)):
         print(f"  C_out = {c_uf:3d} uF effective, response {t_us} us: dV = {I_LOAD*t_us*1e-6/(c_uf*1e-6)*1e3:4.0f} mV")
     print("Ripple to AM, AM = ripple / (V_PA - Vk):")
-    for name, r_pk in (("power save, 22 uF effective: 25 mV pk", 0.025), ("power save, 66 uF effective: about 8 mV pk", 0.0083),
-                       ("after an LC post-filter: 2 mV pk", 0.002)):
+    for name, r_pk in (("20 mV pk at the feed (06-5)", 0.020), ("8 mV pk", 0.008), ("2 mV pk", 0.002)):
         print(f"  {name}: {20*np.log10(r_pk/(V_PA_NOM-VK)/2):5.1f} dBc per sideband")
-    for rt in (1.0e6, 1.2e6):
-        print(f"Set-point trim from a 0-2.8 V output through {rt/1e6:.1f} Mohm into FB: "
-              f"{R1/rt*V_FB*1e3:+.0f} mV (0 V) ... {-R1/rt*(2.8-V_FB)*1e3:+.0f} mV (2.8 V)")
+    up, dn = R1 / R_TRIM * V_FB, -R1 / R_TRIM * (2.8 - V_FB)
+    print(f"Set-point trim from a 0-2.8 V output through {R_TRIM/1e6:.1f} Mohm into FB: {up*1e3:+.0f} mV (0 V) ... {dn*1e3:+.0f} mV (2.8 V); "
+          f"over the window {V_PA_MIN+dn:.2f} ... {V_PA_MAX+up:.2f} V; firmware keeps V_PA <= {V_TRIM_MAX} V, {(V_CEILING-V_TRIM_MAX)*1e3:.0f} mV below the ceiling")

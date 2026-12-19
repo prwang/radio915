@@ -102,7 +102,7 @@ if __name__ == "__main__":
     print(f"   |Gamma| at 915 MHz: circuit model {gam(zin(zs, f0)):.3f}; with the corrections alone {gam(zin(zq, f0)):.3f}; with the field's zgd alone "
           f"{gam(zin(zsg, f0)):.3f}; with both {gam(zin(zqg, f0)):.3f}; field {gam(zin(zf, f0)):.3f}")
     m, cell, op = L.conditions(z0)
-    print("4. Drive at the field's operating point (drain_hb; typical part, 8.28 V, 25 C): drain_hb's drive (P_RG + P_LS + P_BIAS, x 0.3 dB) against the power "
+    print(f"4. Drive at the field's operating point (drain_hb; typical part, {L.hb.V_PA_NOM:.2f} V, 25 C): drain_hb's drive (P_RG + P_LS + P_BIAS, x 0.3 dB) against the power "
           "the field's input network takes from RF_OUT for the same gate charge and drain current")
     for k, i0 in enumerate(L.I0):
         f = L.FREQ[i0] * 1e9

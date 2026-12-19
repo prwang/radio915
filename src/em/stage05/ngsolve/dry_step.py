@@ -5,7 +5,7 @@ run's 21-port Z and its adjoint gradient dZ/dp at the 21 frequencies ("solution 
 21-port Z of the mesh built and adapted at its step ("solution at the step"). The step is planned from the second: the stored design now (the trims
 the run adopted, lengths.START, and the stored capacitors, lengths.C_START), with the gradient of the first, one step old (the field step makes it
 anew at its start point). Checks before the plan: the run's start Z against results/final_stage_Y.npz when that file is the run's start point,
-and the run's step against the stored trims. An unknown the stored run did not have (the T1 fold, d1_mm) has no stored gradient: it is taken with the
+and the run's step against the stored design (trims and layout programs); if they differ, the program stops. An unknown the stored run did not have (the T1 fold, d1_mm) has no stored gradient: it is taken with the
 circuit model's dZ, none (T1 keeps its length; the coupling of the closer legs is not in it), so the dry run uses the fold for the room it makes for the
 gate trace in the width of both stages, and the field step computes its gradient.
 Writes nothing but its report (stdout). Run: timeout 45 nice -n 19 ~/opt/ngsolve-venv/bin/python dry_step.py /path/to/src/em
@@ -41,9 +41,12 @@ if __name__ == "__main__":
     y = np.load(os.path.join(HERE, "results/final_stage_Y.npz"))
     zy = np.array([np.linalg.inv(y["Y"][int(np.argmin(np.abs(y["f"] - f * 1e9)))]) for f in L.FREQ])
     res = json.load(open(os.path.join(HERE, "results/lengths.json")))
+    off = max(abs(res['point_mm'][L.NAMES[n]] - v) for n, v in zip(L.NAMES, L.START) if n in RUN_NAMES)
     print(f"Lengths run {run}: start Z against results/final_stage_Y.npz, largest relative difference {np.abs(zy - z0).max() / np.abs(z0).max():.1e}; "
-          f"the run's step against the stored trims, largest difference "
-          f"{max(abs(res['point_mm'][L.NAMES[n]] - v) for n, v in zip(L.NAMES, L.START) if n in RUN_NAMES):.1e} mm")
+          f"the run's step against the stored design, largest difference {off:.1e} mm")
+    if off > 1e-6:
+        sys.exit("The stored run is not of the stored design (its step is not the layout programs plus the field trims): a dry run on it would be an "
+                 "extrapolation. The next field run starts from the stored design.")
     lo, hi, why = L.ranges()
     print("Ranges of the lengths (mm): " + ", ".join(f"{n} {a:+.3f}..{b:+.3f}" for n, a, b in zip(L.NAMES.values(), lo, hi)))
     print("Capacitors (pF): " + ", ".join(f"{n} {c:g} ({a:g} to {b:g})" for n, c, a, b in zip(L.CAPS, L.C_START, L.C_LO, L.C_HI)))

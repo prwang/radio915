@@ -69,6 +69,7 @@ jax.config.update("jax_enable_x64", True)
 jax.config.update("jax_compilation_cache_dir", "results/.jax_cache")
 import meander_inductor as mi           # noqa: E402
 import microstrip as ms                 # noqa: E402
+from epc2038_sizing import V_PA_NOM     # noqa: E402
 
 F0 = 915e6
 BAND = jnp.array([902e6, 915e6, 928e6])
@@ -123,9 +124,9 @@ def i_for(p_dbm):
 
 
 def drive_cases():
-    """Operating points of the final (typical part, +28.0 dBm at the antenna) that the drive is judged at: the design point (8.28 V, 25 C)
+    """Operating points of the final (typical part, +28.0 dBm at the antenna) that the drive is judged at: the design point (V_PA_NOM, 25 C)
     and the hot cases (board 60 C) of results/final_stage_drive.json. The margin takes the first at I_DRV_MA[0] and the last at I_DRV_MA[1]."""
-    cases = [("design point 8.28 V, 25 C", DRV["reference"])]
+    cases = [(f"design point {V_PA_NOM:.2f} V, 25 C", DRV["reference"])]
     for c in DRV["cases"]:
         if c.get("case") == "typical part" and c.get("p_ant_dbm") == 28.0 and c.get("t_board") == 60.0:
             cases.append((f"board 60 C, V_PA {c['v_pa']:.2f} V", c))
