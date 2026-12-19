@@ -15,7 +15,7 @@ from epc2038_sizing import (V_PA_NOM, V_PA_SIZING, V_PA_MIN, V_PA_MAX, V_FB, FB_
                             RON_TYP, RON_MAX, VDS_MAX, V_VRM_MAX, R_L, LOSS_DB, point)
 
 V_CEILING = V_VRM_MAX                       # the TPS63070 output range ends at 9 V; the EPC2038 is rated 100 V
-R_TRIM, V_TRIM_MAX = 1.2e6, 8.8              # optional set-point trim into FB from a filtered MCU PWM output; the firmware's ceiling for V_PA
+R_TRIM, V_TRIM_MAX = 620e3, 8.8              # optional set-point trim into FB from a filtered MCU PWM output; the firmware's ceiling for V_PA
 R_BUCK_HS, R_BOOST_LS, R_BOOST_HS, R_DCR = 0.050, 0.080, 0.040, 0.0144
 I_LOAD = point(V_PA_MAX, RON_TYP, R_L)["i_dc"]
 
@@ -53,5 +53,5 @@ if __name__ == "__main__":
     for name, r_pk in (("20 mV pk at the feed (06-5)", 0.020), ("8 mV pk", 0.008), ("2 mV pk", 0.002)):
         print(f"  {name}: {20*np.log10(r_pk/(V_PA_NOM-VK)/2):5.1f} dBc per sideband")
     up, dn = R1 / R_TRIM * V_FB, -R1 / R_TRIM * (2.8 - V_FB)
-    print(f"Set-point trim from a 0-2.8 V output through {R_TRIM/1e6:.1f} Mohm into FB: {up*1e3:+.0f} mV (0 V) ... {dn*1e3:+.0f} mV (2.8 V); "
+    print(f"Set-point trim from a 0-2.8 V output through {R_TRIM/1e3:.0f} kohm into FB: {up*1e3:+.0f} mV (0 V) ... {dn*1e3:+.0f} mV (2.8 V); "
           f"over the window {V_PA_MIN+dn:.2f} ... {V_PA_MAX+up:.2f} V; firmware keeps V_PA <= {V_TRIM_MAX} V, {(V_CEILING-V_TRIM_MAX)*1e3:.0f} mV below the ceiling")

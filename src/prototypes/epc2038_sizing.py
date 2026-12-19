@@ -8,7 +8,7 @@ bound on the die and bump parasitics taken from the 0.9 mm footprint.
   * The load is sized for +28.0 dBm at V_PA_SIZING (the lowest VRM voltage, rounded down to 10 mV) with
     the MAXIMUM RDS(on), so the specification holds for every part; a typical part gives more.
   * VRM: TI TPS63070 in forced PWM (PS/SYNC low) whenever it feeds the final, set-point
-    0.8 V x (1 + 200k / 20.5k) = 8.605 V with 0.1 % thin-film resistors (E192); window from the feedback
+    0.8 V x (1 + 100k / 10.2k) = 8.643 V with 0.1 % thin-film resistors (Panasonic ERA-2AEB); window from the feedback
     accuracy in forced PWM (+/-1 %, SLVSC58B) and the divider tolerance. Its output range ends at 9 V.
 Datasheet: RDS(on) 2.1 ohm typ / 3.3 max (VGS 5 V, 0.05 A, 25 degC); ID 0.5 A continuous and pulsed;
 VDS 100 V; VGS 6 V max; VGS(th) 1.7 V typ; COSS 1.6 pF at 50 V, COSS(TR) 2.7 pF (0-50 V);
@@ -21,7 +21,7 @@ import numpy as np
 P_ANT_MIN, LOSS_DB = 0.631, 0.25        # +28.0 dBm at the antenna; output network + pads
 P_C = P_ANT_MIN * 10 ** (LOSS_DB / 10)
 V_FB, FB_TOL = 0.8, 0.01                  # TPS63070 feedback reference and its accuracy in forced PWM (SLVSC58B: +/-1 % with PS/SYNC = GND)
-R1, R2, R_TOL = 200e3, 20.5e3, 0.001      # feedback divider, E192 0.1 % thin film in 0402
+R1, R2, R_TOL = 100e3, 10.2e3, 0.001      # feedback divider, 0.1 % thin film in 0402 (ERA-2AEB104X, ERA-2AEB1022X; findchips lists no 0402 0.1 % part above 100k)
 V_PA_NOM = V_FB * (1 + R1 / R2)
 RON_TYP, RON_MAX, ID_MAX, VDS_MAX, V_VRM_MAX = 2.1, 3.3, 0.5, 100.0, 9.0
 # Output capacitance for a drain swing of 0.7 ... 16 V, bounded from datasheet numbers alone:

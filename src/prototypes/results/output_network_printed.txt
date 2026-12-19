@@ -1,97 +1,104 @@
-EPC2038 class F output network, all inductors printed. R_L = 55.8 ohm, C_OUT = 3.84 pF. 18 variables: 13 printed dimensions (continuous), 5 capacitors (standard values).
+EPC2038 class F output network, all inductors printed. R_L = 56.5 ohm, C_OUT = 3.84 pF. 18 variables: 13 printed dimensions (continuous), 5 capacitors (standard values).
 Objective: power from the cell for +28.0 dBm at the load, typical part at the design point, mean of the 902, 915 and 928 MHz channels (drain_hb.py).
 Start point (the stored design of commit 41aaf20): CH 3, lH 2.32732, l1 5.40417, C2 1.8, l2 0.429405, C3 2.4, l3 0.93798, CB 47, LF 4.03488, L2 5.43204, L3 5.93547, C4 1.8, l4 5.13231, wF 0.563727, w2 0.2, w3 0.206038, w1 0.300874, d1 0.9
-Loops field-solved and models compiled in 9.9 s (automatic differentiation: exact gradient of the power from the cell through the harmonic balance, exact Jacobian of 47 conditions).
-Battery-to-RF at least 50 % (SYS-3) on every channel. Information: drive against DRIVE_MAX_MW 25.31, 24.90, 26.34 mW, drain efficiency against the break-even 75.30 % (efficiency_budget.py).
+Loops field-solved and models compiled in 9.7 s (automatic differentiation: exact gradient of the power from the cell through the harmonic balance, exact Jacobian of 47 conditions).
+Battery-to-RF at least 50 % (SYS-3) on every channel. Information: drive against DRIVE_MAX_MW 25.31, 24.90, 26.34 mW, drain efficiency against the break-even 75.36 % (efficiency_budget.py).
 Optimiser budget for the whole run: 45 s.
 
 Iteration 1: calibration of the loops (kL, kR, kC, lead length mm): LF 0.742 0.843 1.000 2.200; L2 0.728 0.936 1.000 2.250; L3 0.742 0.939 1.000 2.253
-  continuous optimum (1.0 dB of harmonic margin): 1199.5 mW from the cell
-  E24 stage: 3.0 s, 8 optimiser calls
-  optimiser time this iteration 4.1 s; used so far 4.1 s of 45 s in 9 calls; 1197.4 mW from the cell
-  LF drawn and solved: trace 0.649 mm, loop side 3.01 mm, L 4.79 nH, R 0.126 ohm, Q 218 smooth / 182 rough, stray 0.72 pF
-  L2 drawn and solved: trace 0.200 mm, loop side 2.53 mm, L 5.82 nH, R 0.288 ohm, Q 116 smooth / 97 rough, stray 0.39 pF
-  L3 drawn and solved: trace 0.200 mm, loop side 2.71 mm, L 6.27 nH, R 0.306 ohm, Q 118 smooth / 98 rough, stray 0.42 pF
+  continuous optimum (1.0 dB of harmonic margin): 1198.8 mW from the cell
+  E24 stage: 2.7 s, 8 optimiser calls
+  optimiser time this iteration 3.9 s; used so far 3.9 s of 45 s in 9 calls; 1196.5 mW from the cell
+  LF drawn and solved: trace 0.632 mm, loop side 2.98 mm, L 4.80 nH, R 0.128 ohm, Q 215 smooth / 180 rough, stray 0.70 pF
+  L2 drawn and solved: trace 0.200 mm, loop side 2.56 mm, L 5.91 nH, R 0.292 ohm, Q 117 smooth / 97 rough, stray 0.40 pF
+  L3 drawn and solved: trace 0.200 mm, loop side 2.70 mm, L 6.24 nH, R 0.305 ohm, Q 118 smooth / 98 rough, stray 0.42 pF
   largest change of a calibration factor 7.8 %; conditions with the solved loops: not met
 
-Iteration 2: calibration of the loops (kL, kR, kC, lead length mm): LF 0.769 0.843 1.000 2.200; L2 0.740 0.939 1.000 2.250; L3 0.751 0.943 1.000 2.250
-  optimiser time this iteration 0.3 s; used so far 4.5 s of 45 s in 10 calls; 1197.6 mW from the cell
-  LF drawn and solved: trace 0.620 mm, loop side 2.95 mm, L 4.79 nH, R 0.129 ohm, Q 214 smooth / 178 rough, stray 0.69 pF
+Iteration 2: calibration of the loops (kL, kR, kC, lead length mm): LF 0.768 0.844 1.000 2.200; L2 0.742 0.940 1.000 2.250; L3 0.751 0.942 1.000 2.250
+  optimiser time this iteration 0.4 s; used so far 4.3 s of 45 s in 10 calls; 1197.6 mW from the cell
+  LF drawn and solved: trace 0.599 mm, loop side 2.95 mm, L 4.87 nH, R 0.133 ohm, Q 210 smooth / 175 rough, stray 0.68 pF
   L2 drawn and solved: trace 0.200 mm, loop side 2.59 mm, L 5.99 nH, R 0.295 ohm, Q 117 smooth / 97 rough, stray 0.40 pF
-  L3 drawn and solved: trace 0.200 mm, loop side 2.67 mm, L 6.18 nH, R 0.303 ohm, Q 117 smooth / 98 rough, stray 0.41 pF
-  largest change of a calibration factor 0.6 %; conditions with the solved loops: not met
+  L3 drawn and solved: trace 0.200 mm, loop side 2.61 mm, L 6.04 nH, R 0.297 ohm, Q 117 smooth / 97 rough, stray 0.41 pF
+  largest change of a calibration factor 0.7 %; conditions with the solved loops: not met
 
-Iteration 3: calibration of the loops (kL, kR, kC, lead length mm): LF 0.768 0.845 1.000 2.200; L2 0.744 0.941 1.000 2.250; L3 0.749 0.942 1.000 2.250
-  optimiser time this iteration 0.1 s; used so far 4.5 s of 45 s in 11 calls; 1197.6 mW from the cell
-  LF drawn and solved: trace 0.628 mm, loop side 2.97 mm, L 4.79 nH, R 0.128 ohm, Q 215 smooth / 179 rough, stray 0.70 pF
+Iteration 3: calibration of the loops (kL, kR, kC, lead length mm): LF 0.769 0.849 1.000 2.200; L2 0.744 0.941 1.000 2.250; L3 0.745 0.941 1.000 2.250
+  optimiser time this iteration 0.2 s; used so far 4.4 s of 45 s in 11 calls; 1197.8 mW from the cell
+  LF drawn and solved: trace 0.600 mm, loop side 2.96 mm, L 4.88 nH, R 0.133 ohm, Q 211 smooth / 176 rough, stray 0.68 pF
   L2 drawn and solved: trace 0.200 mm, loop side 2.59 mm, L 5.99 nH, R 0.295 ohm, Q 117 smooth / 97 rough, stray 0.40 pF
-  L3 drawn and solved: trace 0.200 mm, loop side 2.67 mm, L 6.18 nH, R 0.303 ohm, Q 117 smooth / 98 rough, stray 0.41 pF
-  largest change of a calibration factor 0.1 %; conditions with the solved loops: met
+  L3 drawn and solved: trace 0.200 mm, loop side 2.60 mm, L 6.01 nH, R 0.295 ohm, Q 117 smooth / 97 rough, stray 0.40 pF
+  largest change of a calibration factor 0.1 %; conditions with the solved loops: not met
+
+Iteration 4: calibration of the loops (kL, kR, kC, lead length mm): LF 0.770 0.849 1.000 2.200; L2 0.744 0.941 1.000 2.250; L3 0.745 0.941 1.000 2.250
+  optimiser time this iteration 0.1 s; used so far 4.6 s of 45 s in 12 calls; 1197.8 mW from the cell
+  LF drawn and solved: trace 0.599 mm, loop side 2.96 mm, L 4.89 nH, R 0.133 ohm, Q 211 smooth / 176 rough, stray 0.68 pF
+  L2 drawn and solved: trace 0.200 mm, loop side 2.59 mm, L 5.99 nH, R 0.295 ohm, Q 117 smooth / 97 rough, stray 0.40 pF
+  L3 drawn and solved: trace 0.200 mm, loop side 2.60 mm, L 6.00 nH, R 0.295 ohm, Q 117 smooth / 97 rough, stray 0.40 pF
+  largest change of a calibration factor 0.0 %; conditions with the solved loops: met
   converged: the network holds every condition with the loops as drawn and solved
 
-Optimiser time used: 4.5 s in 11 calls (limit 45 s).
+Optimiser time used: 4.6 s in 12 calls (limit 45 s).
 
 Final design, evaluated with the field-solved loops:
   values
-    CH_pF 2.70, lH_mm 2.53, l1_mm 6.50, C2_pF 1.50, l2_mm 0.30, C3_pF 2.70, l3_mm 0.62, CB_pF 47.00, LF_nH 4.78, L2_nH 6.00, L3_nH 6.19, C4_pF 2.40, l4_mm 2.66, wF_mm 0.628, w2_mm 0.200, w3_mm 0.200, w1_mm 0.300, d1_mm 2.00
-    information: loss 0.282 dB (band average); reflection at the die 0.071 (05-4: 0.1); |Z(2f)| 6.0 ohm (05-5: 5.6); |Z(3f)| 271 ohm (05-5: 167); outline model 11.33 x 10.39 mm
-    harmonics 2f..7f with stray capacitance x 0.8:  -40.0  -72.4  -81.9  -92.4  -86.7  -68.9 dBc   (limits -40 -70 -70 -70 -70 -55)
-    harmonics 2f..7f with stray capacitance x 1.0:  -40.0  -71.6  -80.7  -89.9  -82.2  -61.0 dBc   (limits -40 -70 -70 -70 -70 -55)
-    harmonics 2f..7f with stray capacitance x 1.2:  -40.0  -70.8  -79.5  -87.1  -77.0  -55.0 dBc   (limits -40 -70 -70 -70 -70 -55)
-    series resonance of each capacitor branch: CH 2.30 f0, C2 4.75 f0, C3 3.24 f0, C4 2.39 f0
-    loss by element at 915 MHz [dB]: CH 0.020, LF 0.061, T1 0.016, C2 0.003, L2 0.054, CB 0.020, C3 0.008, L3 0.078, C4 0.014
+    CH_pF 2.70, lH_mm 2.53, l1_mm 6.50, C2_pF 1.50, l2_mm 0.30, C3_pF 2.70, l3_mm 0.64, CB_pF 47.00, LF_nH 4.88, L2_nH 6.00, L3_nH 6.01, C4_pF 2.40, l4_mm 2.95, wF_mm 0.599, w2_mm 0.200, w3_mm 0.200, w1_mm 0.300, d1_mm 2.00
+    information: loss 0.286 dB (band average); reflection at the die 0.069 (05-4: 0.1); |Z(2f)| 5.9 ohm (05-5: 5.6); |Z(3f)| 280 ohm (05-5: 169); outline model 11.23 x 10.37 mm
+    harmonics 2f..7f with stray capacitance x 0.8:  -41.4  -72.1  -80.9  -92.0  -86.6  -69.2 dBc   (limits -40 -70 -70 -70 -70 -55)
+    harmonics 2f..7f with stray capacitance x 1.0:  -41.4  -71.4  -79.8  -89.5  -82.3  -61.7 dBc   (limits -40 -70 -70 -70 -70 -55)
+    harmonics 2f..7f with stray capacitance x 1.2:  -41.4  -70.6  -78.7  -86.9  -77.4  -55.0 dBc   (limits -40 -70 -70 -70 -70 -55)
+    series resonance of each capacitor branch: CH 2.30 f0, C2 4.75 f0, C3 3.22 f0, C4 2.31 f0
+    loss by element at 915 MHz [dB]: CH 0.020, LF 0.062, T1 0.017, C2 0.003, L2 0.056, CB 0.021, C3 0.008, L3 0.078, C4 0.015
     all conditions met: True
-    active conditions (margin below 0.005: 0.05 dB on a harmonic, 0.01 mm of outline, 0.005 point of battery-to-RF; 0.005 dB of load power at 6 V peak gate): 2f, stray x 0.8 +0.0012, 2f, stray x 1.0 +0.0007, 2f, stray x 1.2 -0.0000, 7f, stray x 1.2 +0.0004, +28.0 dBm at 6 V peak gate, RDS(on) max R and I, 8.50 V 60 C, 928 MHz +0.0037, 3f from the harmonic balance, 902 MHz -0.0000, 6f from the harmonic balance, 928 MHz -0.0001
-  Final design: drain_hb, typical part, 8.60 V, board 25 C, +28.0 dBm at the load
+    active conditions (margin below 0.005: 0.05 dB on a harmonic, 0.01 mm of outline, 0.005 point of battery-to-RF; 0.005 dB of load power at 6 V peak gate): 7f, stray x 1.2 +0.0002, +28.0 dBm at 6 V peak gate, RDS(on) max R and I, 8.54 V 60 C, 928 MHz -0.0013, 3f from the harmonic balance, 902 MHz -0.0000, 6f from the harmonic balance, 928 MHz -0.0001
+  Final design: drain_hb, typical part, 8.64 V, board 25 C, +28.0 dBm at the load
     channel  drain eff  drain DC  from cell  gate swing  drive    loss      reflection  |Z(2f)|  |Z(3f)|   harmonics at the load 2f..7f (dBc)
-    915 MHz   82.51 %   816.0 mW  1189.0 mW  +/-1.525 V  26.94 mW  0.282 dB  0.071        5.98       271     -42.7  -78.2  -80.2  -93.5  -73.9  -70.1
-    902 MHz   80.46 %   835.9 mW  1207.3 mW  +/-1.493 V  25.47 mW  0.277 dB  0.092        6.88       126     -41.1  -70.0  -74.1  -97.2  -78.7  -75.9
-    928 MHz   83.01 %   811.9 mW  1196.6 mW  +/-1.634 V  30.70 mW  0.286 dB  0.071        5.11       778     -44.9  -79.5  -91.1  -88.2  -70.0  -62.8
-    mean of the three channels: from the cell 1197.6 mW (the objective), drain efficiency 81.99 %
-  information: drain_hb's drive against DRIVE_MAX_MW, dB (915, 902, 928 MHz): +0.271, +0.098, +0.666; drive at 8.50 V 60 C (reported) 36.8, 33.2, 44.1 mW; drain efficiency against the 75.30 % break-even: 915 MHz +7.21 points, 902 MHz +5.17 points, 928 MHz +7.71 points
+    915 MHz   82.53 %   816.6 mW  1189.0 mW  +/-1.517 V  26.72 mW  0.286 dB  0.069        5.91       280     -44.3  -78.9  -79.4  -93.1  -73.9  -70.6
+    902 MHz   80.42 %   837.0 mW  1207.7 mW  +/-1.483 V  25.19 mW  0.281 dB  0.090        6.81       128     -42.5  -70.0  -73.3  -97.0  -78.7  -76.2
+    928 MHz   83.06 %   812.2 mW  1196.8 mW  +/-1.633 V  30.64 mW  0.290 dB  0.070        5.05       747     -46.7  -75.4  -90.7  -87.8  -70.0  -63.4
+    mean of the three channels: from the cell 1197.8 mW (the objective), drain efficiency 82.00 %
+  information: drain_hb's drive against DRIVE_MAX_MW, dB (915, 902, 928 MHz): +0.235, +0.051, +0.657; drive at 8.54 V 60 C (reported) 36.4, 32.7, 44.1 mW; drain efficiency against the 75.36 % break-even: 915 MHz +7.16 points, 902 MHz +5.06 points, 928 MHz +7.70 points
   Final design, limit cases (+28.0 dBm at the load; peak gate voltage against the 6 V rating; drive against the driver's assumed 60 mW ceiling, efficiency_budget.py):
-    915 MHz typical part                         8.60 V  25 C: drain eff 82.51 %, gate swing +/-1.52 V, peak 3.86 V within the rating, drive  26.9 mW
-    915 MHz typical part                         8.50 V  60 C: drain eff 82.47 %, gate swing +/-1.86 V, peak 4.20 V within the rating, drive  36.8 mW
-    915 MHz RDS(on) max, same current (R only)   8.60 V  25 C: drain eff 81.05 %, gate swing +/-2.09 V, peak 4.43 V within the rating, drive  58.8 mW
-    915 MHz RDS(on) max, same current (R only)   8.50 V  60 C: drain eff 80.41 %, gate swing +/-2.92 V, peak 5.26 V within the rating, drive 102.7 mW (above the driver's assumed ceiling)
-    915 MHz RDS(on) max, less current (R and I)  8.60 V  25 C: drain eff 81.08 %, gate swing +/-2.23 V, peak 4.60 V within the rating, drive  65.4 mW (above the driver's assumed ceiling)
-    915 MHz RDS(on) max, less current (R and I)  8.50 V  60 C: drain eff 80.58 %, gate swing +/-3.11 V, peak 5.48 V within the rating, drive 114.7 mW (above the driver's assumed ceiling)
-    902 MHz typical part                         8.60 V  25 C: drain eff 80.46 %, gate swing +/-1.49 V, peak 3.83 V within the rating, drive  25.5 mW
-    902 MHz typical part                         8.50 V  60 C: drain eff 80.67 %, gate swing +/-1.77 V, peak 4.11 V within the rating, drive  33.2 mW
-    902 MHz RDS(on) max, same current (R only)   8.60 V  25 C: drain eff 79.53 %, gate swing +/-1.95 V, peak 4.28 V within the rating, drive  50.9 mW
-    902 MHz RDS(on) max, same current (R only)   8.50 V  60 C: drain eff 79.47 %, gate swing +/-2.60 V, peak 4.94 V within the rating, drive  82.3 mW (above the driver's assumed ceiling)
-    902 MHz RDS(on) max, less current (R and I)  8.60 V  25 C: drain eff 79.47 %, gate swing +/-2.09 V, peak 4.46 V within the rating, drive  57.3 mW
-    902 MHz RDS(on) max, less current (R and I)  8.50 V  60 C: drain eff 79.51 %, gate swing +/-2.79 V, peak 5.16 V within the rating, drive  92.8 mW (above the driver's assumed ceiling)
-    928 MHz typical part                         8.60 V  25 C: drain eff 83.01 %, gate swing +/-1.63 V, peak 3.97 V within the rating, drive  30.7 mW
-    928 MHz typical part                         8.50 V  60 C: drain eff 82.63 %, gate swing +/-2.06 V, peak 4.39 V within the rating, drive  44.1 mW
-    928 MHz RDS(on) max, same current (R only)   8.60 V  25 C: drain eff 80.90 %, gate swing +/-2.34 V, peak 4.68 V within the rating, drive  72.5 mW (above the driver's assumed ceiling)
-    928 MHz RDS(on) max, same current (R only)   8.50 V  60 C: drain eff 79.60 %, gate swing +/-3.42 V, peak 5.76 V within the rating, drive 138.5 mW (above the driver's assumed ceiling)
-    928 MHz RDS(on) max, less current (R and I)  8.60 V  25 C: drain eff 81.02 %, gate swing +/-2.49 V, peak 4.86 V within the rating, drive  80.5 mW (above the driver's assumed ceiling)
-    928 MHz RDS(on) max, less current (R and I)  8.50 V  60 C: drain eff 79.88 %, gate swing +/-3.63 V, peak 6.00 V within the rating, drive 154.1 mW (above the driver's assumed ceiling)
-As drawn, with the field trim: lH_mm 2.528, l1_mm 6.500, l2_mm 0.300, l3_mm 0.616, l4_mm 2.656; loop heights LF 2.965, L2 2.593, L3 2.672 mm
+    915 MHz typical part                         8.64 V  25 C: drain eff 82.53 %, gate swing +/-1.52 V, peak 3.85 V within the rating, drive  26.7 mW
+    915 MHz typical part                         8.54 V  60 C: drain eff 82.49 %, gate swing +/-1.85 V, peak 4.19 V within the rating, drive  36.4 mW
+    915 MHz RDS(on) max, same current (R only)   8.64 V  25 C: drain eff 81.07 %, gate swing +/-2.08 V, peak 4.41 V within the rating, drive  58.0 mW
+    915 MHz RDS(on) max, same current (R only)   8.54 V  60 C: drain eff 80.43 %, gate swing +/-2.89 V, peak 5.23 V within the rating, drive 100.9 mW (above the driver's assumed ceiling)
+    915 MHz RDS(on) max, less current (R and I)  8.64 V  25 C: drain eff 81.10 %, gate swing +/-2.22 V, peak 4.59 V within the rating, drive  64.6 mW (above the driver's assumed ceiling)
+    915 MHz RDS(on) max, less current (R and I)  8.54 V  60 C: drain eff 80.60 %, gate swing +/-3.08 V, peak 5.45 V within the rating, drive 112.7 mW (above the driver's assumed ceiling)
+    902 MHz typical part                         8.64 V  25 C: drain eff 80.42 %, gate swing +/-1.48 V, peak 3.82 V within the rating, drive  25.2 mW
+    902 MHz typical part                         8.54 V  60 C: drain eff 80.63 %, gate swing +/-1.76 V, peak 4.09 V within the rating, drive  32.7 mW
+    902 MHz RDS(on) max, same current (R only)   8.64 V  25 C: drain eff 79.49 %, gate swing +/-1.92 V, peak 4.26 V within the rating, drive  50.0 mW
+    902 MHz RDS(on) max, same current (R only)   8.54 V  60 C: drain eff 79.44 %, gate swing +/-2.56 V, peak 4.90 V within the rating, drive  80.2 mW (above the driver's assumed ceiling)
+    902 MHz RDS(on) max, less current (R and I)  8.64 V  25 C: drain eff 79.44 %, gate swing +/-2.07 V, peak 4.44 V within the rating, drive  56.2 mW
+    902 MHz RDS(on) max, less current (R and I)  8.54 V  60 C: drain eff 79.48 %, gate swing +/-2.75 V, peak 5.12 V within the rating, drive  90.5 mW (above the driver's assumed ceiling)
+    928 MHz typical part                         8.64 V  25 C: drain eff 83.06 %, gate swing +/-1.63 V, peak 3.97 V within the rating, drive  30.6 mW
+    928 MHz typical part                         8.54 V  60 C: drain eff 82.67 %, gate swing +/-2.06 V, peak 4.39 V within the rating, drive  44.1 mW
+    928 MHz RDS(on) max, same current (R only)   8.64 V  25 C: drain eff 80.94 %, gate swing +/-2.34 V, peak 4.68 V within the rating, drive  72.4 mW (above the driver's assumed ceiling)
+    928 MHz RDS(on) max, same current (R only)   8.54 V  60 C: drain eff 79.61 %, gate swing +/-3.42 V, peak 5.76 V within the rating, drive 138.4 mW (above the driver's assumed ceiling)
+    928 MHz RDS(on) max, less current (R and I)  8.64 V  25 C: drain eff 81.06 %, gate swing +/-2.49 V, peak 4.86 V within the rating, drive  80.3 mW (above the driver's assumed ceiling)
+    928 MHz RDS(on) max, less current (R and I)  8.54 V  60 C: drain eff 79.89 %, gate swing +/-3.63 V, peak 6.00 V within the rating, drive 154.0 mW (above the driver's assumed ceiling)
+As drawn, with the field trim: lH_mm 2.533, l1_mm 6.500, l2_mm 0.300, l3_mm 0.635, l4_mm 2.952; loop heights LF 2.964, L2 2.595, L3 2.600 mm
 
 Layout: clearance check at 0.1524 mm, 29 shapes and three inductors segment by segment: no violation
-  stage outline as drawn 11.33 x 10.40 mm: inside 12 x 12 mm
+  stage outline as drawn 11.23 x 10.37 mm: inside 12 x 12 mm
 
 Tolerance run, 2000 samples: reported for information, not a design constraint (src/CLAUDE.md rule 4):
     reflection 2.5 %     0.05   median     0.07   97.5 %     0.09 
-    |Z(2f)|    2.5 %     5.38   median     5.99   97.5 %     6.57 ohm
-    |Z(3f)|    2.5 %   176.63   median   264.00   97.5 %   486.68 ohm
-    loss       2.5 %     0.28   median     0.28   97.5 %     0.29 dB
-    2f         2.5 %   -41.17   median   -40.00   97.5 %   -38.86 dBc
-    3f         2.5 %   -73.68   median   -70.68   97.5 %   -66.56 dBc
-    4f         2.5 %   -82.31   median   -80.71   97.5 %   -79.26 dBc
-    5f         2.5 %   -95.36   median   -89.87   97.5 %   -86.76 dBc
-    6f         2.5 %   -83.34   median   -82.18   97.5 %   -81.13 dBc
-    7f         2.5 %   -62.14   median   -61.04   97.5 %   -59.91 dBc
+    |Z(2f)|    2.5 %     5.31   median     5.92   97.5 %     6.50 ohm
+    |Z(3f)|    2.5 %   180.91   median   273.19   97.5 %   513.43 ohm
+    loss       2.5 %     0.28   median     0.29   97.5 %     0.29 dB
+    2f         2.5 %   -42.67   median   -41.40   97.5 %   -40.18 dBc
+    3f         2.5 %   -71.90   median   -68.97   97.5 %   -65.06 dBc
+    4f         2.5 %   -81.42   median   -79.81   97.5 %   -78.37 dBc
+    5f         2.5 %   -94.99   median   -89.50   97.5 %   -86.40 dBc
+    6f         2.5 %   -83.43   median   -82.29   97.5 %   -81.27 dBc
+    7f         2.5 %   -62.80   median   -61.74   97.5 %   -60.63 dBc
   Systematic model errors, one at a time, nothing re-tuned (harmonics 2f..7f [dBc]; reflection; |Z(2f)|, |Z(3f)| [ohm]):
-    capacitor ESL     x 0.8:  -37.8  -65.4  -80.4  -96.6  -86.1  -64.4;  0.068;  7.0, 121
-    capacitor ESL     x 1.2:  -42.3  -63.7  -81.7  -83.0  -79.1  -58.1;  0.075;  4.9, 811
-    stray capacitance x 0.8:  -40.0  -72.4  -81.9  -92.4  -86.7  -68.9;  0.077;  6.1, 243
-    stray capacitance x 1.2:  -40.0  -70.8  -79.5  -87.1  -77.0  -55.0;  0.066;  5.9, 305
+    capacitor ESL     x 0.8:  -39.1  -64.9  -79.4  -96.0  -86.1  -65.0;  0.066;  6.9, 123
+    capacitor ESL     x 1.2:  -43.8  -61.4  -80.9  -82.7  -79.2  -58.8;  0.073;  4.9, 777
+    stray capacitance x 0.8:  -41.4  -72.1  -80.9  -92.0  -86.6  -69.2;  0.074;  6.0, 251
+    stray capacitance x 1.2:  -41.4  -70.6  -78.7  -86.9  -77.4  -55.0;  0.064;  5.8, 317
 
-Network loss 0.282 dB with rough copper on the loops (band average; information: the sizing of epc2038_sizing.py assumes 0.25 dB).
-|Z(3f)| at the die 271 ohm: final_stage_drive.py reads it from results/output_network_printed.json.
+Network loss 0.286 dB with rough copper on the loops (band average; information: the sizing of epc2038_sizing.py assumes 0.25 dB).
+|Z(3f)| at the die 280 ohm: final_stage_drive.py reads it from results/output_network_printed.json.
 
 Whole run: 19 s.
 
