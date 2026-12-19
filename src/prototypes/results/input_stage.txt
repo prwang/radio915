@@ -2,7 +2,7 @@ Input stage of the EPC2038 final, fed by the GRF2013 (study; INPUT_STAGE.md)
 Gate load at the design point (results/final_stage_drive.json): R_G part 4.80 ohm + source-inductance part 3.06 ohm = 7.86 ohm, in series with 8.86 pF (-19.6j ohm); swing +/-1.42 V; 470 ohm feed to VG_FINAL at the gate node
 Conditions: |Gamma| <= 0.1 against 50 ohm at the GRF2013 output at 902/915/928 MHz (its data are into 50 ohm, no load pull); the match loss is reported
 
-1. Structure B (merged): optimised with L_D calibrated on its field solution (3 + 1 passes, kL/kR/kC 0.784/0.908/1.000); 7.4 s
+1. Structure B (merged): optimised with L_D calibrated on its field solution (3 + 1 passes, kL/kR/kC 0.784/0.908/1.000); 14.1 s
   continuous capacitors: C_BLK 53.7 pF, C_BYP 68.0 pF; fixed to E24 one at a time
   B: LD_nH 3.7, wD_mm 0.4, lo_mm 0.3135, lg_mm 0.5492, wg_mm 0.4, Cblk_pF 56, Cbyp_pF 68, xo_mm -1.77, aD_mm 2.044, eD_mm 1.682, cin_dx_mm -0.1, cin_gap_mm 0.25, en_dx_mm 0, en_gap_mm 0.16
       902 MHz: |Gamma| at the GRF2013 0.046 (return loss 26.8 dB), Z_in  45.6  +0.0j ohm; loss to the gate resistance 0.658 dB, of which match (without the 470 ohm feed) 0.151 dB
@@ -10,7 +10,7 @@ Conditions: |Gamma| <= 0.1 against 50 ohm at the GRF2013 output at 902/915/928 M
       928 MHz: |Gamma| at the GRF2013 0.100 (return loss 20.0 dB), Z_in  42.1  -4.7j ohm; loss to the gate resistance 0.627 dB, of which match (without the 470 ohm feed) 0.142 dB
     L_D as drawn: 3.70 nH, R 0.118 ohm smooth (Q 180), stray 0.352 pF, trace 8.64 mm, bars 2.044 / 1.682 mm, height 4.11 mm
 
-2. Structure A (50 ohm interface, PRD 05 section 4.1) with the driver's 33 nH choke printed: 3.1 s (conditions met)
+2. Structure A (50 ohm interface, PRD 05 section 4.1) with the driver's 33 nH choke printed: 15.4 s (conditions met)
   printed choke: serpentine, 12 legs, 0.2 mm trace and gap, 4.60 x 9.48 mm, 116 mm of trace, 32.8 nH, Q 65, stray 1.83 pF (lumped self-resonance about 1.12 GHz)
     as a line it is 81 degrees long at 915 MHz (Z 134 ohm): |Z| into it 983 ohm at 915 MHz
   A: ls_mm 13.75, ws_mm 0.6, l50_mm 1, Csh_pF 6.8
@@ -77,15 +77,15 @@ Conditions: |Gamma| <= 0.1 against 50 ohm at the GRF2013 output at 902/915/928 M
 
    Battery-to-RF efficiency (efficiency_budget.py: driver 24.1 mA from the +3.3 V rail, V_PA converter read from TI's curve):
    case                             drive       battery-to-RF at 3.0 / 3.7 / 4.2 V
-   design point 8.64 V, 25 C  PRD 0.3 dB  24.3 mW     50.36 / 50.60 / 50.79 %
-   design point 8.64 V, 25 C  B           23.8 mW     50.36 / 50.60 / 50.79 %
-   design point 8.64 V, 25 C  A           24.1 mW     50.36 / 50.60 / 50.79 %
-   board 60 C, V_PA 8.64 V    PRD 0.3 dB  29.4 mW     49.97 / 50.20 / 50.39 %
-   board 60 C, V_PA 8.64 V    B           28.8 mW     49.97 / 50.20 / 50.39 %
-   board 60 C, V_PA 8.64 V    A           29.1 mW     49.97 / 50.20 / 50.39 %
-   board 60 C, V_PA 8.54 V    PRD 0.3 dB  31.0 mW     50.32 / 50.55 / 50.74 %
-   board 60 C, V_PA 8.54 V    B           30.4 mW     50.32 / 50.55 / 50.74 %
-   board 60 C, V_PA 8.54 V    A           30.7 mW     50.32 / 50.55 / 50.74 %
+   design point 8.64 V, 25 C  PRD 0.3 dB  24.3 mW     50.11 / 50.34 / 50.53 %
+   design point 8.64 V, 25 C  B           23.8 mW     50.11 / 50.34 / 50.53 %
+   design point 8.64 V, 25 C  A           24.1 mW     50.11 / 50.34 / 50.53 %
+   board 60 C, V_PA 8.64 V    PRD 0.3 dB  29.4 mW     49.72 / 49.95 / 50.13 %
+   board 60 C, V_PA 8.64 V    B           28.8 mW     49.72 / 49.95 / 50.13 %
+   board 60 C, V_PA 8.64 V    A           29.1 mW     49.72 / 49.95 / 50.13 %
+   board 60 C, V_PA 8.54 V    PRD 0.3 dB  31.0 mW     50.07 / 50.30 / 50.48 %
+   board 60 C, V_PA 8.54 V    B           30.4 mW     50.07 / 50.30 / 50.48 %
+   board 60 C, V_PA 8.54 V    A           30.7 mW     50.07 / 50.30 / 50.48 %
 
 Information: B match loss 0.151 dB over the band (drain_hb.py's drive figure assumes 0.3 dB)
 
@@ -97,6 +97,6 @@ Conditions:
    met      drive margin at the design point (24.1 mA) +0.77 dB >= 0
    met      drive margin hot, V_PA low (40 mA) +1.38 dB >= 0
 
-Optimiser time 8.9 s in 12 calls; whole run 15.9 s
+Optimiser time 11.8 s in 12 calls; whole run 37.1 s
 
 RESULT: PASS

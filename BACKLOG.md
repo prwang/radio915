@@ -14,14 +14,9 @@ result, what is left) in the same commit as its work, and deletes it when the ta
    battery-to-RF 49.4 / 50.0 / 50.3 % at 902 / 915 / 928 MHz, |Γ| at RF_OUT 0.32–0.39 (limit 0.10); 4f–7f, drive margin, stability, layout met.
 3. **Field steps** of stage 05 and the input stage until every judged row holds in the field: mask, battery-to-RF ≥ 50 % per channel, |Γ| ≤ 0.10 at
    RF_OUT, drive margin, 6 V gate rating, stability, 15 × 15 mm and the layout rules (PRD 05).
-4. **Driver gain closure** (branch `lo-driver-opt`, WIP 86e51bc; PRD 04 task 04-SIM-2). The LO level at the mixer (+6 to +10 dBm) and the GRF2013
-   current are design variables of `output_network_printed.py` with the network. Least shortfall so far: LO +9.9 dBm, 24.4 mA, 928 MHz 0.26 dB short
-   of compressed gain, 902 MHz battery-to-RF 49.997 %. Left: gate swing per channel as a variable with +28.0 dBm as a condition (the balance has no
-   root at some trial points); a maximum-shortfall stage that reports the shortfall per channel; convergence on tolerance, not on the wall clock (two
-   identical runs); documents. First merge `drain-connection` into the branch (layered field solver). The final's input-match loss in `drain_hb` is a fixed 0.3 dB assumption (IN_MATCH_LOSS_DB) while the input stage computes its own; use the computed one if it is a model error (report, owner decides). Run the chain in `run_all.sh` order (45 s rule each), layout check and picture if the copper moved; run no FEM (a field solve runs in the main tree); report the chosen LO, driver current, added overhead (mW, battery-to-RF points per channel), binding conditions, network values and whether the copper moved; update this item.
 5. **Mesh refinement stops at its unknowns cap** before its two-pass criterion (remaining error 0.8–1.3 tolerances at 3.3–3.6 M unknowns; the
    port-level goals of `field.py` behave the same, 0.95 at 3.34 M). Resolve before acceptance.
-6. **Front-end KiCad layout, between-stage routing** (branch `frontend-layout`, worktree /home/ubuntu/tx915_frontend, `src/pcb/`). State after
+6. **Front-end KiCad layout, between-stage routing** (after item 23) (branch `frontend-layout`, worktree /home/ubuntu/tx915_frontend, `src/pcb/`). State after
    round 4: 11 open between stages (README "Open connections"), 0 inside stages, DRC 0, parity 0, ERC 0, no dangling copper, L2 without tracks; the
    four PLL lines closed through the mixer body, MUXOUT on PA2 through the 1206 bridge RJ7. Owner (19 December 2026): the floorplan stays; bridges are
    the way, 1206 allowed (several tracks in one pad gap) and 0603/0805 as before, each a stocked part with a parts-log row and screenshot
@@ -38,6 +33,20 @@ result, what is left) in the same commit as its work, and deletes it when the ta
    13.4 mA at +10 dBm; 3.5 mA gives +4.2 dBm. Raise the limit, or another LO-stage part.
 10. **R_L sized for the typical part** instead of the RDS(on)-maximum part at the lowest V_PA (`src/CLAUDE.md` rule 4: no design on tolerance corners
     before samples). Reported effect: R_L 62.7 Ω, drain efficiency 80.9 % against 77.9 %, drive +0.6 dB; no help to the driver's gain.
+4. **Driver gain closure** (branch `lo-driver-opt`; PRD 04 task 04-SIM-2). Done: the LO level at the mixer (+6 to +10 dBm,
+   the MCA1-24LH+'s level) and the GRF2013 current are variables of `output_network_printed.py` with the network; the driver's input is a smooth
+   function of the LO (ring table +6 to +10 dBm in 0.5 dB steps, `diode_ring.curve`); the LO stage's DC current follows the LO with its drain swing at
+   the SAV-541+'s 5 V rating (24.3 %, 5.3 mA at +6 dBm, 13.4 mA at +10 dBm); the final's gate swing per channel is a variable with +28.0 dBm as an
+   equality (the balance had no root where the network cannot give +28.0 dBm at any swing; no trial point stops the run now); SLSQP ends on its
+   tolerance (three runs identical); a least-shortfall stage reports the shortfall. Result: no feasible point inside the program's bounds, with two start values that decide it: the LO stage's 24.3 % (02-SIM-1) and the 0.3 dB input-match loss. With every other condition held
+   (capacitors continuous, no harmonic margin) the compressed gain at 928 MHz is 0.16 dB short at LO +9.70 dBm and 25.9 mA (915 / 902 MHz met by
+   0.36 / 0.65 dB); SYS-3 at 902 MHz binds, with the 2f / 3f mask at stray ×1.2, 6f from the balance at 928 MHz, the outline width and the LF
+   opening, and at bounds: the search bounds of l1, L2, L3 (upper), the stocked capacitor values C3, CB (upper) and C2 (lower), and the rules' widths and lengths l2 0.3 mm, w1 0.30, w2 / w3 0.20 mm (lower). The masks hold over the LO range (worst from 960 MHz −71.3 dBc/MHz
+   at +6, −77.7 at +10). The rating-held LO stage raises the stored design's overhead from 247 to 256 mW (battery-to-RF 50.3 % at 3.7 V in the
+   budget); 06-1 (≤ 247 mW) is not met, the owner decides with item 8. Input-match loss: `drain_hb` assumes 0.3 dB, `input_stage.py` computes 0.152–0.164 dB; in a scratch run with 0.164 dB
+   (not a program of the package) the 928 MHz shortfall is 0.00 dB, still without harmonic margin and with continuous capacitors, so it does not close the design; the owner decides
+   whether `drain_hb` takes the computed figure. Decide: how the gain is closed (LO stage part or efficiency, the match-loss figure, the driver, a bound); then the chain again and the
+   documents. The copper did not move. The field rows of item 2 were computed with the 247 mW overhead.
 
 ## Next
 
@@ -62,3 +71,10 @@ result, what is left) in the same commit as its work, and deletes it when the ta
 22. **Part-model layer:** `cap0402/sheet.json` holds one entry per site at its stored part, and `network.z_cap` keeps that offset when a value moves;
    a value change should be a lookup in a table per (sheet, body) (`src/em/cap0402_sheet.py` solves keyed by sheet and body). Until then a changed
    capacitor value needs `cap0402_sheet.py` before `analyse.py`.
+23. **Enable logic moves into the MCU** (owner, 19 December 2026: "MCU control logic or DAC should do the work, most of this logic out"; PRDs 04,
+   06 §3 and 07 §§1–3 already rewritten in `drain-connection`, merge them first). In `src/pcb/design.py` (branch `frontend-layout`) remove U11 (AND
+   gate), U13 and U15 (analog switches), C623, C626, C627 and the nets PA_EN, PA_EN_G, VRM_PG_G; the DACs are the enables: `VG_TRIM` 0 V and
+   `DRV_TRIM` 0 V are off. Gate path: DAC pin with a 100 kΩ pull-down → U12 ×1.25 buffer (R616/R617 kept) → R618 1 kΩ / C625 1 nF filter →
+   `VG_FINAL` with R619 100 kΩ pull-down (was 10 kΩ / 100 nF and 10 kΩ, which halved the bias and made a 1 ms ramp). `DRV_TRIM_G` becomes
+   `DRV_TRIM` straight to R_EN / VENABLE. MUXOUT and VRM_PG go to MCU pins only (MUXOUT on an EXTI-capable pin). Regenerate schematic and board,
+   ERC/DRC 0, parity 0, update `src/pcb/README.md`; then continue item 6 with the freed area and the removed crossings.

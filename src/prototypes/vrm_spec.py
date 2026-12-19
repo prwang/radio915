@@ -49,8 +49,8 @@ if __name__ == "__main__":
     print("Start-up: needs V_CELL >= 3.0 V while V_PA < 3.0 V; delay 70 us + soft start 850 us; power good at 96 %.")
     print(f"\n+3.3 V RF rail: a second TPS63070, power save (PS/SYNC high), same 1.5 uH inductor and layout; divider R1 = {eb.R1_RF/1e3:.0f} k, "
           f"R2 = {eb.R2_RF/1e3:.0f} k (1 %) -> {V_FB*(1+eb.R1_RF/eb.R2_RF):.3f} V")
-    i_rf = eb.I_3V3_FIXED_MA + eb.I_DRV_MA
-    print(f"  load {i_rf:.1f} mA (2.8 V LDO loads, LO stage, IF buffer, driver at {eb.I_DRV_MA:.1f} mA); efficiency {float(eb.eta_rf(i_rf))*100:.1f} % at a 3.7 V cell "
+    i_rf = eb.I_3V3_FIXED_MA + float(eb.lo_stage_ma(eb.LO_DBM)) + eb.I_DRV_MA
+    print(f"  load {i_rf:.1f} mA (2.8 V LDO loads, IF buffer, LO stage at LO {eb.LO_DBM:+.1f} dBm, driver at {eb.I_DRV_MA:.1f} mA); efficiency {float(eb.eta_rf(i_rf))*100:.1f} % at a 3.7 V cell "
           "(Figure 38, 5 V out: the nearest curve TI publishes)")
     print("  From a 3.0-4.2 V cell to 3.3 V the converter runs in buck mode above about 3.4 V of cell and in its buck-boost region below: the 5 V curve "
           "is boost-mode data; 06-MEAS-1 measures it")

@@ -17,15 +17,14 @@
 | STREAM | out (SPI1 or SPI2 MOSI, master, transmit only, PA7 or PB5) → stage 03 buffer U10 | The stored-pattern stream, 78 Mbit/s, 13-bit frames, six per chip at 1 Mchip/s. The SPI clock is not routed to a pin |
 | REF_MCU | in (HSE, bypass) ← TCXO of stage 01 | 26 MHz; system clock 156 MHz, SPI clock 78 MHz |
 | SPI (CLK, DATA, LE) | out → ADF4106 | R, N, function and initialisation latches |
-| MUXOUT | in ← ADF4106 | Digital lock detect |
+| MUXOUT | in (external interrupt) ← ADF4106 | Digital lock detect; a falling edge during transmission sets both bias DACs to 0 V in its interrupt |
 | VRM_EN | out → VRM enable | V_PA on; needed before the PLL can lock (charge pump runs from V_PA) |
 | VRM_PG | in ← TPS63070 PG (open drain, pull-up to +2.8 V DIG) | High when V_PA is above 96 % of its set-point; drops at 92 % |
 | VRM_MODE | out → PS/SYNC of the V_PA converter (TPS63070) | Held low whenever V_PA is on: forced PWM, the one mode of the V_PA converter. The +3.3 V RF converter's PS/SYNC is tied high in hardware (PRD 06 §2.2) |
 | VRM_TRIM | out (timer PWM with RC filter, 0–2.8 V) → 620 kΩ → V_PA converter feedback node, optional | Trims the V_PA set-point for power calibration: +129 / −323 mV (8.22–8.87 V over the window). Firmware keeps V_PA ≤ 8.8 V |
-| VG_TRIM | out (DAC1 channel 1, 0–2.8 V) → ×1.25 buffer in stage 06 → `VG_FINAL` (0–3.5 V) | Gate bias of the EPC2038, set per unit for 10 mA of quiescent current: 2.33 V on the typical curve, 1.4–3.2 V over the threshold spread |
-| DRV_TRIM | out (DAC1 channel 2) → series resistor → VENABLE of the stage-04 driver (GRF2013) | Driver quiescent current, range 20–56 mA (the driver model's range): 24.1 mA at the design point, 40 mA hot; PRD 04 task 04-SIM-2 (open) sets them again. It sets the output power: a per-unit value plus a temperature term |
+| VG_TRIM | out (DAC1 channel 1, 0–2.8 V) → ×1.25 buffer in stage 06 → `VG_FINAL` (0–3.5 V) | Gate bias of the EPC2038, set per unit for 10 mA of quiescent current: 2.33 V on the typical curve, 1.4–3.2 V over the threshold spread. It is also the final's enable: 0 V = off |
+| DRV_TRIM | out (DAC1 channel 2) → series resistor → VENABLE of the stage-04 driver (GRF2013) | Driver quiescent current, range 20–56 mA (the driver model's range): 24.1 mA at the design point, 40 mA hot; PRD 04 task 04-SIM-2 (open) sets them again. It sets the output power: a per-unit value plus a temperature term. It is also the driver's enable: 0 V = off |
 | IDQ_SENSE | in (ADC) ← stage 06 sense amplifier | Quiescent drain current of the final during bias calibration |
-| PA_EN | out → final gate-bias switch; VENABLE of the driver | Active high; gated in hardware by MUXOUT and VRM_PG. Low = final gate at 0 V and the driver off |
 | VPA_SENSE, VCELL_SENSE | in (ADC) ← dividers | V_PA 0–10 V and V_CELL 3.0–4.2 V scaled to 0–2.5 V |
 
 ### 1.1 Packet interface from the video MCU
@@ -46,7 +45,7 @@ The only contract with the video MCU. The payload is opaque bytes: this firmware
 4. **LO side per channel.** For channels 903–920 MHz the LO is 15 MHz below the carrier and the patterns are used as stored. For 921–927 MHz the LO is above the carrier and the mixer mirrors the IF spectrum, so the firmware sends the mirrored sequence: start phase −q and direction −d in place of q and d.
 5. **Expansion before transmission.** Nothing is computed while sending. The packet is expanded into RAM first, 12 bytes per chip (six 13-bit frames, each in a 16-bit half-word): 13 KB for 127 bytes of payload with 6 bytes of header at one chip per bit; with 802.15.4 spreading (32 chips per 4 bits) a frame of 133 bytes takes 102 KB of the 274 KB of RAM.
 6. **Chip rate:** 1 Mchip/s. 2 Mchip/s needs its own table (39 bits and 7.5 IF cycles per chip, PRD 03 task 03-SIM-2) and is not offered until it exists.
-7. **Ramp:** bias ramp ≈ 10 µs from the `PA_EN` RC; no hard RF switching while the carrier is on.
+7. **Ramp:** the bias DACs ramp `VG_TRIM` and `DRV_TRIM` from 0 V to the unit's values in about 10 µs (DMA from a table) and back at the end; no hard RF switching while the carrier is on.
 
 ### 2.1 The stream without gaps
 
@@ -65,13 +64,13 @@ Wake:       assert VRM_EN -> wait for VRM_PG (TPS63070 power good, about 1 ms; t
 TX request: program ADF4106 (R=26, P=8, N = LO in MHz: channel - 15 for 903..920 MHz, channel + 15 for 921..927 MHz;
             function latch with the channel's charge-pump setting, then the N latch; after power-up the data sheet's
             initialization-latch sequence: initialization, function, R, N latch) -> wait MUXOUT lock (timeout 200 us)
-            assert PA_EN (bias ramp ~10 us) -> start the stream from the expanded buffer (preamble first) -> ... payload ...
-TX end:     the stream ends after the last chip -> deassert PA_EN
+            ramp VG_TRIM and DRV_TRIM up (~10 us) -> start the stream from the expanded buffer (preamble first) -> ... payload ...
+TX end:     the stream ends after the last chip -> ramp VG_TRIM and DRV_TRIM to 0 V
 Sleep:      deassert VRM_EN (optional between packets; mandatory in sleep). V_PA then decays through its loads: the TPS63070 has no output discharge.
             Do not assert VRM_EN when VCELL_SENSE < 3.0 V: the TPS63070 needs 3.0 V to start.
-Faults:     lock lost during TX -> deassert PA_EN within 2 us (hardware gate), abort, log.
-            VPA_SENSE > 9.0 V, VPA_SENSE < 7.8 V or VRM_PG low during TX -> deassert PA_EN, deassert VRM_EN, log.
-            transmission-complete flag before the end of the packet -> deassert PA_EN, drop and count the packet.
+Faults:     lock lost during TX (MUXOUT interrupt) -> VG_TRIM and DRV_TRIM to 0 V within 2 us, abort, log.
+            VPA_SENSE > 9.0 V, VPA_SENSE < 7.8 V or VRM_PG low during TX -> VG_TRIM and DRV_TRIM to 0 V, deassert VRM_EN, log.
+            transmission-complete flag before the end of the packet -> VG_TRIM and DRV_TRIM to 0 V, drop and count the packet.
 ```
 
 **Charge-pump setting per channel (requirement, PRD 01 §2):** the firmware stores the ADF4106's Current Setting 1 (CPI3–CPI1, function latch DB17–DB15) per channel and writes it in the function latch before the N latch, with fastlock off (F4 = 0, CP gain 0):
