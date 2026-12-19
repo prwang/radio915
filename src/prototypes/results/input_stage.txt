@@ -2,13 +2,13 @@ Input stage of the EPC2038 final, fed by the GRF2013 (study; INPUT_STAGE.md)
 Gate load at the design point (results/final_stage_drive.json): R_G part 4.80 ohm + source-inductance part 3.06 ohm = 7.86 ohm, in series with 8.86 pF (-19.6j ohm); swing +/-1.42 V; 470 ohm feed to VG_FINAL at the gate node
 Conditions: |Gamma| <= 0.1 against 50 ohm at the GRF2013 output at 902/915/928 MHz (its data are into 50 ohm, no load pull); the match loss is reported
 
-1. Structure B (merged): optimised with L_D calibrated on its field solution (3 + 1 passes, kL/kR/kC 0.783/0.908/1.000); 5.2 s
-  continuous capacitors: C_BLK 53.8 pF, C_BYP 68.0 pF; fixed to E24 one at a time
-  B: LD_nH 3.701, wD_mm 0.4, lo_mm 0.3134, lg_mm 0.5491, wg_mm 0.4, Cblk_pF 56, Cbyp_pF 68, xo_mm -1.817, aD_mm 2.046, eD_mm 1.688, cin_dx_mm -0.1, cin_gap_mm 0.25, en_dx_mm 0, en_gap_mm 0.16
+1. Structure B (merged): optimised with L_D calibrated on its field solution (3 + 1 passes, kL/kR/kC 0.784/0.908/1.000); 7.4 s
+  continuous capacitors: C_BLK 53.7 pF, C_BYP 68.0 pF; fixed to E24 one at a time
+  B: LD_nH 3.7, wD_mm 0.4, lo_mm 0.3135, lg_mm 0.5492, wg_mm 0.4, Cblk_pF 56, Cbyp_pF 68, xo_mm -1.77, aD_mm 2.044, eD_mm 1.682, cin_dx_mm -0.1, cin_gap_mm 0.25, en_dx_mm 0, en_gap_mm 0.16
       902 MHz: |Gamma| at the GRF2013 0.046 (return loss 26.8 dB), Z_in  45.6  +0.0j ohm; loss to the gate resistance 0.658 dB, of which match (without the 470 ohm feed) 0.151 dB
       915 MHz: |Gamma| at the GRF2013 0.070 (return loss 23.1 dB), Z_in  43.9  -2.5j ohm; loss to the gate resistance 0.642 dB, of which match (without the 470 ohm feed) 0.146 dB
       928 MHz: |Gamma| at the GRF2013 0.100 (return loss 20.0 dB), Z_in  42.1  -4.7j ohm; loss to the gate resistance 0.627 dB, of which match (without the 470 ohm feed) 0.142 dB
-    L_D as drawn: 3.70 nH, R 0.118 ohm smooth (Q 180), stray 0.352 pF, trace 8.64 mm, bars 2.046 / 1.688 mm, height 4.10 mm
+    L_D as drawn: 3.70 nH, R 0.118 ohm smooth (Q 180), stray 0.352 pF, trace 8.64 mm, bars 2.044 / 1.682 mm, height 4.11 mm
 
 2. Structure A (50 ohm interface, PRD 05 section 4.1) with the driver's 33 nH choke printed: 3.1 s (conditions met)
   printed choke: serpentine, 12 legs, 0.2 mm trace and gap, 4.60 x 9.48 mm, 116 mm of trace, 32.8 nH, Q 65, stray 1.83 pF (lumped self-resonance about 1.12 GHz)
@@ -59,18 +59,18 @@ Conditions: |Gamma| <= 0.1 against 50 ohm at the GRF2013 output at 902/915/928 M
    data: Guerrilla RF, GRF2013_SPARS.zip, https://www.guerrilla-rf.com/includes/prodFiles/2013/GRF2013_SPARS.zip (product page ht...
 
 6. Layout of B (die at the origin, gate bump at (-0.318, 0)): clearance check at 0.1524 mm against 30 new shapes and 28 shapes of the stage-05 network: no violation
-   input stage (GRF2013, C_IN, R_EN, L_D, bypasses, C_BLK, R_BIAS, gate trace, die; not the feeds that leave it): 5.15 x 10.72 mm, x -4.52 .. 0.64, y -4.17 .. 6.55
-   both stages together (stage 05 as output_network_printed.stage_box counts it): 14.61 x 10.72 mm, x -4.52 .. 10.09, y -4.17 .. 6.55: inside 15 x 15 mm (model 14.61 x 10.72 mm)
-   GRF2013 centre (-2.317, -1.563), turned 90 deg, RF_OUT land top edge 0.313 mm below the C_BLK land; C_IN centre x -1.917, top y -2.763; R_EN centre x -2.817, top y -2.673
-   L_D from x -2.270 on the axis: left to x -4.316, up to y 4.101, right to x -2.628, lead up to the +3.3 V RF island (x -3.078 .. -2.428, y 4.351 .. 5.201); bypass ground land top y 6.551
+   input stage (GRF2013, C_IN, R_EN, L_D, bypasses, C_BLK, R_BIAS, gate trace, die; not the feeds that leave it): 5.15 x 10.73 mm, x -4.51 .. 0.64, y -4.17 .. 6.56
+   both stages together (stage 05 as output_network_printed.stage_box counts it): 14.65 x 10.73 mm, x -4.51 .. 10.14, y -4.17 .. 6.56: inside 15 x 15 mm (model 14.65 x 10.73 mm)
+   GRF2013 centre (-2.270, -1.564), turned 90 deg, RF_OUT land top edge 0.314 mm below the C_BLK land; C_IN centre x -1.870, top y -2.764; R_EN centre x -2.770, top y -2.674
+   L_D from x -2.270 on the axis: left to x -4.314, up to y 4.108, right to x -2.632, lead up to the +3.3 V RF island (x -3.082 .. -2.432, y 4.358 .. 5.208); bypass ground land top y 6.558
    port sheets of a field model (ports_b): RF_OUT, gate, C_BLK, C_BYP, C_DEC, R_BIAS, R_EN, C_IN; 6 ground vias
    picture: results/input_stage_layout.png
 
 7. Drive at the GRF2013 output for +28.0 dBm at the antenna (typical part), and driver DC power
    GRF2013 on 3.3 V: OP1dB 14.1 dBm at 20 mA, 17.9 dBm at 56 mA (measured), interpolated in dBm between them
    case                             gate needs   B: driver out   A: driver out   PRD (0.3 dB)   GRF2013 OP1dB at 3.3 V reached at
-   design point 8.64 V, 25 C         20.5 mW      23.8 mW 13.77 dBm   24.1 mW 13.81 dBm    24.3 mW      B: 16.8 mA quiescent
-   board 60 C, V_PA 8.64 V           24.6 mW      28.8 mW 14.59 dBm   29.1 mW 14.64 dBm    29.4 mW      B: 24.7 mA quiescent
+   design point 8.64 V, 25 C         20.5 mW      23.8 mW 13.76 dBm   24.1 mW 13.81 dBm    24.3 mW      B: 16.8 mA quiescent
+   board 60 C, V_PA 8.64 V           24.6 mW      28.8 mW 14.59 dBm   29.1 mW 14.64 dBm    29.4 mW      B: 24.6 mA quiescent
    board 60 C, V_PA 8.54 V           26.0 mW      30.4 mW 14.83 dBm   30.7 mW 14.87 dBm    31.0 mW      B: 26.9 mA quiescent
    margin of B against OP1dB: +0.77 dB at 24.1 mA (design point; OP1dB 14.53 dBm), +1.38 dB at 40 mA (hot, V_PA low; OP1dB 16.21 dBm)
    (OP1dB is the 1 dB compression point, not saturation; the constant-envelope signal allows compression. Current under compression is not published.)
@@ -80,9 +80,9 @@ Conditions: |Gamma| <= 0.1 against 50 ohm at the GRF2013 output at 902/915/928 M
    design point 8.64 V, 25 C  PRD 0.3 dB  24.3 mW     50.36 / 50.60 / 50.79 %
    design point 8.64 V, 25 C  B           23.8 mW     50.36 / 50.60 / 50.79 %
    design point 8.64 V, 25 C  A           24.1 mW     50.36 / 50.60 / 50.79 %
-   board 60 C, V_PA 8.64 V    PRD 0.3 dB  29.4 mW     49.96 / 50.20 / 50.38 %
-   board 60 C, V_PA 8.64 V    B           28.8 mW     49.96 / 50.20 / 50.38 %
-   board 60 C, V_PA 8.64 V    A           29.1 mW     49.96 / 50.20 / 50.38 %
+   board 60 C, V_PA 8.64 V    PRD 0.3 dB  29.4 mW     49.97 / 50.20 / 50.39 %
+   board 60 C, V_PA 8.64 V    B           28.8 mW     49.97 / 50.20 / 50.39 %
+   board 60 C, V_PA 8.64 V    A           29.1 mW     49.97 / 50.20 / 50.39 %
    board 60 C, V_PA 8.54 V    PRD 0.3 dB  31.0 mW     50.32 / 50.55 / 50.74 %
    board 60 C, V_PA 8.54 V    B           30.4 mW     50.32 / 50.55 / 50.74 %
    board 60 C, V_PA 8.54 V    A           30.7 mW     50.32 / 50.55 / 50.74 %
@@ -97,6 +97,6 @@ Conditions:
    met      drive margin at the design point (24.1 mA) +0.77 dB >= 0
    met      drive margin hot, V_PA low (40 mA) +1.38 dB >= 0
 
-Optimiser time 9.1 s in 12 calls; whole run 14.0 s
+Optimiser time 8.9 s in 12 calls; whole run 15.9 s
 
 RESULT: PASS

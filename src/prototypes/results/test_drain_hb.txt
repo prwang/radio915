@@ -6,5 +6,5 @@ Derivative: reverse mode / central difference, and the largest relative error (s
   amp      PL1 -0.05433/-0.05433, Re Z1 +0.0227/+0.0227, Re Z2 +0.006702/+0.006702;  error 1.5e-05, forward against reverse 1.3e-16
   hd2      PL2 +1098/+1098, PL1 -0.167/-0.167, Re Z1 -0.03616/-0.03616;  error 1.4e-09, forward against reverse 2.1e-16
   hd3      PL3 +3.347e+04/+3.347e+04, PL1 -1.178/-1.178, Re Z1 +0.8436/+0.8436;  error 2.0e-09, forward against reverse 2.2e-16
-Whole test 3.2 s
+Whole test 3.1 s
 RESULT: PASS
