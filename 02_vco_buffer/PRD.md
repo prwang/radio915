@@ -47,12 +47,12 @@ Supply note: four per unit at about $2.55 each. Alternates are not evaluated; an
 
 **Varactor:** MACOM MAVR-001350-12790T, 9,719 in stock at Mouser under the In Stock and Active filters (`16_MAVR-001350-12790T_mouser_ACTIVE_INSTOCK_9719.png`). The C–V values in §2 are the datasheet's typical table; the tolerance on C_T at 0.5 V is 9.5 to 13.5 pF, so 02-SIM-1 must run the tank at both ends, and the 0.6 nH package inductance must be in the EM and circuit models (it raises the effective capacitance at 915 MHz by about 4 % at 11.8 pF).
 
-Targets, from `vco_tank.py` (MAVR-001350 C–V table, its 0.6 nH package inductance and its capacitance limits): **L1 7.5 nH, C3 2.2 pF, C4 0.2 pF**; C3 is the E24 value of the C3 solved for a window 10 MHz outside the LO band (878–952 MHz). Tuning window 881.3–961.5 MHz over 0.4–3.8 V typical, 887.5–975.6 MHz and 876.3–949.1 MHz at the varactor's low and high capacitance limits. The LO band, 888–942 MHz, is inside it: 6.7 MHz from the lower edge and 19.5 MHz from the upper edge for a typical part, **0.5 MHz from the lower edge at the low capacitance limit** (888 MHz at 0.43 V) and 7.1 MHz from the upper edge at the high limit. The LO frequencies sit at 0.43–3.46 V over the tolerance. **Kvco is not constant: 15–37 MHz/V across the LO frequencies for a typical part, 14.9–38.2 MHz/V over the tolerance**, lowest at 888 MHz and highest at 936–942 MHz; the loop filter is designed for that range (PRD 01). L ± 2 % and ± 0.1 pF of parasitic each move the window by about 10 MHz; with L −2 % or −0.1 pF the lower edge moves to 898–899 MHz, and with both to 909 MHz, which the C4 trim (0–0.5 pF) corrects. The tank is re-centred in task 02-SIM-2. The tank parasitic (0.8 pF) is an estimate that task 02-EM-1 replaces: the printed loop L1 accounts for 0.19 pF of it (a third of its 0.56 pF stray capacitance, field solution), which leaves 0.61 pF for the transistor input and the pads; the tolerance cases scale the typical C–V curve, which is an assumption about how real parts spread.
+Targets, from `vco_tank.py` (MAVR-001350 C–V table, its 0.6 nH package inductance and its capacitance limits): **L1 7.5 nH, C3 2.2 pF, C4 0.2 pF**; C3 is the E24 value of the C3 solved for a window 10 MHz outside the LO band (878–952 MHz). Tuning window 881.3–961.5 MHz over 0.4–3.8 V typical, 887.5–975.6 MHz and 876.3–949.1 MHz at the varactor's low and high capacitance limits. The LO band, 888–942 MHz, is inside it: 6.7 MHz from the lower edge and 19.5 MHz from the upper edge for a typical part, **0.5 MHz from the lower edge at the low capacitance limit** (888 MHz at 0.43 V) and 7.1 MHz from the upper edge at the high limit. The LO frequencies sit at 0.43–3.46 V over the tolerance. **Kvco is not constant: 15–37 MHz/V across the LO frequencies for a typical part, 14.9–38.2 MHz/V over the tolerance**, lowest at 888 MHz and highest at 936–942 MHz; the loop filter is designed for that range (PRD 01). L ± 2 % and ± 0.1 pF of parasitic each move the window by about 10 MHz; with L −2 % or −0.1 pF the lower edge moves to 890–892 MHz and with both to 901 MHz, and with L +2 % and +0.1 pF together the upper edge falls to 939 MHz; the C4 trim (0–0.5 pF) corrects each. The tank is re-centred in task 02-SIM-2. The tank parasitic (0.8 pF) is an estimate that task 02-EM-1 replaces: the printed loop L1 accounts for 0.19 pF of it (a third of its 0.56 pF stray capacitance, field solution), which leaves 0.61 pF for the transistor input and the pads; the tolerance cases scale the typical C–V curve, which is an assumption about how real parts spread.
 
 ## 3. Sub-layouts
 
 ### 3.1 Tank (EM + adjoint task)
-- The resonator is the printed loop L1 (outline 4.27 × 4.27 mm), the C1/C2/C3 pads, the varactor pads and the via to ground. A printed tank inductor is repeatable and tunable by geometry, and it keeps wound parts out of the design.
+- The resonator is the printed loop L1 (outline 4.27 × 4.27 mm), the C1/C2/C3 pads, the varactor pads and the via to ground. A printed tank inductor is repeatable and tunable by geometry.
   - Shape: single-turn rectangular loop, trace width `lt_w` [0.4, 1.2] mm, outer length `lt_len` [4, 12] mm, gap `lt_gap` [0.3, 1.0] mm.
   - Return via: 2 × 0.3 mm vias.
 - Keep the ground plane under the tank solid. No other traces within 3 mm of the loop.
@@ -78,7 +78,7 @@ Targets, from `vco_tank.py` (MAVR-001350 C–V table, its 0.6 nH package inducta
 ### 3.3 Shielding and isolation (EM task)
 - Shield can over Q1, tank, cascode and the loop filter (stage 01 loop-filter side); fence of vias at ≤ 2 mm pitch around the can footprint.
 - **Task 02-EM-3:** with the can lid in the model, compute the cavity's first resonant mode (Palace eigenmode). It must be > 3 GHz, or above 1.2 GHz with absorber; report which.
-- **Task 02-EM-4:** coupling from the stage-05 output network (port at `RP_05_OUT` driven at +28 dBm equivalent) to the Q1 base node. This needs a combined board-level model or a reduced model with both stages. Target ≤ −110 dB coupling (power at tank / power out). Report the expected pulling frequency shift with the Adler estimate using the tank's loaded Q.
+- **Task 02-EM-4:** coupling from the stage-05 output network (port at `RP_05_OUT` driven at +28 dBm equivalent) to the Q1 base node. The final's output is 15 MHz from the oscillator frequency, so the injected signal is off-frequency for the tank. This needs a combined board-level model or a reduced model with both stages. Target ≤ −110 dB coupling (power at tank / power out). Report the expected pulling frequency shift with the Adler estimate using the tank's loaded Q.
 
 ## 4. Acceptance criteria
 
@@ -89,7 +89,7 @@ Targets, from `vco_tank.py` (MAVR-001350 C–V table, its 0.6 nH package inducta
 | 02-3 | Tank unloaded Q at 915 MHz | ≥ 60 (printed) / ≥ 45 (chip) |
 | 02-4 | LO output at `RP_02_LO` | +6.3 ± 1 dBm into 50 Ω, 888–905 and 936–942 MHz, from ≤ 3.5 mA at 3.0 V |
 | 02-5 | Reverse isolation, `RP_02_LO` → tank | ≥ 40 dB |
-| 02-6 | Coupling PA output → tank (02-EM-4) | ≤ −110 dB; Adler pulling estimate ≤ 1 kHz |
+| 02-6 | Coupling PA output → tank (02-EM-4) | ≤ −110 dB; pulling estimate with the 15 MHz offset (Adler) ≤ 1 kHz |
 | 02-7 | Shield-can first mode | > 3 GHz (or documented absorber solution) |
 | 02-8 | Taylor test for 02-OPT | passes (00 §5.5) |
 | 02-9 | Small-signal loop gain of the oscillator, 888–942 MHz, with the SAV-541+ S-parameters at 6 mA | ≥ 3 |

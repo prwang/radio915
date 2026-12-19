@@ -36,7 +36,6 @@ LINE_DB = 0.3                  # dB between LO stage and mixer, with the PLL tap
 ISO_LR = 42.0                  # dB, MCA1-24LH+ L-R isolation at 901 MHz (datasheet)
 CPD = 15e-12                   # F, 74LVC1G34 power dissipation capacitance (data sheet Table 8)
 V_BUF = 3.0                    # V, buffer supply (+3.0 V RF)
-G_DRV_EXPECTED = 20.0          # dB, GRF2013 at 915 MHz on 3.0 V, expected (start value, PRD 04 task 04-DAT-1)
 SAW_MAX_DB = 3.0               # dB, SF2098H maximum insertion loss (datasheet)
 
 
@@ -79,7 +78,7 @@ if __name__ == "__main__":
     # gain budget of the driver (PRD 04)
     hot = [c for c in drive["cases"] if c["case"] == "typical part" and c["t_board"] == 60.0 and c["p_ant_dbm"] == 28.0]
     hot = min(hot, key=lambda c: c["v_pa"])
-    print(f"\nGain the driver needs (compressed) and margin against {G_DRV_EXPECTED:.0f} dB expected; {ring['n_saw']} SAWs")
+    print(f"\nGain the driver needs (compressed) and margin against {ring['g_drv']:.0f} dB expected (diode_ring.py); {ring['n_saw']} SAWs")
     print(f"  {'drive of the final':48s} {'mixer':>18s}  SAWs {ring['saw_il']:.1f} dB each   SAWs {SAW_MAX_DB:.1f} dB each")
     for label, p_mw in (("design point", drive["reference"]["p_drive"] * 1e3),
                         (f"board 60 C, V_PA {hot['v_pa']:.2f} V", hot["p_drive"] * 1e3)):
@@ -88,7 +87,7 @@ if __name__ == "__main__":
             cells = []
             for il in (ring["saw_il"], SAW_MAX_DB):
                 g = p - (o - ring["n_saw"] * il)
-                cells.append(f"{g:5.1f} dB ({G_DRV_EXPECTED - g:+.1f})")
+                cells.append(f"{g:5.1f} dB ({ring['g_drv'] - g:+.1f})")
             print(f"  {label + ': ' + format(p_mw, '.1f') + ' mW, ' + format(p, '+.2f') + ' dBm':48s} {name:>18s}  {cells[0]:>16s}   {cells[1]:>16s}")
 
     # masks
@@ -107,9 +106,9 @@ if __name__ == "__main__":
     shape = lambda w: np.tanh(g * w / np.abs(w).max())
     masks = {}
     for ch in (903., 909., 915., 920., 921., 924., 927.):
-        masks[ch] = D.chain("buffer, LC, switched ring, 2 SAW", x, v, ch, F.lc, leak, saws=2, ifshape=shape)[1]
+        masks[ch] = D.chain("buffer, LC, switched ring, 2 SAW", x, v, ch, F.lc, shape, leak, 2)[1]
     for ch in (920., 924., 927.):
-        D.chain("buffer, LC, switched ring, 1 SAW", x, v, ch, F.lc, leak, saws=1, ifshape=shape)
+        D.chain("buffer, LC, switched ring, 1 SAW", x, v, ch, F.lc, shape, leak, 1)
     worst = lambda k: max(m[k] for m in masks.values())
     print(f"Two SAWs, after the limiter, worst channel: EVM {worst(1):.1f} %, outside 902-928 MHz {worst(2):.1f} dB, "
           f"from 960 MHz {worst(3):.1f} dBc/MHz ({'all pass' if worst(1) <= 10 and worst(2) <= -20 and worst(3) <= -69.2 else 'FAIL'})")

@@ -4,8 +4,8 @@ Half-sine O-QPSK is MSK: over one chip the phase turns by +90 or -90 degrees, an
 the 78 bits of a chip (78 Mbit/s = 3 x the 26 MHz reference), so a chip is one of 8 waveforms: 4 start phases x 2 directions.
 The stream is the sum of its one-chip pieces, so its error spectrum is the sum of the pieces' error spectra: a pattern whose own
 error is small in the band is good next to any neighbour, and no history is needed.
-Each pattern is searched offline: the 78 bits that minimise the error energy behind the IF filter of if_filter.py (read from
-results/if_filter.json through if_filter.lc), weighted 100 times more inside +/-1.5 MHz of the IF. With no modulator in the
+Each pattern is searched offline: the 78 bits that minimise the error energy behind the IF filter of if_filter.py (its parts, through
+if_filter.lc), weighted 100 times more inside +/-1.5 MHz of the IF. With no modulator in the
 loop there is no stability limit, so the IF amplitude is 1.0 of the bit level.
 Search: 1- and 2-bit flips to a local minimum from 30 dithered starts per pattern, fixed seed.
 Writes results/digital_if_table.json (the patterns, first bit first), read by digital_if_chain.py and by the firmware (PRD 07).
@@ -19,12 +19,12 @@ t = np.arange(K)
 rng = np.random.default_rng(2)
 
 
-def wave(q, d, amp=AMP):
+def wave(q, d):
     """IF waveform of one chip: start phase q (units of 90 degrees), direction d = +1 or -1."""
-    return amp * np.cos(np.pi / 2 * (q + d * (t + 1) / K) + 2 * np.pi * IF * t / K)
+    return AMP * np.cos(np.pi / 2 * (q + d * (t + 1) / K) + 2 * np.pi * IF * t / K)
 
 
-def searched_table(amp=AMP):
+def searched_table():
     f = np.arange(0, K / 2, 0.25)
     w = np.abs(F.lc(f)) ** 2 * np.sinc(f / K) ** 2 * np.where(np.abs(f - IF) <= 1.5, 100, 1)
     E = np.exp(-2j * np.pi * np.outer(f, t) / K)
@@ -32,7 +32,7 @@ def searched_table(amp=AMP):
     dg, tab = np.diag(Q), {}
     for q in range(4):
         for d in (-1, 1):
-            u, best = wave(q, d, amp), (1e99, None)
+            u, best = wave(q, d), (1e99, None)
             for _ in range(30):
                 b = np.where(u + rng.uniform(-1, 1, K) >= 0, 1.0, -1.0)
                 while True:

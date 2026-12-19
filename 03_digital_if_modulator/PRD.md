@@ -62,7 +62,7 @@ Below about +3 dBm the output is the LO less 6 dB; above it the IF current can n
 | Output at `RP_03_RF` | −1.9 dBm with the buffer typical, −2.8 dBm at its data-sheet output limits (26 Ω; the ring then takes 18.9 mA) |
 | With the LO at +10 dBm | −0.1 dBm: the lever if the driver's gain falls short (PRD 04 §3) |
 | LO through the mixer | −34.1 dBc against the signal (L–R isolation 42 dB) |
-| 3-IF product | −20.9 dBc at the mixer; in the masks of §2.4 |
+| 3-IF product | −20.3 dBc at the mixer; in the masks of §2.4 |
 
 The MCA1-24LH+ in its ordinary mode is switched by a +10 dBm LO, about 20 mA peak, and +5 dBm of signal is its 1 dB compression. Here the IF switches it with 24 mA peak, as hard as that LO, and the LO port carries +6 dBm (12.6 mA peak): just past that +5 dBm, which agrees with the model's saturation above +3 dBm.
 
@@ -71,11 +71,11 @@ IF port as a soft limiter fitted to the ring's 3-IF product, LO leakage, SAWs at
 
 | Channel, MHz | 903 | 909 | 915 | 920 | 921 | 924 | 927 |
 |---|---|---|---|---|---|---|---|
-| From 960 MHz up, dBc/MHz (limit −69.2) | −87.9 | −109.3 | −106.8 | −82.8 | −90.0 | −83.4 | −73.6 |
+| From 960 MHz up, dBc/MHz (limit −69.2) | −86.5 | −108.4 | −106.4 | −82.8 | −90.0 | −83.1 | −73.1 |
 | Outside 902–928 MHz, dB (limit −20) | −28.2 | −32.7 | −41.5 | −33.8 | −32.7 | −27.8 | −28.2 |
 | Error vector (system limit 10 %, SYS-7) | 3.4 % | 3.4 % | 3.4 % | 3.4 % | 3.4 % | 3.4 % | 3.4 % |
 
-With one SAW, from 960 MHz up: −53.8, −61.7 and −67.5 dBc/MHz at 920, 924 and 927 MHz, all above the limit. The SAW attenuation between 882.5 and 902 MHz and between 928 and 970 MHz is interpolated, not guaranteed; the images of most channels fall there.
+With one SAW, from 960 MHz up: −53.7, −61.5 and −67.5 dBc/MHz at 920, 924 and 927 MHz, all above the limit. The SAW attenuation between 882.5 and 902 MHz and between 928 and 970 MHz is interpolated, not guaranteed; the images of most channels fall there.
 
 ## 3. Sub-layouts
 

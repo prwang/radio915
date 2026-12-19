@@ -1,6 +1,6 @@
 # PRD 04 — Two SAW filters and the driver (one Guerrilla RF GRF2013 gain block, no pre-driver)
 
-**Read first:** `00_system/PRD.md` (§4.3 parts rule). All signals here are constant-envelope; the driver runs compressed. It runs from +3.0 V RF (buck), never from the VRM.
+**Read first:** `00_system/PRD.md` (§4.3 parts rule). The wanted signal is constant-envelope; the driver runs compressed. It runs from +3.0 V RF (buck), never from the VRM.
 **Prototype programs:** `src/prototypes/final_stage_drive.py` (drive the final needs, from the EPC2038 datasheet curves), `src/prototypes/digital_if_chain.py` (level from stage 03 and the gain this stage needs; masks with one and two SAWs), `src/prototypes/efficiency_budget.py` (what this stage costs).
 
 **Architecture (owner's decision).** No transistor and no pre-driver after the SAW: the driver is one MMIC gain block of about 20 dB, because discrete RF bipolar transistors are being discontinued across vendors (00 §4.3). The level it needs at its input comes from stage 03: the IF current switches the diode mixer, whose output follows the +6 dBm LO, −1.9 dBm at `RP_03_RF`. Two SAWs in series remove the image and the stream's noise that the saturated final would otherwise mix above 960 MHz; with one, channels 920–927 MHz miss that limit (PRD 03 §2.4).

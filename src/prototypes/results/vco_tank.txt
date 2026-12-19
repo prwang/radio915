@@ -1,22 +1,18 @@
 LO frequencies: 888-905 MHz (channels 903-920 MHz) and 936-942 MHz (921-927 MHz); the window must cover 888-942 MHz
 L = 7.5 nH, C1/C2 = 2.7/3.0 pF (series 1.42 pF), C_par = 0.8 pF
-Solved for 878-952 MHz: C3 = 2.21 pF, C_fix = 0.30 pF  -> standard values C3 = 2.2 pF, C_fix = 0.2 pF
+Solved for 878-952 MHz: C3 = 2.11 pF, C_fix = 0.30 pF  -> standard values C3 = 2.2 pF, C_fix = 0.2 pF
   solved: 878 ... 952 MHz over 0.4-3.8 V, average Kvco = 21.8 MHz/V
-  standard values: 889 ... 965 MHz over 0.4-3.8 V, average Kvco = 22.5 MHz/V
-Sensitivity with the standard values, C-V table end points without package inductance (the C4 trim corrects a miss):
-  L -2 %, C_par +0.0 pF: 898 ... 975 MHz  (DOES NOT cover 888-942 MHz)
-  L +2 %, C_par +0.0 pF: 880 ... 956 MHz  (covers 888-942 MHz)
-  L +0 %, C_par -0.1 pF: 899 ... 979 MHz  (DOES NOT cover 888-942 MHz)
-  L +0 %, C_par +0.1 pF: 879 ... 952 MHz  (covers 888-942 MHz)
-  L +2 %, C_par +0.1 pF: 870 ... 943 MHz  (covers 888-942 MHz)
-  L -2 %, C_par -0.1 pF: 909 ... 989 MHz  (DOES NOT cover 888-942 MHz)
+  standard values: 881 ... 962 MHz over 0.4-3.8 V, average Kvco = 23.6 MHz/V
+Sensitivity with the standard values, typical C-V with the package inductance (the C4 trim corrects a miss):
+  L -2 %, C_par +0.0 pF: 890 ... 971 MHz  (DOES NOT cover 888-942 MHz)
+  L +2 %, C_par +0.0 pF: 873 ... 952 MHz  (covers 888-942 MHz)
+  L +0 %, C_par -0.1 pF: 892 ... 975 MHz  (DOES NOT cover 888-942 MHz)
+  L +0 %, C_par +0.1 pF: 871 ... 949 MHz  (covers 888-942 MHz)
+  L +2 %, C_par +0.1 pF: 863 ... 939 MHz  (DOES NOT cover 888-942 MHz)
+  L -2 %, C_par -0.1 pF: 901 ... 985 MHz  (DOES NOT cover 888-942 MHz)
 
-Tuning at the LO frequencies from the full C-V table (standard values); local Kvco by central difference over +/-50 mV:
-  typical C-V: 888.6 ... 965.4 MHz over 0.4-3.8 V; margin -0.6 MHz below, +23.4 MHz above (DOES NOT cover the LO band)
-     888 MHz is OUTSIDE the tuning window
-     905 MHz at 1.52 V, Kvco 20.0 MHz/V
-     936 MHz at 2.66 V, Kvco 34.0 MHz/V
-     942 MHz at 2.83 V, Kvco 35.6 MHz/V
+Tuning at the LO frequencies from the full C-V table with the package inductance (standard values); local Kvco by central
+difference over +/-50 mV:
   typical C-V with 0.6 nH package inductance: 881.3 ... 961.5 MHz over 0.4-3.8 V; margin +6.7 MHz below, +19.5 MHz above (covers the LO band)
      888 MHz at 0.88 V, Kvco 15.0 MHz/V
      905 MHz at 1.79 V, Kvco 24.6 MHz/V

@@ -1,6 +1,6 @@
 # Parts: live status and stock check
 
-Rule (owner): a part is in the design only if a live page, opened in a browser, shows it **active and in stock**.
+Rule (owner): a part is in the design only if a live page, opened in a browser, shows it **active and in stock**; where the only page that opens shows no status, the row says "not shown" and the part is flagged (`src/CLAUDE.md` rule 11).
 Search-result snippets and fetched page text do not count. This log has one row for every part with a chosen part number; parts still open are listed in `BOM_verified.md`. Each row says
 what the page showed. Result by reference designator: `BOM_verified.md`. Screenshots: files `01_…png` to `31_…png`,
 sent to the owner in the conversation (not in this package); those of 18 December 2026 in `~/Desktop/stock_checks_2026-12-18/` and of the STM32U545 in `~/Desktop/stock_checks_2026-12-19/` on the design machine. Times are UTC, 11–18 December 2026.

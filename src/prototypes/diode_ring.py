@@ -98,7 +98,7 @@ if __name__ == "__main__":
     rows = []
     for p in (-6, -3, 0, 3, 6, 10, 13):
         s_, lo, h3, ipk = run(p, v_if, z_if.real)
-        rows.append((p, s_, h3, ipk))
+        rows.append((p, s_, h3 - s_, ipk))       # LO dBm, output dBm, 3-IF product dBc, IF current A
         print(f" {p:+6.0f} | {s_:15.1f} | {p - s_:15.1f} | {h3 - s_:10.1f} | {ipk*1e3:8.1f}")
     lo_need = brentq(lambda p: run(p, v_if, z_if.real)[0] - TARGET, -3, 13, xtol=0.1)
     s_, lo, h3, ipk = run(lo_need, v_if, z_if.real)
