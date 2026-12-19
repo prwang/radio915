@@ -41,7 +41,7 @@ def layout(lengths=None):
     sys.path.insert(0, proto)
     import output_network_printed as net
     res = json.load(open(os.path.join(ROOT, PAR["network"])))
-    res["values"], (s, touch, paths) = net.drawn(res["values"], {k: d["side_mm"] for k, d in res["inductors"].items()}, {k: d["folded"] for k, d in res["inductors"].items()}, lengths)
+    res["values"], (s, touch, paths) = net.drawn(res["values"], {k: res["inductors"][k]["side_mm"] for k in net.HEIGHT}, {k: res["inductors"][k]["folded"] for k in net.HEIGHT}, lengths)
     t = PAR["bump_tab_mm"] / 2
     cu = [g for n, g in s.items() if "capacitor" not in n]
     cu += [diamond(*p) for p in ((B, 0), (-B, 0), (0, B), (0, -B))]
