@@ -1,6 +1,6 @@
 # Bill of materials: parts verified in a live browser
 
-Rule (00 §4.3): a part is named here only if its page, opened in a live browser on 11–18 December 2026 (UTC), showed it **in stock**, and Active where the page shows a status (`src/CLAUDE.md` rule 11). Every figure in the "shown" column was read from that page; nothing comes from search snippets or memory. Screenshots: numbers 01–31 as in the log; the others are file names in `~/Desktop/stock_checks_2026-12-18/` and `~/Desktop/stock_checks_2026-12-19/`. Details, rejected parts and the pages used: `parts_live_check.md`. Stock moves daily: repeat the check before ordering.
+Rule (00 §4.3): a part is named here only if its page, opened in a live browser on 11–19 December 2026 (UTC), showed it **in stock**, and Active where the page shows a status (`src/CLAUDE.md` rule 11). Every figure in the "shown" column was read from that page; nothing comes from search snippets or memory. Screenshots: numbers 01–31 as in the log; the others are file names in `~/Desktop/stock_checks_2026-12-18/` and `~/Desktop/stock_checks_2026-12-19/`. Details, rejected parts and the pages used: `parts_live_check.md`. Stock moves daily: repeat the check before ordering.
 
 | Ref | Part | Function | Page | Shown | Screenshot |
 |---|---|---|---|---|---|
@@ -29,11 +29,13 @@ Rule (00 §4.3): a part is named here only if its page, opened in a live browser
 | CH | Murata GJM1555C1H3R9BB01D | 3.9 pF ±0.1 pF C0G 0402, output network | Mouser, In Stock + Active filters | 12,170 in stock | 30 |
 | C3 | Murata GJM1555C1H1R2WB01D | 1.2 pF ±0.05 pF C0G 0402, output network | Mouser, In Stock + Active filters | 86,519 in stock | 31 |
 | CB | Murata GJM1555C1H470FB01D | 47 pF ±1 % C0G 0402, output network | Mouser, In Stock + Active filters | 85,799 in stock | 29 |
+| C3 (stage 02) | Murata GJM1555C1H3R0WB01D | 3.0 pF ±0.05 pF C0G 0402, VCO tank: couples the varactor | findchips.com (headless) | Newark 13,742; Avnet 10,000; **lifecycle not shown** | `findchips_GJM1555C1H3R0WB01D.png` |
+| C4 (stage 02) | Murata GJM1555C1HR20WB01D | 0.2 pF ±0.05 pF C0G 0402, VCO tank trim (nominal) | findchips.com (headless) | Newark 40,000 and 19,476; Avnet 300,000; **lifecycle not shown** | `findchips_GJM1555C1HR20WB01D.png` |
 | LF, L2, L3, T1 | printed on layer 1 | Inductors of the output network (PRD 05 §4.3) | — | no part | — |
 | L1 | printed on layer 1 | VCO tank loop (PRD 02 §2) | — | no part | — |
 
 ## Not covered: no part number chosen yet
-Op-amps (gate-bias buffer, current-sense amplifier), analog switch, sense MOSFET, the inductor and capacitors of the STM32U545's step-down converter, the PLL tap resistor, and generic resistors, decoupling capacitors and chokes. Each needs a part number and the same live check before layout.
+Op-amps (gate-bias buffer, current-sense amplifier), analog switch, sense MOSFET, the inductor and capacitors of the STM32U545's step-down converter, the PLL tap resistor, the VCO feedback divider C1/C2 (PRD 02 §2), the loop-filter parts (PRD 01 §2), and generic resistors, decoupling capacitors and chokes. Each needs a part number and the same live check before layout.
 
 ## Flags
 - ADF4106BRUZ: 448 pieces and a 52-week lead time. MCA1-24LH+: 255 pieces, and its datasheet names MAC-24LH+ as the recommended replacement.

@@ -15,8 +15,9 @@ One task at a time: the task under "Now" is worked on, the others wait in this o
 - **F2. Front end: close the gain budget and the models of the digital IF modulator.** The driver needs 20.0 dB at the design point, the gain
   expected, so there is no margin (PRD 04 §3). In this order: read the GRF2013's gain at 915 MHz on 3.0 V (04-DAT-1) and the MCA1-24LH+ datasheet
   (03-DAT-1); test the 78 Mbit/s stream on an STM32U545 board (07-BENCH-1); measure the switched ring (03-MEAS-1); bias Q2c for +6.3 dBm and size the
-  PLL tap within the 0.3 dB line allowance (02-SIM-1, 01-EM-1); re-centre the VCO tank on 888–942 MHz and bring the loop inside 01-1 at the Kvco ends
-  (02-SIM-2, 01-SIM-3); Q of the IF filter inductors at 15 MHz (03-DAT-2); patterns for 2 Mchip/s (03-SIM-2).
+  PLL tap within the 0.3 dB line allowance (02-SIM-1, 01-EM-1); measure the varactor's C–V curve and Kvco and re-run `vco_tank.py` and
+  `pll_loop_filter.py` with it (02-SIM-1, 02-MEAS-1): on the datasheet table the tank meets 02-1 and the loop meets 01-1 with 2.0 % and 3.1 % to
+  the crossover limits (02-SIM-2, 01-SIM-3); Q of the IF filter inductors at 15 MHz (03-DAT-2); patterns for 2 Mchip/s (03-SIM-2).
 - **B1. Stage 05 result on the new mesh.** The refinement is done (4.9 times fewer unknowns at the same error, PRD 05 task 05-EM-2). The production solve with the
   26-frequency sweep, its report and mesh pictures wait for the decision that the solver is settled (B4).
 - **B4. Solver speed.** Target set by the owner: 65 % of the peak. Peak measured: 16 flops per cycle at 3.26 GHz on 16 cores, 834 Gflop/s. Reached and merged: the

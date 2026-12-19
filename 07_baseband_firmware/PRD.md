@@ -63,7 +63,8 @@ A missing bit clock shifts the IF by 69° (15 / 78 of a cycle) and every later c
 ```
 Wake:       assert VRM_EN -> wait for VRM_PG (TPS63070 power good, about 1 ms; time out at 5 ms) -> check VPA_SENSE in 8.05..8.68 V
 TX request: program ADF4106 (R=26, P=8, N = LO in MHz: channel - 15 for 903..920 MHz, channel + 15 for 921..927 MHz;
-            charge-pump current for the channel, PRD 01 task 01-SIM-3) -> wait MUXOUT lock (timeout 200 us)
+            function latch with Current Setting 1 = 5 mA, CPI3-CPI1 = 111, fastlock off, the same for every channel, PRD 01 §2;
+            after power-up the data sheet's initialization-latch sequence: initialization, function, R, N latch) -> wait MUXOUT lock (timeout 200 us)
             assert PA_EN (bias ramp ~10 us) -> start the stream from the expanded buffer (preamble first) -> ... payload ...
 TX end:     the stream ends after the last chip -> deassert PA_EN
 Sleep:      deassert VRM_EN (optional between packets; mandatory in sleep). V_PA then decays through its loads: the TPS63070 has no output discharge.
