@@ -1,29 +1,27 @@
-"""Final stage: one step of the printed lengths and the capacitor values of both stages toward the least power from the cell, from exact shape gradients of
-the field solution.
+"""Final stage, post-processing: one step of the printed lengths and the capacitor values of both stages toward the least power from the cell, on the
+stored field result of the stored design (field.py: the 21-port Z and its adjoint Jacobian dZ/dp at the 21 step frequencies). No field solution:
+a readout and an optimiser, inside the 45 s of src/CLAUDE.md rule 1.
 
-Unknowns. Lengths: the five tuning lengths of PRD 05 section 4.6 (CH, T1, C2, C3, C4), the heights of the three loops LF, L2, L3 away from the axis (a
-loop keeps its side along the axis and becomes a rectangle), the depth of the T1 fold at constant T1 length, and two of the input stage: the height of
-L_D and the length of the gate trace. For each, a velocity field moves the mesh (motion()): the end of a tuning trace with its ground land and vias; for
-T1 the bottom of its hairpin by half the change, the legs stretching; for the T1 fold the bottom of the hairpin down by the change and node A with all
-of stage 05 beyond it to -x by twice the change (two components: the bottom run shortens, the legs stretch); for a loop height the far side of the loop and everything beyond it; for L_D its top bar, cold lead and the +3.3 V RF island with
-its bypasses, ground vias and feed (the left bar stretches); for the gate trace the die and the whole of stage 05 to +x (the input stage stays: the same
-relative change as input_stage.drawn_b, which moves the input stage to -x). Capacitors (CAPS): CH C2 C3 C4 CB of stage 05 and C_BLK C_BYP of the input
-stage, the capacitor design variables of output_network_printed.py and input_stage.py, inside their bounds there. A capacitor is a termination on top of
-the field's Z (network.z_cap, continuous and differentiable in the value), so its derivative is exact and costs no field solution.
-Frequencies: f0 to 7f0 of the 902, 915 and 928 MHz channels; the harmonics are judged at their worst channel.
+Unknowns. Lengths (field.NAMES): the five tuning lengths of PRD 05 section 4.6 (CH, T1, C2, C3, C4), the heights of the three loops LF, L2, L3 away from
+the axis, the depth of the T1 fold at constant T1 length, and two of the input stage: the height of L_D and the length of the gate trace; their mesh
+motion is the field layer's (field.motion). Capacitors (CAPS): CH C2 C3 C4 CB of stage 05 and C_BLK C_BYP of the input stage, the capacitor design
+variables of output_network_printed.py and input_stage.py, inside their bounds there. A capacitor is a termination on top of the field's Z
+(network.z_cap, continuous and differentiable in the value), so its derivative is exact and costs no field solution.
+Frequencies: f0 to 7f0 of the 902, 915 and 928 MHz channels (field.FREQ); the harmonics are judged at their worst channel.
 Start point: the stored design, that is the layout programs plus the field trims (src/prototypes/data/stage05_field_trim.json, input_stage_field_trim.json)
-and the capacitor values of src/prototypes/data/final_stage_field_parts.json; each run makes one step from there. The step:
-1. Build and adapt the mesh at the start point as em.py does; solve the 21-port field problem at the 21 frequencies on it, keeping the fields.
-2. dZ/dp of all 21 ports at all 21 frequencies for all lengths by the adjoint method (fem.shape_gradient): the port solutions are their own adjoints,
-   so the gradient needs no solution beyond step 1, whatever the number of unknowns. Checked against a moved mesh at 1.83 GHz, +-0.0002 mm.
-3. Range of each length: the tuning bounds of PRD 05 section 4.6 for the lengths, an opening of at least 0.7 mm for a loop (section 4.3) and for
+and the capacitor values of src/prototypes/data/final_stage_field_parts.json. The field result of its geometry must be stored (field.load), with its
+gradient check passed. The step:
+1. Check of the last step: if results/lengths.json records a step whose geometry and capacitors are the stored design, the field solved at that
+   geometry is its check: adopt() against the start point it recorded (less violation is better; with none at either, less power from the cell). If it
+   is not better, the start point's trims and capacitors are written back and the run stops.
+2. Range of each length: the tuning bounds of PRD 05 section 4.6 for the lengths, an opening of at least 0.7 mm for a loop (section 4.3) and for
    L_D (input_stage.OPEN_MIN), the least depth of T1 (output_network_printed.T1_DEPTH_MIN), narrowed to what the layout allows (final_stage.check:
    clearances of both stages, stage 05 inside 12 x 12 mm, both stages inside 15 x 15 mm). The width of both stages is not used for the ranges of the
    gate trace and the T1 fold: it is linear in them (W_SLOPE: +1 and -2 per mm), and the step holds it at 15 mm as a condition of all unknowns
    together, so that the fold makes room for a longer gate trace.
-4. Step (plan()): Z linear in the lengths, the parts exact on top, the circuit on top exact (network.two_port), the drain on top of that by drain_hb.py:
-   the least power from the cell for +28.0 dBm at the load (typical part, V_PA_NOM, 25 C board, mean of the three channels), the objective of
-   output_network_printed.py, subject to the conditions it shares with that program and analyse.py (evaluate()): 2f to 7f against the mask with
+3. Step (plan()): Z linear in the lengths, Z0 + dZ/dp p, the parts exact on top, the circuit on top exact (network.two_port), the drain on top of that by
+   drain_hb.py: the least power from the cell for +28.0 dBm at the load (typical part, V_PA_NOM, 25 C board, mean of the three channels), the objective
+   of output_network_printed.py, subject to the conditions it shares with that program and analyse.py (evaluate()): 2f to 7f against the mask with
    0.3 dB of margin both with the assumed harmonic currents and with the balance's own, the RDS(on)-maximum part at the lowest V_PA and a 60 C board
    inside the 6 V gate rating, battery-to-RF efficiency at least SYS-3 on each channel (with the drive the field's input network takes); and the input
    stage (network.input_j): |Gamma| <= 0.10 at RF_OUT on each channel (the GRF2013's gain, OP1dB and stability are known into 50 ohm only, there is no
@@ -39,36 +37,29 @@ and the capacitor values of src/prototypes/data/final_stage_field_parts.json; ea
    met). Stock: stage 05's small capacitors the values with
    Murata data (src/em/cap0402/fit.json), C_BLK and C_BYP the E24 list of input_stage.py; CB has one stocked value inside its bounds, 47 pF, and is
    held there throughout (HELD).
-   Geometry checked again at the step, picture results/lengths_step.png. The step logic is tested without a field solution on a synthetic 21-port
-   built from the circuit models of both stages: test_step.py.
-5. Solve again, twice. (a) The same mesh moved along the step as far as every element keeps half of its volume: prediction against result on one
-   mesh, a test of the gradient. (b) A mesh built and adapted at the full step as em.py does: the conditions there, with the step's capacitors, are
-   the result of the step. A capacitor whose value changed keeps the series inductance of sheet.json at its old value (network.py); its site is
-   solved again by cap0402_sheet.py before the next field run.
-If the solved step has less violation than the start point, or both have none and the step needs less power from the cell, it becomes the stored
-design: both field trims and the capacitor values are rewritten. Run: python3 lengths.py   (FEM: outside the 45 s limit of src/CLAUDE.md rule 1)
-Every computation longer than a pass of the solver is a checkpoint (runs.py, src/CLAUDE.md rule 10): a run that stopped resumes after its last
-good step. Writes results/lengths.json and results/lengths.txt."""
+   Geometry checked again at the step, picture results/lengths_step.png. The step logic is tested on a synthetic 21-port built from the circuit
+   models of both stages: test_step.py, test_snap.py, test_shortfall.py.
+4. The step becomes the stored design: both field trims and the capacitor values are rewritten, and results/lengths.json records the start point
+   (trims, capacitors, geometry key, violation, power from the cell), the step and its prediction. The field of the new geometry is solved by field.py
+   (a new geometry key); its result is both the check of this step (1. on the next run) and the start of the next step. A capacitor whose value changed
+   keeps the series inductance of sheet.json at its old value (network.py) until cap0402_sheet.py has solved its site with the new part.
+Run: timeout 45 nice -n 19 ~/opt/ngsolve-venv/bin/python lengths.py   Writes results/lengths.json and results/lengths.txt."""
 import functools, json, math, os, sys, time
 os.environ["OPENBLAS_NUM_THREADS"] = "1"           # before scipy loads its OpenBLAS: SLSQP's small products, threaded, spin on 24 cores and took 34 s of a dry
 #                                                  run's step, single-threaded 4.9 s (19 December 2026); src/CLAUDE.md rule 8, as fem.THREADS
 import numpy as np
-import ngsolve as ng
 import jax
 import jax.numpy as jnp
 from scipy.optimize import minimize
-import em, fem, runs
 import network as nw
+import field
 from network import HERE
 import drain_hb as hb
 import efficiency_budget as eb
 g, net = nw.g, nw.net
-NAMES = {"lH_mm": "CH", "l1_mm": "T1", "l2_mm": "C2", "l3_mm": "C3", "l4_mm": "C4", "hF_mm": "LF height", "h2_mm": "L2 height", "h3_mm": "L3 height",
-         "hD_mm": "L_D height", "lg_mm": "gate trace", "d1_mm": "T1 fold"}
+NAMES, LOOP, FREQ = field.NAMES, field.LOOP, field.FREQ                          # the geometric unknowns, loop of each height, the step frequencies
 inp = nw.inp
-LOOP = {v: k for k, v in net.HEIGHT.items()}                                       # height name -> loop
 KS = [1, 2, 3, 4, 5, 6, 7]
-FREQ = [c * k / 1e9 for c in nw.CHANNELS for k in KS]                                # channel by channel; FREQ[1] is 1.83 GHz
 OPENING = 0.7                                                                     # least opening of a loop [mm], PRD 05 section 4.3
 WIDTH = {"LF": nw.VAL["wF_mm"], "L2": nw.VAL["w2_mm"], "L3": nw.VAL["w3_mm"]}
 BASE = {**{n: nw.VAL[n] for n in list(NAMES)[:5]}, **{h: nw.RES["inductors"][k]["side_mm"] for h, k in LOOP.items()},
@@ -83,100 +74,13 @@ TRIM = {**{n: os.path.join(g.ROOT, "prototypes/data/stage05_field_trim.json") fo
 START = np.array([g.trim()[n] for n in NAMES])                                    # the stored design: where the last adopted step ended
 MARGIN = 0.3                                                                      # dB on every harmonic that a step aims at: the error of the linear model and of the mesh
 N = len(NAMES)
-H = 0.0002                                                                        # mm, the moves of the gradient check: the adapted mesh has slivers a micrometre thin far from the copper; this keeps them above 0.8 of their volume
+OUT = os.path.join(HERE, "results/lengths.json")
 LINES = []
 
 
 def say(s=""):
     print(s, flush=True)
     LINES.append(s)
-
-
-def motion(p, lay, info):
-    """Velocity of each unknown at the points p (n x 3) [mm per mm]: name -> {axis: values}. Straight edges stay straight: each ramp depends on one
-    coordinate inside the copper it stretches, and is constant over the copper it moves rigidly."""
-    x, y, z = p.T
-    ramp = lambda q, a, b: np.clip((q - a) / (b - a), 0, 1)
-    up = 1 - ramp(z, 0.1, info["top"])                                  # dies out in the air above
-    s, xe, mine, q = lay["shapes"], lay["x_edge"], lay["input"], lay["q"]
-    pts, w = lay["paths"]["T1"]                                         # the hairpin's bottom moves down by half the change of length, its legs stretch
-    x1, x2, dep = pts[1][0], pts[3][0], -pts[2][1]
-    fan = net.T1_FAN - 0.03                                             # the window ends at the drain pad and at node A
-    win = ramp(x, x1 - w / 2 - 0.03 - fan, x1 - w / 2 - 0.03) * (1 - ramp(x, x2 + w / 2 + 0.03, x2 + w / 2 + 0.03 + fan))
-    field = {"l1_mm": (1, -0.5 * ramp(-y, w / 2 + 0.03, dep - w / 2 - 0.03) * (1 - ramp(-y, dep + w / 2 + 0.03, dep + w / 2 + 1.0)) * win * up)}
-    below_t1 = dep + w / 2 + 0.2                                        # CH's motion starts below the hairpin
-    # where the window of a tuning trace is zero again: 0.03 mm short of its neighbours in the band it moves (CH: the input stage's copper that lies as
-    # low as CH moves, R_BIAS and the VG_FINAL feed, and the L2 loop; C2: the LF loop and the C3 land; C3, C4: the lands beside them)
-    low = [gg.bounds[2] for gg, nt in mine.values() if gg.bounds[1] < -(net.VIA_Y2 + 0.3)] + [f.bounds[2] for f in lay["feed_shapes"].values() if f.bounds[2] < 0]
-    land = lambda n, k: s[f"{n} ground land"].bounds[k]
-    side = {"CH": (max(low) + 0.03, s["L2"].bounds[0] - 0.03), "C2": (s["LF"].bounds[2] + 0.03, land("C3", 0) - 0.03),
-            "C3": (land("C2", 2) + 0.03, land("C4", 0) - 0.03), "C4": (land("C3", 2) + 0.03, 20.0)}
-    reach = {"LF": (-1e9, land("C2", 0) - 0.03), "L2": (max(land("CH", 2), x2 + w / 2) + 0.03, s["L3"].bounds[0] - 0.03),       # a loop's window; L2's
-             "L3": (s["L2"].bounds[2] + 0.03, 1e9)}                                                                                 # ends at T1's right leg too
-    for h, k in LOOP.items():                                           # the far side of the loop moves away from the axis, the loop's sides stretch
-        pts, w = lay["paths"][k]
-        loop = pts[1:-1] if k == "LF" else pts[2:-2]
-        xs, ys = [c[0] for c in loop], [c[1] for c in loop]
-        near, sg = loop[0][1], (1 if k == "LF" else -1)
-        far = max(ys) if k == "LF" else min(ys)
-        u, length = sg * (y - near), abs(far - near)
-        beyond = 1 - (ramp(y, far + w / 2 + 0.03, info["y1"]) if k == "LF" else ramp(-y, -far + w / 2 + 0.03, -info["y0"]))
-        xl, xr = min(xs) - w / 2 - 0.03, max(xs) + w / 2 + 0.03
-        fan = 0.4 + np.maximum(0, u - length)                           # 0.4 mm beside the loop (L2 to L3 0.53 mm); wider beyond it, where the board is empty,
-        start = np.maximum(xl - fan, reach[k][0])                       # but never onto the neighbours' copper
-        end = np.minimum(xr + fan, reach[k][1])
-        if k == "LF":                                                   # the V_PA feed rises 0.43 mm left of LF to its top: the window stops 0.03 mm short of it
-            start = np.maximum(start, s["V_PA feed"].bounds[0] + net.VPA_W + 0.03)
-        win = ramp(x, start, xl) * (1 - ramp(x, xr, end))
-        field[h] = (1, sg * ramp(u, w / 2 + 0.03, length - w / 2 - 0.03) * beyond * win * up)
-    for nm, n in list(NAMES.items())[:5]:
-        if n == "T1":
-            continue
-        a, b, c, d = s[f"{n} ground land"].bounds
-        win = ramp(x, side[n][0], a - 0.03) * (1 - ramp(x, c + 0.03, side[n][1]))
-        v = (ramp(y, 1.05, b - 0.03) * (1 - ramp(y, d + 0.03, info["y1"]))) if n != "CH" else -(ramp(-y, max(net.VIA_Y2 + 0.3, below_t1), -d - 0.03) * (1 - ramp(-y, -b + 0.03, -info["y0"])))
-        field[nm] = (1, v * win * up)
-    # L_D height: above its bottom bar and C_BLK's lands (y > 0.33 mm) the left bar stretches up to 0.03 mm below the top bar; the top bar, cold lead,
-    # island, bypasses, ground land and +3.3 V RF feed move up as one, dying out above toward the board edge; to the right the motion ends 0.03 mm short
-    # of the stage-05 V_PA riser (the 6 mil gap from the island)
-    wd, xv = lay["input_values"]["wD_mm"], s["V_PA feed"].bounds[0]
-    ytop = mine["bypass ground land"][0].bounds[3]
-    lo_y = max(wd / 2, mine["C_BLK land D"][0].bounds[3]) + 0.03
-    field["hD_mm"] = (1, ramp(y, lo_y, q["p"] - wd / 2 - 0.03) * (1 - ramp(y, ytop + 0.03, info["y1"])) * (1 - ramp(x, q["xr"] + 0.03, xv - 0.03)) * up)
-    # gate trace: the die and the whole of stage 05 move to +x, the input stage stays. The ramp from a(y) to b(y) lies between the input stage's copper
-    # (C_BLK, R_BIAS, the VG_FINAL feed, the island) and stage 05's (gate bump, source pads, CH, the V_PA feed), each 0.03 mm away; it dies out toward
-    # the outer face on +x, in the air beyond the board edge
-    src, srm, isl = s["source pad +y"].bounds, s["source pad -y"].bounds, mine["VDD island"][0].bounds
-    blk, rbg, rbv = mine["C_BLK land G"][0].bounds, mine["R_BIAS land G"][0].bounds, mine["R_BIAS land VG"][0].bounds
-    reach = g.B + g.PAR["bump_pad_mm"] / math.sqrt(2)                   # the bump lands reach this far from the die centre
-    b_g, b_s, b_ch, b_v = -reach - 0.03, src[0] - 0.03, s["CH ground land"].bounds[0] - 0.03, xv - 0.03
-    yk = [info["y0"], rbv[1] - 0.03, srm[1] - 0.03, srm[3] + 0.03, -reach, reach, src[1] - 0.03, s["V_PA island"].bounds[1] + 0.03, s["V_PA feed"].bounds[1] - 0.03, info["y1"]]
-    bk = [b_ch, b_ch, b_s, b_s, b_g, b_g, b_s, b_s, b_v, b_v]           # right end: stage 05's copper (CH below the -y source pad, the V_PA feed above its island)
-    ak_y = [info["y0"], -0.55 + 0.03, blk[1] - 0.03, blk[3] + 0.03, 0.5, info["y1"]]
-    ak = [rbg[2] + 0.03, rbg[2] + 0.03, blk[2] + 0.03, blk[2] + 0.03, isl[2] + 0.03, isl[2] + 0.03]       # left end: R_BIAS (its wide land ends at y -0.55,
-    #                                                                   input_stage.build_b), C_BLK, then the island
-    a_, b_ = np.interp(y, ak_y, ak), np.interp(y, yk, bk)
-    field["lg_mm"] = (0, ramp(x, a_, b_) * (1 - ramp(x, xe + 1.0, info["x1"])) * up)
-    # T1 fold at constant length: the hairpin's bottom moves down by the change (its legs stretch, in the window of the T1 length), node A and everything
-    # of stage 05 beyond it move to -x by twice the change (the bottom run shortens: the ramp lies inside it, 0.03 mm from the legs; above and below the
-    # run the band x1 + w/2 ... x2 - w/2 is empty board, between the LF loop and the C2 land, the CH land and L2), dying out in the air beyond the edge
-    w1 = lay["paths"]["T1"][1]
-    fold_x = -2 * ramp(x, x1 + w1 / 2 + 0.03, x2 - w1 / 2 - 0.03) * (1 - ramp(x, xe + 1.0, info["x1"])) * up
-    field["d1_mm"] = {0: fold_x, 1: 2 * field["l1_mm"][1]}
-    return {n: (field[n] if isinstance(field[n], dict) else {field[n][0]: field[n][1]}) for n in NAMES}
-
-
-def velocities(m, lay, info):
-    """One VectorH1 field per unknown on the mesh of m (motion() at its points)."""
-    p = np.array([q.p for q in m.mesh.ngmesh.Points()])
-    out = []
-    for nm, comp in motion(p, lay, info).items():
-        v = ng.GridFunction(ng.VectorH1(m.mesh, order=1, autoupdate=False), autoupdate=False)
-        v.vec[:] = 0
-        for ax, val in comp.items():
-            v.components[ax].vec.FV().NumPy()[:] = val
-        out.append(v)
-    return out
 
 
 # ---------------------------------------------------------------- the step's model, in JAX: Z linear in the lengths, the parts exact, the circuit on top exact, the drain by drain_hb
@@ -549,53 +453,35 @@ def report(zs):
 
 
 def main():
-    t0, run = time.time(), runs.Run("lengths")
+    t0 = time.time()
+    lay0 = g.layout()
+    key = field.geometry_key(lay0)
+    fr = field.load(lay0)
+    z, dz = np.asarray(fr["z_step"]), np.asarray(fr["dz"])
     say("Start point (mm, against the layout programs; the stored field trims): " + ", ".join(f"{n} {v:+.3f}" for n, v in zip(NAMES.values(), START)))
-    point = dict(zip(NAMES, START.tolist()))
-    m, lay0, info = em.start_model(point)
-    em.adapt(m, lay0, run, point)
-    vel = velocities(m, lay0, info)
-    code = em.model_code() + fem.solver_code() + [fem.shape_gradient, fem.volume_ratio, fem.morph, fem.displacement, velocities, motion, (NAMES, FREQ)]
-    base = dict(mesh=fem.mesh_arrays(m.mesh), order=em.ORDER)
-    k = max(1, fem.per_step(m, em.ORDER) // 2)                        # frequencies a step holds: solution and gradient inside 2 minutes (src/CLAUDE.md rule 10)
-    parts_of = lambda: [FREQ[i:i + k] for i in range(0, len(FREQ), k)]
-
-    def solution_and_gradient(f):
-        t = time.time(); sol = fem.solve(m, f, order=em.ORDER); ts = time.time() - t
-        t = time.time(); fem.shape_gradient(sol, vel[:1]); t1 = time.time() - t
-        t = time.time(); dz = fem.shape_gradient(sol, vel); ta = time.time() - t
-        return dict(z=sol.z, dz=dz, ndof=sol.fes.ndof, seconds=dict(solve=ts, grad1=t1, grad_all=ta))
-    parts = [run.step(f"solution and adjoint gradient, {f[0]:.3f} to {f[-1]:.3f} GHz", code, dict(base, freqs=f), lambda: solution_and_gradient(f)) for f in parts_of()]
-    r, P = parts[0], len(nw.PORTS)
-    z, dz, T = np.concatenate([q["z"] for q in parts]), np.concatenate([q["dz"] for q in parts]), r["seconds"]
-    say(f"Mesh adapted at the start point: {m.mesh.ne} tetrahedra, {r['ndof']} unknowns, order {em.ORDER}; frequencies {', '.join(f'{f:.3f}' for f in FREQ)} GHz")
-    say(f"Solution, {P} ports at {k} frequencies (assembly, ordering, {k} factorisations): {T['solve']:.0f} s")
-    say(f"Adjoint gradient, dZ of {P} x {P} ports at {k} frequencies: one unknown {T['grad1']:.1f} s, all {N} {T['grad_all']:.1f} s "
-        f"({T['grad_all'] / N:.1f} s an unknown, no solution; one more solution would cost {T['solve']:.0f} s)")
+    say(f"Field result of its geometry {key}: {fr['tets']} tetrahedra, {fr['ndof']} unknowns, order {field.ORDER}, adaption "
+        f"{'converged' if fr['converged'] else 'NOT converged'}; gradient check at {fr['f_check']:.3f} GHz, largest error {max(fr['gradient_check']):.1e}")
+    if max(fr["gradient_check"]) >= 0.01:
+        sys.exit("GRADIENT CHECK FAIL in the stored field result: no step on it")
     c_start = conditions(z)
     if c_start is None:
         sys.exit("harmonic balance has no solution at the start point: +28.0 dBm is out of reach of the solved network")
     r0, (c0, _), cell0 = met(z), violation(z), c_start[1]
-
-    say(f"\nGradient check at 1.83 GHz, the mesh moved by +{H} and -{H} mm for each unknown: largest error of dZ against its size")
-    def moved_solutions(i):
-        q = []
-        for h in (H, -H):
-            fem.morph(m.mesh, [vel[i]], h)
-            q.append(fem.solve(m, [FREQ[1]], order=em.ORDER, keep=False).z[0])
-        m.mesh.UnsetDeformation()
-        return dict(z=np.array(q))
-    worst = 0
-    for i, n in enumerate(NAMES.values()):
-        q = run.step(f"gradient check: {n} moved by +-{H} mm at 1.83 GHz", code, dict(base, length=i, h=H), lambda: moved_solutions(i))["z"]
-        cd = (q[0] - q[1]) / (2 * H)
-        e = np.abs(cd - dz[1, i]).max() / np.abs(cd).max()
-        worst = max(worst, e)
-        say(f"  {n}: {e:.1e}")
-    say("GRADIENT CHECK " + ("PASS" if worst < 0.01 else "FAIL"))
-    if worst >= 0.01:
-        run.finish(False)
-        sys.exit(1)
+    caps_of = lambda c: {n: float(v) for n, v in zip(CAPS, c)}
+    last = json.load(open(OUT)) if os.path.isfile(OUT) else {}
+    if last.get("point", {}).get("geometry") == key and all(abs(last["point"]["capacitors_pf"][n] - v) < 1e-9 for n, v in caps_of(C_START).items()):
+        s0, pr = last["start"], last["predicted"]
+        better = adopt((s0["violation"], s0["cell_mw"]), (c0, cell0))
+        say(f"\nCheck of the last step on the field solved at its geometry: violation {c0:.3f} (predicted {pr['violation']:.3f}, start {s0['violation']:.3f}), "
+            f"power from the cell {cell0:.1f} mW (predicted {pr['cell_mw']:.1f}, start {s0['cell_mw']:.1f})")
+        if not better:
+            write_design(s0["trims_mm"], s0["capacitors_pf"])
+            json.dump(dict(last, rejected=dict(violation=c0, cell_mw=cell0)), open(OUT, "w"), indent=1)
+            say("STEP REJECTED: not better than its start point (violation first, then power from the cell); the start point's trims and capacitors are "
+                f"the stored design again (its field result: geometry {s0['geometry']})")
+            open(os.path.join(HERE, "results/lengths.txt"), "w").write("\n".join(LINES) + "\n")
+            sys.exit(2)
+        say("STEP CONFIRMED: the step is the stored design")
 
     say("\nEffect of +0.1 mm on each unknown alone, from the gradient")
     sens = {}
@@ -624,54 +510,35 @@ def main():
     picture(lay0, lay, p, bad, size, os.path.join(HERE, "results/lengths_step.png"))
     say("Picture: results/lengths_step.png")
     if bad or not fits:
-        run.finish(False)
         sys.exit(2)
-
-    a, b = 0.0, 1.0                                                   # the largest part of the step the mesh can follow
-    if fem.volume_ratio(m.mesh, vel, p) < 0.5:
-        while b - a > 0.01:
-            c = (a + b) / 2
-            a, b = (c, b) if fem.volume_ratio(m.mesh, vel, c * p) >= 0.5 else (a, c)
-        b = a
-    frac = b
-    ratio = fem.volume_ratio(m.mesh, vel, frac * p)
-    say(f"\nSame mesh moved by {frac:.2f} of the step (the most it can follow with every element keeping half its volume; smallest ratio {ratio:.2f})")
-
-    def moved(f):
-        fem.morph(m.mesh, vel, frac * p)
-        out = dict(z=fem.solve(m, f, order=em.ORDER, keep=False).z)
-        m.mesh.UnsetDeformation()
-        return out
-    zm = np.concatenate([run.step(f"solution on the mesh moved along the step, {f[0]:.3f} to {f[-1]:.3f} GHz", code, dict(base, move=frac * p, freqs=f),
-                                  lambda: moved(f))["z"] for f in parts_of()])
-    say(f"Mesh built and adapted after the step (em.py's adaption):")
-    lengths = dict(zip(NAMES, (START + p).tolist()))
-    m2, lay2, _ = em.start_model(lengths)
-    em.adapt(m2, lay2, run, lengths)
-    s2 = fem.stored_solve(run, "solution at the step, 21 frequencies", m2, FREQ, lengths, em.model_code(), order=em.ORDER)
-    say(f"  {m2.mesh.ne} tetrahedra, {s2['ndof']} unknowns")
-    zs = [("start point", z, C_START), (f"{frac:.2f} of the step, predicted", lin_(frac * p), cs), (f"{frac:.2f} of the step, moved mesh", zm, cs),
-          ("step, predicted", lin_(p), cs), ("step, mesh built and adapted", s2["z"], cs), ("step, capacitors continuous, predicted", lin_(xc[:N]), np.asarray(caps(jnp.asarray(xc)))),
-]
+    zs = [("start point (field)", z, C_START), ("step, predicted", lin_(p), cs), ("step, capacitors continuous, predicted", lin_(xc[:N]), np.asarray(caps(jnp.asarray(xc))))]
     rows, eff = report(zs)
-    better = adopt((c0, cell0), (rows[4][2], eff[4]["cell_mw"]))
-    if better:
-        for path in set(TRIM.values()):
-            json.dump({n: v for n, v in lengths.items() if TRIM[n] == path}, open(path, "w"), indent=1)
-        json.dump({n: float(v) for n, v in zip(CAPS, cs)}, open(g.FIELD_PARTS, "w"), indent=1)
-    say("\n" + ("ADOPTED: the step is the stored design now (data/stage05_field_trim.json, data/input_stage_field_trim.json, data/final_stage_field_parts.json)"
-               if better else "NOT ADOPTED: the solved step is not better than the start point (violation first, then power from the cell)"))
+    trims = dict(zip(NAMES, (START + p).tolist()))
+    moves = np.abs(p).max() > 1e-6 or np.abs(cs - C_START).max() > 1e-9
+    if moves:
+        write_design(trims, caps_of(cs))
+        say(f"\nThe step is the stored design now (data/stage05_field_trim.json, data/input_stage_field_trim.json, data/final_stage_field_parts.json), geometry "
+            f"{field.geometry_key(lay)}: solve its field (field.py), then run this program again: the field there checks the step and starts the next one")
+    else:
+        say("\nNO STEP: the start point is where the step ends")
     say(f"\nWhole run {time.time() - t0:.0f} s")
-    run.finish()
     open(os.path.join(HERE, "results/lengths.txt"), "w").write("\n".join(LINES) + "\n")
-    json.dump(dict(design_mm={n: BASE[k] for k, n in NAMES.items()}, start_mm=dict(zip(NAMES.values(), START.tolist())), point_mm=dict(zip(NAMES.values(), (START + p).tolist())),
-                   range_mm={n: [a, b] for n, a, b in zip(NAMES.values(), lo.tolist(), hi.tolist())},
-                   step_mm=dict(zip(NAMES.values(), p.tolist())),
-                   capacitors_pf=dict(start=dict(zip(CAPS, C_START.tolist())), 
-                                      continuous=dict(zip(CAPS, np.asarray(caps(jnp.asarray(xc))).tolist())), step=dict(zip(CAPS, cs.tolist())), order_of_rounding=log),
-                   moved_fraction=frac, gradient_check=worst, effect_of_plus_0p1_mm=sens, metrics={nm: {k: v[0] for k, v in r.items()} for nm, r, c in rows},
-                   violation={nm: c for nm, r, c in rows}, efficiency=eff, clearance_violations=bad, outline_mm=size, min_volume_ratio=ratio, seconds=T),
-              open(os.path.join(HERE, "results/lengths.json"), "w"), indent=1)
+    json.dump(dict(design_mm={n: BASE[k] for k, n in NAMES.items()},
+                   start=dict(trims_mm=dict(zip(NAMES, START.tolist())), capacitors_pf=caps_of(C_START), geometry=key, violation=c0, cell_mw=cell0),
+                   **(dict(point=dict(trims_mm=trims, capacitors_pf=caps_of(cs), geometry=field.geometry_key(lay)), predicted=dict(violation=rows[1][2], cell_mw=eff[1]["cell_mw"]))
+                      if moves else {}),
+                   range_mm={n: [a, b] for n, a, b in zip(NAMES.values(), lo.tolist(), hi.tolist())}, step_mm=dict(zip(NAMES.values(), p.tolist())),
+                   capacitors_pf=dict(continuous=caps_of(np.asarray(caps(jnp.asarray(xc)))), step=caps_of(cs), order_of_rounding=log),
+                   effect_of_plus_0p1_mm=sens, metrics={nm: {k: v[0] for k, v in r.items()} for nm, r, c in rows}, violation={nm: c for nm, r, c in rows},
+                   efficiency=eff, clearance_violations=bad, outline_mm=size, field=dict(geometry=key, tets=fr["tets"], unknowns=fr["ndof"], gradient_check=fr["gradient_check"])),
+              open(OUT, "w"), indent=1)
+
+
+def write_design(trims, caps_pf):
+    """Write the trims [mm] (field.NAMES) and the capacitor values [pF] (CAPS) as the stored design."""
+    for path in set(TRIM.values()):
+        json.dump({n: float(v) for n, v in trims.items() if TRIM[n] == path}, open(path, "w"), indent=1)
+    json.dump({n: float(caps_pf[n]) for n in CAPS}, open(g.FIELD_PARTS, "w"), indent=1)
 
 
 def steps_line(x):

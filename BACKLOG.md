@@ -8,7 +8,7 @@ One task at a time: the task under "Now" is worked on, the others wait in this o
   0.54 nH in the field solution and 0.20 nH in the network program (PRD 05 task 05-EM-2). Trace lengths and loop heights bring 2f from −26.9 to −69.2 dBc
   but not 3f, at 0.307 dB of loss (limit 0.25); that point is not adopted. The topology stays. Next: (a) wider neck, eight source vias, CH 0.3 mm nearer
   the die: 0.35 nH (variants on branch `drain-connection`); (b) re-design with that value, CH near 4.7 pF, part to be verified in stock; (c) confirm with
-  `em.py` and `lengths.py`, with the loss and band-edge terms in the objective and the adaption's limit of 1.5 M unknowns raised.
+  `field.py`, `analyse.py` and `lengths.py`, with the loss and band-edge terms in the objective and the adaption's limit of 1.5 M unknowns raised.
 
 ## Next
 

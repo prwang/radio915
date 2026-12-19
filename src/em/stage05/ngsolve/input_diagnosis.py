@@ -1,6 +1,6 @@
 """Input stage: where the field solution differs from the circuit model of input_stage.py, as lumped values, and what the drive condition of the field
-step assumes against what the field gives. No field solution: the field data of the last finished lengths run (dry_step.stored: its 21-port Z at the
-21 frequencies at its start point), the circuit model the synthetic 21-port of synthetic.py at the same lengths (lengths.json, start_mm), with the
+step assumes against what the field gives. No field solution: the stored field result of the stored design (field.load: its 21-port Z at the 21 step
+frequencies), the circuit model the synthetic 21-port of synthetic.py at the same lengths (the stored field trims, lengths.START), with the
 common source inductance l_c = drain_hb.L_S - L_S_DIE that input_stage.py's gate model implies.
 
 1. Z_in at RF_OUT (network.input_j, design case) on the field and on the circuit model, with and without the drain current (I_D = 0: the passive network
@@ -15,7 +15,7 @@ common source inductance l_c = drain_hb.L_S - L_S_DIE that input_stage.py's gate
    of the circuit model's, against the field's Z_in with the drain current. Then |Gamma| at 915 MHz with each correction alone.
 4. Drive: drain_hb's drive at the field's operating point (the one the field step judges against DRIVE_MAX_MW: the whole L_S, 0.3 dB match loss)
    against the power the field's input network takes from RF_OUT for the same gate charge and drain current (network.input_j at that operating point).
-Run: timeout 45 nice -n 19 ~/opt/ngsolve-venv/bin/python input_diagnosis.py /path/to/src/em
+Run: timeout 45 nice -n 19 ~/opt/ngsolve-venv/bin/python input_diagnosis.py
 """
 import json, os, sys
 import numpy as np
@@ -23,7 +23,7 @@ import jax.numpy as jnp
 from scipy.optimize import least_squares
 import lengths as L
 import synthetic as S
-from dry_step import stored
+import field
 from network import HERE
 nw, inp, hb = L.nw, L.inp, L.hb
 IP = nw.IP
@@ -60,8 +60,8 @@ def with_zgd(z, f, target):
 
 
 if __name__ == "__main__":
-    run, z0, _, _ = stored(sys.argv[1])
-    p0 = np.array([json.load(open(os.path.join(HERE, "results/lengths.json")))["start_mm"][n] for n in L.NAMES.values()])
+    z0 = np.asarray(field.load()["z_step"])
+    p0 = np.array(L.START)
     FB = [902e6, 915e6, 928e6]
     fld = {f: z0[L.FREQ.index(f / 1e9)] for f in FB}
 
@@ -72,7 +72,7 @@ if __name__ == "__main__":
         return z
     f0 = 915e6
     zf, zs = fld[f0], syn([0, 0, 0], f0)
-    print(f"Lengths run {run}, its start point; 915 MHz.\n1. Z_in at RF_OUT: field {zin(zf, f0):.2f} (|Gamma| {gam(zin(zf, f0)):.3f}), circuit model {zin(zs, f0):.2f} "
+    print(f"Stored design, its field result; 915 MHz.\n1. Z_in at RF_OUT: field {zin(zf, f0):.2f} (|Gamma| {gam(zin(zf, f0)):.3f}), circuit model {zin(zs, f0):.2f} "
           f"(|Gamma| {gam(zin(zs, f0)):.3f}); without the drain current: field {zin(zf, f0, CASE0):.2f}, circuit model {zin(zs, f0, CASE0):.2f}")
     w = 2 * np.pi * f0
     short = {n: 1e-9 for n in nw.PORTS if n not in ("G", "P1")}

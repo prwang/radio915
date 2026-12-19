@@ -1,6 +1,6 @@
 import sys, math, inspect, time, numpy as np
 sys.path[:0] = ["/home/ubuntu/tx915_stage_PRDs/src/em/stage05/ngsolve", "/home/ubuntu/tx915_stage_PRDs/src/em"]
-import em, fem, network as nw
+import field, fem, network as nw
 from shapely.geometry import Polygon, box
 from shapely.ops import unary_union
 g, net = nw.g, nw.net
@@ -23,7 +23,7 @@ def variant(neck, vias, chx):
 for name, a in (("as drawn", (0, 0, 1.1)), ("wide neck", (1, 0, 1.1)), ("8 source vias, 4 near the bumps", (0, 1, 1.1)), ("CH at x 0.8", (0, 0, 0.8)), ("all three", (1, 1, 0.8))):
     t = time.time()
     try:
-        variant(*a); m, lay, _ = em.start_model()
+        variant(*a); lay = g.layout(); m = field.start_model(lay)
         s = fem.solve(m, [1.83], order=3, keep=False); z = s.z[0]; w = 2 * math.pi * 1.83; h = nw.PORTS.index("CH"); sg = np.sign(z[0, h].imag * z[0, 0].imag)
         bad = net.clearances(lay["shapes"], lay["touch"], lay["paths"])
         gap = min(taper.distance(box(-.125, .2, .125, .65)), taper.distance(box(-.7, .6, .3, 1.5))) if a[0] else None

@@ -1,5 +1,6 @@
-"""Report of the field solution of em.py (both stages, 21 ports) with the parts attached (network.py), beside the circuit models, and the combined acceptance
-table of the final stage. Run: python3 analyse.py   (reads results/final_stage_Y.npz and results/adaption.json; no field solution)
+"""Final stage, post-processing: acceptance. The stored field result of the stored design (field.load: the 21-port of both stages at the sweep
+frequencies) with the parts attached (network.py), beside the circuit models, and the combined acceptance table of the final stage.
+Run: timeout 45 nice -n 19 ~/opt/ngsolve-venv/bin/python analyse.py   (a readout: no field solution; field.py must have solved the stored design)
 
 Acceptance rows (limit, circuit model, field), the conditions of output_network_printed.py and of the field step lengths.py:
   stage 05     2f ... 7f against the mask (worst channel) as output_network_printed.LIMITS
@@ -10,7 +11,7 @@ Acceptance rows (limit, circuit model, field), the conditions of output_network_
 Information rows (no pass or fail): reflection at the die (05-4), |Z(2f)|, |Z(3f)| (05-5), the network loss, the drain efficiency against the budget's
 break-even, the input match loss.
   stability    the final from RF_OUT to P2 with the die's small-signal model at the bias point, 10 MHz to the top of the sweep (network.stability_j;
-               below the lowest solved frequency the quasi-static extension network.quasi_static, whose error at em.F_CHECK is printed), in its own
+               below the lowest solved frequency the quasi-static extension network.quasi_static, whose error at field.F_CHECK is printed), in its own
                terminations: the loop of the GRF2013's output and the final's input |S22_GRF| |S11| < 1, and |Gamma_in| of the GRF2013 loaded by the final
                < 1; information: the least mu (unconditional stability) at the bias point and at the largest g_m of the design point's load line
   layout       both stages inside 15 x 15 mm, stage 05 inside 12 x 12 mm, no clearance violation (final_stage.check)
@@ -22,12 +23,10 @@ import numpy as np
 import jax.numpy as jnp
 import network as nw
 from network import HERE
-import em
+import field
 hb, net, inp, g, eb = nw.hb, nw.net, nw.inp, nw.g, nw.eb
-run = np.load(os.path.join(HERE, "results/final_stage_Y.npz"))
-F, Z = run["f"], np.array([np.linalg.inv(y) for y in run["Y"]])
-assert list(run["ports"]) == nw.PORTS, "results/final_stage_Y.npz is not of this model: run em.py"
-ADAPT = json.load(open(os.path.join(HERE, "results/adaption.json")))
+run = field.load()
+F, Z = np.asarray(run["f_sweep"]) * 1e9, np.asarray(run["z_sweep"])
 ZC = {f: nw.terms(f) for f in F}
 at_f = lambda f: int(np.argmin(np.abs(F - f)))
 LINES = []
@@ -39,7 +38,7 @@ def say(s=""):
 
 
 sets = {"circuit model": nw.circuit(F), "EM": [nw.two_port(z, f, ZC[f]) for z, f in zip(Z, F)]}
-say(f"Mesh: {int(run['tets'])} tetrahedra, {int(run['ndof'])} unknowns, order {em.ORDER}, adaption {'converged' if ADAPT['converged'] else 'NOT converged'}; "
+say(f"Field result of the geometry {field.geometry_key(g.layout())}. Mesh: {int(run['tets'])} tetrahedra, {int(run['ndof'])} unknowns, order {field.ORDER}, adaption {'converged' if run['converged'] else 'NOT converged'}; "
     f"largest reciprocity error {float(run['recip']):.1e}")
 say("Series inductance attached to each capacitor's port sheet, 1.83 GHz (nH): " + ", ".join(f"{n} {s['series_nh']:.3f}" for n, s in nw.SHEET.items()))
 store = {"tets": int(run["tets"]), "unknowns": int(run["ndof"]), "f_ghz": list(F / 1e9), "cases": {}}
@@ -85,13 +84,13 @@ for name, (v, lim, kind) in nw.input_rows(lambda f: Z[at_f(f)], lambda f: ZC[F[a
 
 # stability: the solved frequencies from the lowest point of the log grid up, the quasi-static extension below it
 gm_b, gds_b = nw.bias_point()
-i0 = [at_f(f * 1e9) for f in em.F_LOW]
+i0 = [at_f(f * 1e9) for f in field.F_LOW]
 zq = lambda f: nw.quasi_static(Z[i0], F[i0], f)
-ic = at_f(em.F_CHECK * 1e9)
+ic = at_f(field.F_CHECK * 1e9)
 qs_err = float(np.abs(zq(F[ic]) - Z[ic]).max() / np.abs(Z[ic]).max())
-f_low = np.geomspace(10e6, em.F_GRID[0] * 1e9, 40, endpoint=False)
-fs = np.r_[f_low, F[F >= em.F_GRID[0] * 1e9 - 1]]
-zs = [zq(f) for f in f_low] + [z for z, f in zip(Z, F) if f >= em.F_GRID[0] * 1e9 - 1]
+f_low = np.geomspace(10e6, field.F_GRID[0] * 1e9, 40, endpoint=False)
+fs = np.r_[f_low, F[F >= field.F_GRID[0] * 1e9 - 1]]
+zs = [zq(f) for f in f_low] + [z for z, f in zip(Z, F) if f >= field.F_GRID[0] * 1e9 - 1]
 z7 = [quant["EM"][at_f(nw.F0 * k)][1] for k in range(1, 8)]
 p7 = [quant["EM"][at_f(nw.F0 * k)][3] for k in range(1, 8)]
 gm_l, gds_l = nw.load_line_point(hb.check(hb.point(jnp.asarray(z7), jnp.asarray(p7), hb.params(), hb.U0), "the load line at 915 MHz"), z7)
@@ -116,7 +115,7 @@ rows.append(("layout", "both stages, larger side [mm]", inp.OUTLINE, "max", max(
 rows.append(("layout", "stage 05, larger side [mm]", net.OUTLINE, "max", max(json.load(open(os.path.join(g.ROOT, g.PAR["network"])))["stage_outline_mm"]), max(s5)))
 rows.append(("layout", "clearance violations at 6 mil", 0, "max", 0, len(bad)))
 
-say(f"\nQuasi-static extension below {em.F_GRID[0]:.1f} GHz (through {', '.join(f'{f:g}' for f in em.F_LOW)} GHz): largest error at {em.F_CHECK} GHz, against the solved Z, "
+say(f"\nQuasi-static extension below {field.F_GRID[0]:.1f} GHz (through {', '.join(f'{f:g}' for f in field.F_LOW)} GHz): largest error at {field.F_CHECK} GHz, against the solved Z, "
     f"{qs_err:.1e} of the largest entry")
 say("\nAcceptance of the final stage (harmonics: the worst of the 902, 915 and 928 MHz channels)")
 say(f"  {'':12s} {'':62s} {'limit':>9s} {'circuit':>11s} {'field':>11s}")
@@ -135,12 +134,13 @@ with open(os.path.join(HERE, "results/stage05.s2p"), "w") as fh:
     for f, m in zip(F, sets["EM"]):
         s = nw.s_of(m)
         fh.write(f"{f/1e9:.6f} " + " ".join(f"{v.real:.8e} {v.imag:.8e}" for v in (s[0, 0], s[1, 0], s[0, 1], s[1, 1])) + "\n")
-say("\nConvergence over the passes. Remaining error: estimate for the worst of the goals, in units of its tolerance\n"
+say("\nConvergence over the passes (the field's adaption, for its reference-terminated goals), read with the design's parts. Remaining error: the\n"
+    "adaption's estimate for the worst of its goals, in units of its tolerance\n"
     "    unknowns   remaining      Z intrinsic, 915 MHz (ohm)   loss dB   |Z| 2f (ohm)   |Z| 3f (ohm)")
 store["convergence"] = []
 n = len(nw.PORTS)
-for p in ADAPT["passes"]:
-    q = [nw.quantities(nw.two_port(np.array([complex(*c) for c in z]).reshape(n, n), f * 1e9), f * 1e9) for z, f in zip(p["z"], ADAPT["f_adapt_ghz"])]
+for p in run["passes"]:
+    q = [nw.quantities(nw.two_port(np.array([complex(*c) for c in z]).reshape(n, n), f * 1e9), f * 1e9) for z, f in zip(p["z"], field.F_ADAPT)]
     r = [p["unknowns"], p["remaining"], q[0][1].real, q[0][1].imag, q[0][2], abs(q[1][1]), abs(q[2][1])]
     store["convergence"].append(r)
     say("  {:9d}    {:8.2f}        {:7.2f} {:+7.2f}j            {:7.3f}     {:8.2f}     {:8.1f}".format(*r))

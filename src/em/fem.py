@@ -155,7 +155,7 @@ def mesh_arrays(mesh):
 
 def per_step(m, order=2):
     """Frequencies one checkpoint may hold on the mesh of m, so that a step takes about 100 s, inside the 2 minutes of src/CLAUDE.md rule 10: 7 frequencies
-    took 80 s on 1.79 M unknowns (stage 05 alone, em.py) and 149 s on 3.73 M (lengths.py), about in proportion to the unknowns."""
+    took 80 s on 1.79 M unknowns (stage 05 alone) and 149 s on 3.73 M (both stages), about in proportion to the unknowns."""
     n = ng.HCurl(m.mesh, order=order, complex=True, type1=True, autoupdate=False).ndof
     return max(1, min(7, int(7 * 100 / (80 * n / 1.79e6))))
 
