@@ -188,8 +188,43 @@ def converter_distance():
         print(f"converter {name}: {d_can:.1f} mm from the VCO can, {d_pll:.1f} mm from the PLL parts (>= 20 mm): {ok}")
 
 
+def track_ends():
+    """Stubs ("net antennae"): track ends that touch no pad, via or other track of their net. KiCad's track_dangling
+    covers these; this count also checks it independently. Second figure: track ends that stop within 0.1 mm of a pad edge
+    instead of running into the pad (connected copper, not a stub; DRC does not flag this class)."""
+    import math
+    b = pcbnew.LoadBoard(os.path.join(HERE, "tx915_frontend.kicad_pcb"))
+    tr = [t for t in b.GetTracks() if t.GetClass() == "PCB_TRACK"]
+    vias = [t for t in b.GetTracks() if t.GetClass() == "PCB_VIA"]
+    pads = [p for f in b.GetFootprints() for p in f.Pads()]
+    free = rim = 0
+    for t in tr:
+        for e in (t.GetStart(), t.GetEnd()):
+            n = t.GetNetCode()
+            acc = t.GetWidth() // 2                  # the end's own copper reaches half a width beyond the point
+            hit = [p for p in pads if p.GetNetCode() == n and p.HitTest(e)]
+            touch = hit or any(p.GetNetCode() == n and p.HitTest(e, acc) for p in pads)
+            if touch and not hit:
+                continue
+            if hit:
+                p = hit[0]
+                c, sz, a = p.GetPosition(), p.GetSize(pcbnew.F_Cu), p.GetOrientation().AsRadians()
+                dx, dy = e.x - c.x, e.y - c.y
+                lx, ly = abs(dx * math.cos(a) + dy * math.sin(a)), abs(-dx * math.sin(a) + dy * math.cos(a))
+                if lx > sz.x / 2 - 0.1e6 or ly > sz.y / 2 - 0.1e6:   # within 0.1 mm of the pad edge
+                    rim += 1
+                continue
+            if any(v.GetNetCode() == n and v.HitTest(e, acc) for v in vias):
+                continue
+            if any(o is not t and o.GetNetCode() == n and o.HitTest(e, acc) for o in tr):
+                continue
+            free += 1
+    print(f"track ends touching nothing: {free}; track ends within 0.1 mm of a pad edge: {rim}")
+
+
 if __name__ == "__main__":
     main()
+    track_ends()
     converter_distance()
     open_by_stage()
     open_clusters()

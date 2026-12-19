@@ -70,20 +70,21 @@ The tank loop L1 has a 3 mm keep-out and no pour; the VCO can is drawn (silk, fa
 and the loop filter about 12 mm from the MCU; STREAM leaves the MCU on the side away from both. REF_MCU (26 MHz), once
 routed, runs about 50 mm from the TCXO past the PLL, under the mixer and up to the MCU.
 
-## Power tree (owner's change of 19 December)
+## Power tree
 
-- +3V0_RF became **+3V3_RF**. The TPS62842 buck, its VSET resistor and its inductor are gone. **U2 is a second TI
-  TPS63070RNMR** in power-save mode (PS/SYNC to V_CELL through R621, 100 kohm; EN to V_CELL), with the VRM's parts:
-  L603 1.5 µH XFL4020 class, C616/C617 10 µF + C628 100 nF in, C630-C633 4 x 22 µF out, C629 VAUX, and divider
-  R615/R620 = 75k/24k 0.1 % (Panasonic ERA-2AEB753X / ERA-2AEB243X; 0.8 V x 4.125 = 3.30 V). 100k/32.0k was the first
-  choice; ERA-2AEB323X is not listed. L604/C618 (post-filter) stay, now on the U2 output, and feed the LDOs U3, U4, U5,
-  the LO stage and the driver (PA1 pad 4).
-- U2 uses U9's placement pattern (same offsets of inductor, input and output capacitors; divider under the IC, VAUX
-  capacitor between the column and the IC, the same for both). The gap between each IC and its inductor is reserved
-  for the switch nodes.
-- VRM U9: divider R601/R602 = 100k/10.2k 0.1 % (ERA-2AEB104X / ERA-2AEB1022X), 8.643 V; R603 620 kohm; PS/SYNC to
-  ground (forced PWM). VRM_MODE is gone, MCU pin 32 is free. **Stock flag:** ERA-2AEB104X 2 pieces and ERA-2AEB1022X 0
-  at the authorised distributors on findchips (19 Dec): see `00_system/BOM_verified.md`.
+- Rails: +3V3_RF from **U2, a TI TPS63070RNMR** in power-save mode (PS/SYNC to V_CELL through R621, 100 kohm; EN to
+  V_CELL), with L603 1.5 µH (XFL4020 class), C616/C617 10 µF + C628 100 nF in, C630-C633 4 x 22 µF out, C629 VAUX,
+  divider R615/R620 = 75k/24k 0.1 % (Panasonic ERA-2AEB753X / ERA-2AEB243X; 0.8 V x 4.125 = 3.30 V), then the
+  post-filter L604/C618. +3V3_RF feeds the LDOs U3, U4, U5 (2.8 V), the LO stage and the driver (PA1 pad 4).
+- VRM U9 (TPS63070RNMR): divider R601/R602 = 100k/10.2k 0.1 % (ERA-2AEB104X / ERA-2AEB1022X), 8.643 V; trim R603
+  620 kohm; PS/SYNC to ground (forced PWM). **Stock flag:** ERA-2AEB104X shows 2 pieces and ERA-2AEB1022X 0 at the
+  authorised distributors on findchips (19 Dec; `00_system/BOM_verified.md`).
+- U2 follows U9's arrangement (IC, inductor to the right, input capacitors above, output row below, divider under the
+  IC, VAUX capacitor between the column and the IC; the IC-inductor gap reserved for the switch nodes), with these
+  differences: the output capacitors C630-C633 are turned 180° against C605-C608 (output pads towards the IC), U2's
+  output reaches them by a drawn 0.3 mm track through the gap of RJ4 (U9's by routed 0.5 mm copper round L601), and
+  the offsets differ by up to about 0.5 mm where the parts were legalised.
+- Both converters are more than 20 mm from the VCO can and the PLL (`report.py`).
 
 ## Zero-ohm jumpers and crossing places
 
@@ -91,7 +92,7 @@ Every crossing is a part whose pad gap carries another net (`report.py`, "crossi
 
 | Part | Carries | Over | Why |
 |---|---|---|---|
-| RJ1, 0 ohm 0805 (Yageo RC0805JR-070RL) | LO line (LO_OUT -> LO_MX) | +5V0_VP | VP from U7 (right) to the PLL's VP filter R102 (left) |
+| RJ1, 0 ohm 0805 (Yageo RC0805JR-070RL) | LO line (LO_OUT -> LO_MX) | nothing yet | reserved for +5V0_VP to the PLL's VP filter R102, which is still open (01/06) |
 | RJ2, 0 ohm 0603 (Yageo RC0603JR-070RL) | VRM_PG -> VRM_PG_J | +3V3_RF trunk | PG of the VRM (U9, east) to the MCU and the PA gate (west) |
 | RJ4, 0 ohm 0603 (RC0603JR-070RL) | VRM_PG_J -> VRM_PG_U9 | +3V3_BUCK | the same line under U2, between U2 and its output capacitors |
 | RJ6, 0 ohm 0603 (RC0603JR-070RL) | VRM_PG -> VRM_PG_G | +2V8_DIG | PG into the PA gate U11; +2.8 V DIG reaches U11 and C623 |
@@ -101,21 +102,19 @@ Every crossing is a part whose pad gap carries another net (`report.py`, "crossi
 | L701 (MCU step-down inductor) | SMPS_LX -> VDD11 | +2V8_DIG | MCU pin 21 (VDDSMPS) to C707 |
 | C218, 100 pF 1206 (LO DC block) | LO line | crossing place (unused) | |
 | R108, 3.6 kohm 0603 (loop filter R3) | CP -> VTUNE | RF_FB | the PLL feedback reaches RFIN |
-| MX1 body | (pad rows) | +3V3_RF | the 3.3 mm between the mixer's pad rows |
+| MX1 | (its pads) | +3V3_RF | `report.py` finds a +3V3_RF track between pads of the mixer (the leg to U10); not checked against the mixer drawing |
 
 **6 zero-ohm jumpers** (RJ1-RJ6). Stock: RC0603JR-070RL Avnet 990,000, RC0805JR-070RL Newark 160,000 / Avnet 864,804
 (findchips, 19 Dec; lifecycle not shown).
 
 ## Dangling tracks and vias
 
-- The `.kicad_pro` had no entries for `track_dangling` and `via_dangling`, so KiCad's defaults applied: **warning**.
-  The first reports counted errors only; nothing was excluded (no DRC exclusions). KiCad does check both.
-- With both set to error (now in `gen_schematic.py`, with `isolated_copper`), the committed boards gave: 650c382 and
-  f3f9a21 199 via_dangling each (board saved without the zone fill, the ground vias of the unpoured board), 4fee3f3 one
-  track_dangling (the end of the +3.0 V trunk), 19736bd none. The visible "antennae" were track ends that stopped at a
-  pad edge instead of the pad centre (about 168), which DRC counts as connected; the router now pulls every end to the
-  pad centre where it is clear.
-- Now: **0 track_dangling, 0 via_dangling** (errors), and a geometric check finds no track end that touches nothing.
+- `track_dangling`, `via_dangling` and `isolated_copper` are DRC **errors** (`gen_schematic.py`); KiCad's default for the
+  first two is warning, and earlier reports counted errors only. There are no DRC exclusions.
+- Board now: **0 track_dangling, 0 via_dangling**. `report.py` also checks independently: track ends that touch no pad,
+  via or track of their net: **0**.
+- Track ends that stop within 0.1 mm of a pad edge (connected copper, not a stub; DRC does not flag this class): 303
+  (the drawn fan-outs and links start at the pad tips by construction).
 
 ## Routing
 
@@ -139,15 +138,15 @@ PG line at U5/U11, V_PA through RJ5, VG_BUF.
   right, R616-R618/C625 below U12; R608 270; U5 180 (VRM PG runs under its body; its ground pin goes to C621's ground
   pad); C613 beside U7; C623 180.
 
-### MCU pin assignment (DS14216, STM32U545CETxQ; changes in this layout)
+### MCU pins set by the layout (STM32U545CETxQ)
 
-| Signal | Was | Now | Why |
-|---|---|---|---|
-| PA_EN | pin 26 (PB13) | pin 13 (PA3) | GPIO output; leaves the south side towards U11 |
-| VRM_PG | pin 31 (PA10) | pin 29 (PA8) | GPIO input; lowest of the VRM lines, so PG goes both east (RJ2) and south (U11) |
-| VRM_TRIM | pin 29 (PA8, TIM1_CH1) | pin 31 (PA10, TIM1_CH3) | the same timer, another channel |
-| VRM_MODE | pin 32 (PA11) | — | PS/SYNC of U9 tied to ground (owner) |
-| J5 order | | 1 +2V8_DIG, 2 GND, 3 VID_READY, 4 UART_RX, 5 UART_TX, 6 VID_MOSI, 7 VID_MISO, 8 VID_CLK, 9 VID_CS, 10 SWCLK, 11 SWDIO | pads in the order of the MCU pins (no crossing in the fan-out) |
+| Signal | Pin | Note |
+|---|---|---|
+| PA_EN | 13 (PA3) | GPIO output, south side towards U11 |
+| VRM_PG | 29 (PA8) | GPIO input; lowest of the VRM lines: PG goes east (RJ2) and south (U11) |
+| VRM_TRIM | 31 (PA10) | PWM: TIM1_CH3 taken from the STM32U5 alternate-function table as remembered, **to be checked in DS14216** |
+| pin 32 (PA11) | free | |
+| J5 pads | 1 +2V8_DIG, 2 GND, 3 VID_READY, 4 UART_RX, 5 UART_TX, 6 VID_MOSI, 7 VID_MISO, 8 VID_CLK, 9 VID_CS, 10 SWCLK, 11 SWDIO | in the order of the MCU pins (no crossing in the fan-out) |
 
 ## Ground plane
 
@@ -181,7 +180,9 @@ library `tx915.pretty`, made by `gen_footprints.py`:
 ## Open connections (17, all between stages)
 
 `report.py` counts copper clusters per net and stage: a stage whose pads of one net lie in k clusters has k - 1 open
-connections inside the stage. **Inside every stage: 0.** Between stages (DRC ratsnest pairs, "tr" = a track of the
+connections inside the stage. **Inside every stage: 0.** In stage 02 this counts pads 2 and 4 of each SAV-541+
+(Q1-Q4) as one source lead (footprint jumper group): no track joins them on Q1-Q4, so up to four stage-02 connections
+rest on that assumption, which is still to be confirmed on the Mini-Circuits case drawing. Between stages (DRC ratsnest pairs, "tr" = a track of the
 net):
 
 | Stages | Open connections |
