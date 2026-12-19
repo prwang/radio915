@@ -106,14 +106,18 @@ MASK = {k: lim for k, r, lim in LIMITS}
 G_MAX, Z2_MAX, Z3_MIN = 0.10, 0.1, 3.0                            # reported against PRD 05 05-4 and 05-5 (information): reflection at the die against R_L; |Z(2f)| / R_L; |Z(3f)| / R_L
 # Layout constants [mm]
 MIN = 0.1524                                                      # process minimum width and gap (6 mil)
+BODY_MIN = 0.20                                                   # least gap between two part bodies (0402 capacitors and resistors), whatever their nets. Source: the
+#                                                                   owner's layout review of 19 December 2026 (0.20 mm for 0402 bodies), the same figure as BODY_GAP to the die;
+#                                                                   no assembler's figure is on file yet: the assembler's minimum replaces it if larger
+CU_TOL = 1e-3                                                     # [mm^2] largest piece the closing may add or the opening remove that is not a violation (see process_rules)
 CH_X, VIA_Y, VIA_Y2 = 0.97, 0.90, 1.40                               # CH branch on the drain pad; rows of source vias (the second on the -y side, where CH returns)
 DIE = Polygon([(0.636, 0), (0, 0.636), (-0.636, 0), (0, -0.636)]); BODY_GAP = 0.20      # body of the 0.9 mm die rotated by 45 degrees; least gap from it to a capacitor
 T_GAP = 0.30                                                      # clear gap between the two terminals of a loop
 HF = 0.94                                                         # 915 MHz inductance over the uniform-current estimate (meander_inductor.py)
 B = 0.45 / math.sqrt(2)                                           # bump offset of the die rotated by 45 degrees
-T1_DEPTH_MIN, T1_FAN = 0.65, 0.15                               # T1 is a hairpin on -y: its design length and depth set node A (x_a: a deeper fold at the same length
+T1_DEPTH_MIN, T1_FAN = 0.65, 0.16                               # T1 is a hairpin on -y: its design length and depth set node A (x_a: a deeper fold at the same length
 #                                                                   brings node A and the rest of the stage nearer the die); its field trim of length changes only the depth;
-#                                                                   depth at least T1_DEPTH_MIN; legs T1_FAN clear of the drain pad and node A
+#                                                                   depth at least T1_DEPTH_MIN; legs T1_FAN clear of the drain pad and node A (MIN rounded up to 0.01 mm)
 CAP, OVL = 1.0, 0.3                                               # 0402 body length; overlap of each capacitor end on copper
 for _a in sys.argv[1:]:                                           # optional: "2f=-70" sets the limit of one harmonic [dBc]
     if _a[1:3] == "f=":
@@ -630,9 +634,9 @@ def build(x, geo, xa=None):
          "drain pad": box(0.6, -0.5, 1.6, 0.5), "T1": unary_union(seg_boxes(p_t1, w1)), "node A": box(xa - 0.4, -0.6, xa + 0.5, 0.6),
          "CB capacitor": box(cb_x, -0.25, cb_x + CAP, 0.25), "node B": box(xb, -0.6, xb + 1.2, 0.6), "node C": box(xc, -0.6, x50, 0.6),
          "50 ohm line": box(x50, -1.04, x50 + 2.0, 1.04),
-         "V_PA island": box(-0.7, 1.75, 0.43, 2.55), "V_PA bypass capacitor": box(-0.45, 1.2, 0.05, 2.2), "V_PA feed": vpa_feed(p_lf, WIDTH["LF"], geo["LF"][0]),
+         "V_PA island": box(-0.7, 1.75, p_lf[0][0] - WIDTH["LF"] / 2 - T_GAP, 2.55), "V_PA bypass capacitor": box(-0.45, 1.2, 0.05, 2.2), "V_PA feed": vpa_feed(p_lf, WIDTH["LF"], geo["LF"][0]),
          "LF": unary_union(seg_boxes(p_lf, WIDTH["LF"])), "L2": unary_union(seg_boxes(p_l2, WIDTH["L2"])), "L3": unary_union(seg_boxes(p_l3, WIDTH["L3"]))}
-    for nm, xn, yn, ln, sgn in (("CH", CH_X, -0.5, v["lH_mm"], -1), ("C2", xa, 0.6, v["l2_mm"], 1), ("C3", xb + 0.6, 0.6, v["l3_mm"], 1), ("C4", xc + 0.5, 0.6, v["l4_mm"], 1)):
+    for nm, xn, yn, ln, sgn in (("CH", CH_X, -0.5, v["lH_mm"], -1), ("C2", xa, 0.6, v["l2_mm"], 1), ("C3", xb + 0.75, 0.6, v["l3_mm"], 1), ("C4", xc + 0.5, 0.6, v["l4_mm"], 1)):
         s[f"{nm} trace"], s[f"{nm} ground land"], s[f"{nm} capacitor"] = sh(xn, yn, ln, sgn)
     touch = [{"drain neck", "drain pad", "T1", "node A", "CH capacitor", "C2 capacitor"}, {"node B", "C3 capacitor", "CB capacitor"}, {"node C", "C4 capacitor", "50 ohm line"},
              {"LF", "drain pad", "drain neck"}, {"LF", "V_PA island"}, {"L2", "node A"}, {"L2", "CB capacitor"}, {"L3", "node B"}, {"L3", "node C"},
@@ -684,10 +688,39 @@ def ports(s, paths, bump_pad, via_offset):
     return out, vias, "+x"
 
 
+def process_rules(copper, bodies, near=None):
+    """Violations (a, b, width or distance [mm]) of the rules that hold whatever the nets, on the copper of one layer (a shapely geometry, part bodies
+    left out) and on the part bodies (name -> polygon):
+      slot   the closing of the copper by MIN/2 (dilate, then erode) adds area: two copper edges less than MIN apart, a notch or slot, within one net or across
+      sliver the opening by MIN/2 (erode, then dilate) removes copper: a neck, a sliver or a stub narrower than MIN
+      bodies two part bodies less than BODY_MIN apart
+    The offsets use mitred joins, which restore every corner of 90 degrees or more exactly, so a drawing without violations changes by nothing but
+    rounding. What remains below CU_TOL per piece are the wedges where a slanted edge meets a straight one or a bump land's corner stands 0.016 mm out
+    of its tab (up to 3e-4 mm^2); a real slot or sliver of this layout is 0.02 mm^2 or more. A piece is named by its extent and given its width (the
+    short side of the smallest rectangle around it). near: if given, (geometry, body names): only the pieces within MIN of the geometry and the body pairs with one of the names."""
+    r, out = MIN / 2 - 1e-6, []
+    closed = copper.buffer(r, join_style=2, mitre_limit=10).buffer(-r, join_style=2, mitre_limit=10).difference(copper)
+    opened = copper.difference(copper.buffer(-r, join_style=2, mitre_limit=10).buffer(r, join_style=2, mitre_limit=10))
+    for kind, g in (("copper slot", closed), ("copper sliver", opened)):
+        for p in getattr(g, "geoms", [g]):
+            if p.area > CU_TOL and (near is None or p.distance(near[0]) < MIN):
+                b, c = p.bounds, p.minimum_rotated_rectangle.exterior.coords
+                out.append((kind, f"x {b[0]:.2f} ... {b[2]:.2f}, y {b[1]:.2f} ... {b[3]:.2f}", min(math.dist(c[0], c[1]), math.dist(c[1], c[2]))))
+    names = list(bodies)
+    for i, a in enumerate(names):
+        for b in names[i + 1:]:
+            d = bodies[a].distance(bodies[b])
+            if d < BODY_MIN - 1e-6 and (near is None or a in near[1] or b in near[1]):
+                out.append((a, b, d))
+    return out
+
+
 def clearances(s, touch, paths):
     """Clearance violations as (a, b, distance): every pair of shapes that is not joined, and every pair of
-    non-adjacent segments inside one loop, must keep the process minimum MIN; every capacitor keeps BODY_GAP to the die."""
+    non-adjacent segments inside one loop, must keep the process minimum MIN; every capacitor keeps BODY_GAP to the die; and process_rules on the
+    stage's copper and capacitor bodies (no slot, notch or sliver under MIN, bodies BODY_MIN apart)."""
     bad, names = [], list(s)
+    bad += process_rules(unary_union([g for n, g in s.items() if "capacitor" not in n]), {n: g for n, g in s.items() if "capacitor" in n})
     ok = lambda a, b: any(a in g and b in g for g in touch)
     # an inductor's end lies on the copper it joins: that part of it belongs to the joined shape for this check
     clear = {n: (s[n].difference(unary_union([s[m] for m in names if m != n and ok(n, m)]).buffer(1e-6)) if n in paths else s[n]) for n in names}

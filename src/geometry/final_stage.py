@@ -125,8 +125,10 @@ def layout(lengths=None):
 
 def check(lay):
     """Layout check of both stages: clearance violations (a, b, distance) at the 6 mil process minimum (stage 05 inside itself by
-    output_network_printed.clearances; the input stage and the pairs across by input_stage.clearances; the continued feeds against everything), the outline
-    of stage 05 alone (12 x 12 mm) and of both stages (15 x 15 mm). Returns bad, (w, h) of stage 05, (w, h) of both, inside both limits."""
+    output_network_printed.clearances; the input stage and the pairs across by input_stage.clearances; the continued feeds against everything); the rules
+    that hold whatever the nets (output_network_printed.process_rules: no copper slot, notch or sliver under 6 mil, part bodies 0.20 mm apart) on the
+    whole copper of the field model, with the bump lands, the source tabs and the continued feeds; the outline of stage 05 alone (12 x 12 mm) and of
+    both stages (15 x 15 mm). Returns bad, (w, h) of stage 05, (w, h) of both, inside both limits."""
     s, mine = lay["shapes"], lay["input"]
     bad = net.clearances(s, lay["touch"], lay["paths"]) + inp.clearances(mine, lay["theirs"], lay["ld_pts"], lay["input_values"]["wD_mm"])
     every = {**lay["theirs"], **mine}
@@ -138,6 +140,8 @@ def check(lay):
             d = f.distance(g)
             if d < net.MIN - 1e-6:
                 bad.append((f"{nm} feed to the board edge", n, d))
+    part = lambda n: "capacitor" in n or "resistor" in n
+    bad += [b for b in net.process_rules(lay["copper"], {n: g for n, (g, nt) in every.items() if part(n)}) if b not in bad]
     b5 = net.stage_box(s)
     ball = inp.combined_box(mine, lay["theirs"])
     s5, sa = (b5[2] - b5[0], b5[3] - b5[1]), (ball[2] - ball[0], ball[3] - ball[1])
