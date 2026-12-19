@@ -314,9 +314,9 @@ MCU = {"1": "+2V8_DIG", "2": "PLL_LE", "3": "PLL_DATA", "4": "PLL_CLK", "5": "RE
        "25": "+2V8_DIG", "26": None, "27": None, "28": None, "29": "VRM_TRIM", "30": "VRM_EN", "31": "VRM_PG",
        "32": "VRM_MODE", "33": None, "34": "SWDIO", "35": G, "36": "+2V8_DIG",
        "37": "SWCLK", "38": "VID_CS", "39": "VID_CLK", "40": "VID_MISO", "41": "VID_MOSI", "42": "UART_TX",
-       "43": "UART_RX", "44": None, "45": "VID_READY", "46": "VDD11", "47": G, "48": "+2V8_DIG"}
+       "43": "UART_RX", "44": G, "45": "VID_READY", "46": "VDD11", "47": G, "48": "+2V8_DIG"}
 part("U6", "STM32U545CETxQ", "STM32U545CET6Q", MCU, "Package_QFP:LQFP-48_7x7mm_P0.5mm", S7, mpn="ST STM32U545CET6Q",
-     prd="U6", note="pin assignment by this layout (07-DAT-1 open); PH3-BOOT0 (pin 44) not connected: option bit nSWBOOT0 = 0 (boot from nBOOT0) is set at the first SWD programming")
+     prd="U6", note="pin assignment by this layout (07-DAT-1 open)")
 C("C701", "100n", "+2V8_DIG", G, S7, note="VDD pin 25")
 C("C702", "100n", "+2V8_DIG", G, S7, note="VDD pin 36")
 C("C703", "100n", "+2V8_DIG", G, S7, note="VDD pin 48, VBAT pin 1")

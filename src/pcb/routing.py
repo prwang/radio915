@@ -52,6 +52,7 @@ TREE_ORDER = {"+2V8_VCO": ["U3.5", "C220.1", "R210.1", "R208.1", "R205.1", "R201
                           "C302.1", "U3.1", "U3.3", "C219.1", "L203.2", "C215.1", "C216.1", "U4.1", "U4.3", "C619.1"],
               "+5V0_VP": ["U7.5", "C613.1", "C624.1", "U12.5", "C626.1", "U13.5", "C627.1", "U15.5", "R102.1"]}
 
+STAGE = {p["ref"]: p["stage"][:2] for p in design.PARTS}
 NX = int(round(pl.BOARD_W / RES)) + 1
 NY = int(round(pl.BOARD_H / RES)) + 1
 
@@ -364,10 +365,14 @@ def pad_xy(fps, ref, num):
     raise KeyError((ref, num))
 
 
-GND_VIA_AT = {"L1.2": (0.6, 0.46),      # fixed via offsets from the pad centre: the tank's ground end, beside the loop
+# fixed ground vias: offsets from the pad centre of the track's corners, the last one the via
+GND_VIA_AT = {"L1.2": [(0.6, 0.46)],    # the tank's ground end, beside the loop
               # MCU ground pins whose neighbours leave no room: under the body (8, 22), outward (24, 35)
-              "U6.8": (1.31, -0.2), "U6.22": (0.0, -2.06), "U6.24": (0.6, 1.2), "U6.35": (1.74, -0.25)}
-GND_PAD_LINK = {"U6.47": "J5.2"}        # ground pin joined by a straight track to a ground pad that has a via
+              "U6.8": [(0.86, 0.0), (1.26, -0.3)], "U6.22": [(0.0, -2.06)], "U6.24": [(0.6, 1.2)],
+              "U6.35": [(1.44, 0.0), (2.14, -0.5)], "U6.44": [(0.0, 1.41)],   # 44 (BOOT0): under the VDD11 run
+              "R109.2": [(0.0, 0.75)]}            # below the VTUNE lane
+GND_PAD_LINK = {"U6.47": ("J5.2", 2.6)}  # ground pin joined to a ground pad that has a via: up, across at this
+                                         # height above the target pad, up again
 
 
 def gnd_link(R, fp, pad, x, y):
@@ -422,16 +427,20 @@ def gnd_vias(R):
                 n_ok += 1
                 continue
             key = f"{ref}.{pad.GetNumber()}"
-            if key in GND_PAD_LINK:              # a straight track to the named ground pad
-                tref, tnum = GND_PAD_LINK[key].split(".")
+            if key in GND_PAD_LINK:
+                tref, tnum = GND_PAD_LINK[key][0].split(".")
                 tp = [q for q in R.fps[tref].Pads() if q.GetNumber() == tnum][0]
                 tx, ty = B(tp.GetPosition())
-                R.track("GND", x, y, tx, ty, 0.2)
+                ym = ty + GND_PAD_LINK[key][1]
+                for (xa_, ya_), (xb_, yb_) in (((x, y), (x, ym)), ((x, ym), (tx, ym)), ((tx, ym), (tx, ty))):
+                    R.track("GND", xa_, ya_, xb_, yb_, 0.2)
                 n_ok += 1
                 continue
             if key in GND_VIA_AT:
-                vx, vy = x + GND_VIA_AT[key][0], y + GND_VIA_AT[key][1]
-                R.track("GND", x, y, vx, vy, 0.2)
+                pts = [(x, y)] + [(x + dx, y + dy) for dx, dy in GND_VIA_AT[key]]
+                for (xa_, ya_), (xb_, yb_) in zip(pts[:-1], pts[1:]):
+                    R.track("GND", xa_, ya_, xb_, yb_, 0.2)
+                vx, vy = pts[-1]
                 R.via("GND", vx, vy)
                 n_ok += 1
                 continue
@@ -535,35 +544,81 @@ def route_net(R, net, w):
         return []
     tree = comps.pop(0)
     tree_cells = np.fromiter(tree["cells"], np.int64)
-    ok = True
-    fails = []
-    while comps:
-        tp = np.array([B(p.shape.GetPosition()) for p in tree["pads"]])
+    left = []                                  # components that could not reach the tree
 
-        def dist(c):
-            cp = np.array([B(p.shape.GetPosition()) for p in c["pads"]])
-            return np.min(np.hypot(cp[:, None, 0] - tp[None, :, 0], cp[:, None, 1] - tp[None, :, 1]))
-        comps.sort(key=lambda c: (rank(c), dist(c)))
-        src = comps.pop(0)
-        wc = min(w, max(W_DEFAULT, min(pad_short(p.shape) for p in src["pads"] + tree["pads"])))
-        if any(p.ref in FINE for p in src["pads"] + tree["pads"]):
-            wc = W_DEFAULT                       # 0.5 / 0.65 mm pitch: only a 0.2 mm track escapes between pads
-        path = search(R, net, wc, np.fromiter(src["cells"], np.int64), tree_cells, tree["pads"])
+    def pdist(a_pads, b_pads):
+        ap = np.array([B(p.shape.GetPosition()) for p in a_pads])
+        bp = np.array([B(p.shape.GetPosition()) for p in b_pads])
+        return np.min(np.hypot(ap[:, None, 0] - bp[None, :, 0], ap[:, None, 1] - bp[None, :, 1]))
+
+    def width_for(pads_):
+        wc = min(w, max(W_DEFAULT, min(pad_short(p.shape) for p in pads_)))
+        return W_DEFAULT if any(p.ref in FINE for p in pads_) else wc
+
+    def join(src_cells, src_pads, dst_cells, dst_pads):
+        """A path from one cluster to another within the detour cap, emitted; the new cells, or None."""
+        wc = width_for(src_pads + dst_pads)
+        path = search(R, net, wc, src_cells, dst_cells, dst_pads)
         if path is not None:
             L = sum(math.hypot(x2 - x1, y2 - y1) for (x1, y1), (x2, y2) in zip(path[:-1], path[1:]))
-            d0 = dist(src)
-            if L > DETOUR[0] * d0 + DETOUR[1]:
+            if L > DETOUR[0] * pdist(src_pads, dst_pads) + DETOUR[1]:
                 path = None
         if path is None:
-            ok = False
-            fails.append(([f"{p.ref}.{p.shape.GetNumber()}" for p in src["pads"]],
-                          np.fromiter(src["cells"], np.int64), tree_cells.copy(), list(tree["pads"]), wc))
-            tree["pads"] += src["pads"]          # keep going with the rest
-            continue
+            return None, wc
         segs = emit(R, net, wc, path)
+        return [set(Item(net, "seg", (*sg, 0.0)).cells(0).tolist()) for sg in segs], wc
+
+    while comps:
+        comps.sort(key=lambda c: (rank(c), pdist(c["pads"], tree["pads"])))
+        src = comps.pop(0)
+        new, wc = join(np.fromiter(src["cells"], np.int64), src["pads"], tree_cells, tree["pads"])
+        if new is None:
+            left.append(src)
+            continue
         tree["pads"] += src["pads"]
-        new = [src["cells"]] + [set(Item(net, "seg", (*s, 0.0)).cells(0).tolist()) for s in segs]
-        tree_cells = np.unique(np.concatenate([tree_cells] + [np.fromiter(c, np.int64) for c in new]))
+        tree_cells = np.unique(np.concatenate([tree_cells, np.fromiter(src["cells"], np.int64)] +
+                                              [np.fromiter(c, np.int64) for c in new]))
+    # second pass: a component that missed the tree joins the nearest other cluster, parts of one stage first,
+    # so that what stays open is the feed between stages rather than a capacitor beside its own pin
+    clusters = [{"cells": set(tree_cells.tolist()), "pads": tree["pads"]}] + left
+    tried = set()
+    stg = lambda c: {STAGE.get(p.ref) for p in c["pads"]}
+    while len(clusters) > 1:
+        cand = []
+        for i in range(len(clusters)):
+            for j in range(i + 1, len(clusters)):
+                a, b = clusters[i], clusters[j]
+                k = frozenset([frozenset(f"{p.ref}.{p.shape.GetNumber()}" for p in a["pads"]),
+                               frozenset(f"{p.ref}.{p.shape.GetNumber()}" for p in b["pads"])])
+                if k not in tried:
+                    cand.append((0 if stg(a) & stg(b) else 1, pdist(a["pads"], b["pads"]), i, j, k))
+        if not cand:
+            break
+        cand.sort(key=lambda t: t[:2])
+        merged = False
+        for _, _, i, j, k in cand:
+            a, b = clusters[i], clusters[j]
+            if len(a["cells"]) > len(b["cells"]):
+                a, b = b, a
+            new, wc = join(np.fromiter(a["cells"], np.int64), a["pads"], np.fromiter(b["cells"], np.int64), b["pads"])
+            tried.add(k)
+            if new is None:
+                continue
+            b["cells"] |= a["cells"]
+            for c in new:
+                b["cells"] |= c
+            b["pads"] = b["pads"] + a["pads"]
+            clusters.remove(a)
+            merged = True
+            break
+        if not merged:
+            break
+    clusters.sort(key=lambda c: -len(c["pads"]))
+    main_ = clusters[0]
+    fails = []
+    for c in clusters[1:]:
+        fails.append(([f"{p.ref}.{p.shape.GetNumber()}" for p in c["pads"]], np.fromiter(c["cells"], np.int64),
+                      np.fromiter(main_["cells"], np.int64), list(main_["pads"]), width_for(c["pads"] + main_["pads"])))
     return fails
 
 
@@ -822,7 +877,7 @@ def mcu_power(R):
     x25, y25 = inner["25"]
     x36, y36 = inner["36"]
     xv = x23 + 0.35                       # VDD11 column, right of the pin-22 ground via
-    yt = y46 + 0.5                        # top run
+    yt = y46 + 1.35                       # top run, low enough for the BOOT0 ground via under pin 44
     xa = x9 + 1.3                         # group A column
     ys = y21 - 0.45                       # group A bottom run
     xb = x25 - 0.45                       # group B column
@@ -831,6 +886,31 @@ def mcu_power(R):
             ("+2V8_DIG", [(xa, y9), (x9, y9)]),
             ("+2V8_DIG", [(x1, y1), (x48, y48)]),
             ("+2V8_DIG", [(x25, y25), (xb, y25), (xb, y36), (x36, y36)])]
+    # pin 21 (VDDSMPS) out through the gap of L701 to C707: group A joins the rest of the rail there
+    outer = {}
+    for pad in fp.Pads():
+        x, y = B(pad.GetPosition())
+        sx, sy = pcbnew.ToMM(pad.GetSize(pcbnew.F_Cu).x), pcbnew.ToMM(pad.GetSize(pcbnew.F_Cu).y)
+        outer[pad.GetNumber()] = ((x + math.copysign(sx / 2 - 0.05, x - cx), y) if sx > sy
+                                  else (x, y + math.copysign(sy / 2 - 0.05, y - cy)))
+    xo, yo = outer["21"]
+    xg = sum(pad_xy(f, "L701", n)[0] for n in ("1", "2")) / 2
+    xc, yc = pad_xy(f, "C707", "1")
+    runs.append(("+2V8_DIG", [(xo, yo), (xo, yo + 0.5), (xg, yo + 0.5 + (xg - xo)), (xg, yc - 0.45), (xc, yc)]))
+    # north fan-out to J5, no crossings: pins left of their pad turn high, the rightmost pin turns lowest
+    jy = pad_xy(f, "J5", "1")[1]
+    fan = [("45", "3", 1.8), ("43", "4", 1.4), ("42", "5", 1.0), ("41", "6", 1.0), ("40", "7", 1.4),
+           ("39", "8", 1.8), ("38", "9", 2.2), ("37", "10", 2.6)]
+    for pin, jp, dy in fan:
+        xo, yo = outer[pin]
+        xj, _ = pad_xy(f, "J5", jp)
+        net = [q for q in fp.Pads() if q.GetNumber() == pin][0].GetNetname()
+        runs.append((net, [(xo, yo), (xo, jy + dy), (xj, jy + dy), (xj, jy)]))
+    # SWDIO (pin 34, east side) up the outside of the fan-out to the last pad
+    xo, yo = outer["34"]
+    xj, _ = pad_xy(f, "J5", "11")
+    xs = xj - 0.1
+    runs.append(("SWDIO", [(xo, yo), (xs - 0.5, yo), (xs, yo - 0.5), (xs, jy + 0.6), (xj, jy)]))
     for net, pts in runs:
         for (xa_, ya_), (xb_, yb_) in zip(pts[:-1], pts[1:]):
             if abs(xa_ - xb_) + abs(ya_ - yb_) > 1e-6:
@@ -1079,10 +1159,8 @@ def run(b, nets, fps, fill=True):
         order.append((span, net))
     order.sort()
     rails = ["+3V0_RF", "+5V0_VP", "V_CELL", "V_PA_RAW", "V_PA_F", "V_PA", "+2V8_DIG", "+2V8_SYN", "+2V8_VCO"]
-    # local nets, then the power-stage rails (before the long control lines cut through the power region), then the rest
-    early = ["+5V0_VP", "V_CELL", "V_PA_RAW", "V_PA_F", "V_PA"]
-    seq = [n for sp, n in order if sp < 4.0 and n not in rails] + [n for n in early if n in allnets] + \
-          [n for sp, n in order if sp >= 4.0 and n not in rails] + [n for n in rails if n in allnets and n not in early]
+    seq = [n for sp, n in order if sp < 4.0 and n not in rails] + \
+          [n for sp, n in order if sp >= 4.0 and n not in rails] + [n for n in rails if n in allnets]
     route_all(R, seq)
     prune_trunk(R)
     nc = can(R)

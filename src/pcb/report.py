@@ -93,6 +93,76 @@ def open_by_stage():
         print(f"  {k} ({len(pairs[k])}): " + "; ".join(pairs[k]))
 
 
+def open_clusters():
+    """The gate: per net, the copper clusters holding pads of each stage. A stage whose pads on one net lie in k
+    clusters has k - 1 open connections inside the stage, whatever pads the DRC's ratsnest happens to pair.
+    Pads of a jumper pad group (one lead inside the package) count as joined."""
+    b = pcbnew.LoadBoard(os.path.join(HERE, "tx915_frontend.kicad_pcb"))
+    pcbnew.ZONE_FILLER(b).Fill(b.Zones())
+    b.BuildConnectivity()
+    c = b.GetConnectivity()
+    stage = {p["ref"]: p["stage"][:2] for p in design.PARTS}
+    jumper = {"SOT-343_SAV541": ("2", "4")}
+    pads = [p for fp in b.GetFootprints() for p in fp.Pads() if p.GetNetCode() > 0
+            and not p.GetNetname().startswith("unconnected-")]
+    key = lambda it: it.m_Uuid.AsString()
+    parent = {}
+
+    def find(a):
+        while parent.setdefault(a, a) != a:
+            parent[a] = parent[parent[a]]
+            a = parent[a]
+        return a
+    seen = set()
+    for p in pads:                                  # flood the copper from every pad
+        if key(p) in seen:
+            continue
+        stack = [p]
+        seen.add(key(p))
+        while stack:
+            it = stack.pop()
+            for o in c.GetConnectedItems(it):
+                if o.GetNetCode() != p.GetNetCode():
+                    continue
+                parent[find(key(o))] = find(key(p))
+                if key(o) not in seen:
+                    seen.add(key(o))
+                    stack.append(o)
+    for fp in b.GetFootprints():
+        g = jumper.get(str(fp.GetFPID().GetLibItemName()))
+        if g:
+            ps = [p for p in fp.Pads() if p.GetNumber() in g]
+            parent[find(key(ps[0]))] = find(key(ps[1]))
+    within = collections.defaultdict(list)
+    between = collections.Counter()
+    nets = collections.defaultdict(list)
+    for p in pads:
+        nets[p.GetNetname()].append(p)
+    for net, ps in sorted(nets.items()):
+        cl = collections.defaultdict(list)
+        for p in ps:
+            cl[find(key(p))].append(p)
+        if len(cl) < 2:
+            continue
+        stages = collections.defaultdict(set)
+        for k, members in cl.items():
+            for p in members:
+                stages[stage.get(p.GetParentFootprint().GetReference(), "??")].add(k)
+        for st, ks in sorted(stages.items()):
+            if len(ks) > 1:
+                groups = [",".join(sorted({f"{p.GetParentFootprint().GetReference()}.{p.GetNumber()}" for p in cl[k]
+                                           if stage.get(p.GetParentFootprint().GetReference()) == st})) for k in ks]
+                within[st].append(f"{net} [{' | '.join(groups)}]")
+        between[net] = len(cl) - 1
+    n_in = sum(len(v) for v in within.values())
+    n_in_c = sum(int(x.count(" | ")) for v in within.values() for x in v)
+    print(f"clusters: {sum(between.values())} open connections on {len(between)} nets; "
+          f"within one stage {n_in_c} (on {n_in} net/stage pairs)")
+    for st in sorted(within):
+        print(f"  within {st}: " + "; ".join(within[st]))
+
+
 if __name__ == "__main__":
     main()
     open_by_stage()
+    open_clusters()
