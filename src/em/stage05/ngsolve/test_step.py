@@ -115,10 +115,10 @@ if __name__ == "__main__":
     w = 2 * np.pi * L.FREQ[0] * 1e9
     q1, amp, pls = float(op0["q1"][0]), float(op0["amp"][0]), float(op0["p_ls"][0])
     drv = float(nw.input_j(z[0], L.FREQ[0] * 1e9, L.ZC0[0], q1 / amp, q1, 2 * pls / (w * w * hb.L_S * q1))[3])
-    bt = net.P_ANT_MIN * 1e3 / (float(op0["p_dc"][0]) * 1e3 / hb.ETA_VRM + float(eb.overhead_at_drive_mw(drv * 1e3)))
+    bt = net.P_ANT_MIN * 1e3 / (float(op0["p_dc"][0]) * 1e3 / hb.ETA_VRM + float(eb.overhead_mw(eb.I_DRV_MA)))
     el = abs(m0[ib] - (bt - eb.SYS3_MIN) / 0.01)
     ok &= el < 1e-6
-    print(f"   battery-to-RF condition at 915 MHz: {bt * 100:.2f} % from P_load / (P_DC / eta_VRM + overhead at the field's drive {drv * 1e3:.2f} mW), "
+    print(f"   battery-to-RF condition at 915 MHz: {bt * 100:.2f} % from P_load / (P_DC / eta_VRM + overhead with the driver at {eb.I_DRV_MA:.1f} mA; the field's drive {drv * 1e3:.2f} mW), "
           f"SYS-3 {eb.SYS3_MIN * 100:.0f} %: margin {m0[ib]:+.4f} (error {el:.1e})")
     w_lin = L.width_both(np.r_[0.3 * np.eye(L.N)[9] + 0.2 * np.eye(L.N)[10], np.zeros(L.NC)])
     w_lay = L.geometry(0.3 * np.eye(L.N)[9] + 0.2 * np.eye(L.N)[10])[2][1][0]

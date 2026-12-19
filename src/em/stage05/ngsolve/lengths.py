@@ -5,7 +5,7 @@ Unknowns. Lengths: the five tuning lengths of PRD 05 section 4.6 (CH, T1, C2, C3
 loop keeps its side along the axis and becomes a rectangle), the depth of the T1 fold at constant T1 length, and two of the input stage: the height of
 L_D and the length of the gate trace. For each, a velocity field moves the mesh (motion()): the end of a tuning trace with its ground land and vias; for
 T1 the bottom of its hairpin by half the change, the legs stretching; for the T1 fold the bottom of the hairpin down by the change and node A with all
-of stage 05 beyond it to -x by twice the change (two components: the bottom run shortens, the legs stretch); for a loop height the far side of the loop and everything beyond it; for L_D its top bar, cold lead and the +3.0 V RF island with
+of stage 05 beyond it to -x by twice the change (two components: the bottom run shortens, the legs stretch); for a loop height the far side of the loop and everything beyond it; for L_D its top bar, cold lead and the +3.3 V RF island with
 its bypasses, ground vias and feed (the left bar stretches); for the gate trace the die and the whole of stage 05 to +x (the input stage stays: the same
 relative change as input_stage.drawn_b, which moves the input stage to -x). Capacitors (CAPS): CH C2 C3 C4 CB of stage 05 and C_BLK C_BYP of the input
 stage, the capacitor design variables of output_network_printed.py and input_stage.py, inside their bounds there. A capacitor is a termination on top of
@@ -137,7 +137,7 @@ def motion(p, lay, info):
         v = (ramp(y, 1.05, b - 0.03) * (1 - ramp(y, d + 0.03, info["y1"]))) if n != "CH" else -(ramp(-y, max(net.VIA_Y2 + 0.3, below_t1), -d - 0.03) * (1 - ramp(-y, -b + 0.03, -info["y0"])))
         field[nm] = (1, v * win * up)
     # L_D height: above its bottom bar and C_BLK's lands (y > 0.33 mm) the left bar stretches up to 0.03 mm below the top bar; the top bar, cold lead,
-    # island, bypasses, ground land and +3.0 V RF feed move up as one, dying out above toward the board edge; to the right the motion ends 0.03 mm short
+    # island, bypasses, ground land and +3.3 V RF feed move up as one, dying out above toward the board edge; to the right the motion ends 0.03 mm short
     # of the stage-05 V_PA riser (the 6 mil gap from the island)
     wd, xv = lay["input_values"]["wD_mm"], s["V_PA feed"].bounds[0]
     ytop = mine["bypass ground land"][0].bounds[3]
@@ -247,8 +247,8 @@ def evaluate(zz, zc, margin):
     Conditions, the same as output_network_printed.py's and analyse.py's: the mask on all three channels with the assumed harmonic currents and with the
     balance's own (margin [dB] asked of every harmonic), the sizing case inside the 6 V gate rating (+28.0 dBm at the load reached with at most 6 V
     peak), and battery-to-RF efficiency at least SYS-3 (efficiency_budget.SYS3_MIN) on each channel: +28.0 dBm at the load over the power from the
-    cell, the drain's DC power through the VRM read at 3.7 V plus the overhead of efficiency_budget.py at the drive the field's input network takes
-    for the balance's own gate charge and drain current (network.input_j); and the input stage, where the GRF2013's data are into 50 ohm only (no
+    cell, the drain's DC power through the VRM read at 3.7 V plus the overhead of efficiency_budget.py with the driver at the design's quiescent
+    current (network.battery_to_rf, which also gives the drive the field's input network takes, reported); and the input stage, where the GRF2013's data are into 50 ohm only (no
     load pull): |Gamma| at RF_OUT at most 0.10 on each channel, the drive margin against its OP1dB at least 0 (field, network.input_j), the loop of the
     driver's output and the final's input below 1. Not conditions, reported only: reflection at the die, |Z(2f)|, |Z(3f)|, the network loss, the
     drain efficiency's break-even, the input match loss, drain_hb's drive against DRIVE_MAX_MW."""

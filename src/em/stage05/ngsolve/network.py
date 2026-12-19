@@ -15,7 +15,7 @@ Attached at the ports, which are all open in the field solution:
   resistors   R_BIAS 470 ohm, R_EN (value open, 04-DAT-1; start value in params/stage05.yaml): 0402 with L_RES in series over the sheet and C_RES across
               (estimates, not vendor data: about the series inductance the capacitor sites of the same body get over their sheets, and a typical
               terminal capacitance).
-  feeds       VPA, VDD (+3.0 V RF), VG (VG_FINAL), TRIM (DRV_TRIM): the characteristic impedance of the feed trace on the laminate, so that where the model
+  feeds       VPA, VDD (+3.3 V RF), VG (VG_FINAL), TRIM (DRV_TRIM): the characteristic impedance of the feed trace on the laminate, so that where the model
               ends nothing is reflected (the feed continues on the board to a supply decoupled far away). SAW: 50 ohm, the SAW filter's port.
   P2          50 ohm, the antenna side.  RF_OUT  50 ohm: the reference of the GRF2013's data (gain, OP1dB, S-parameters measured into 50 ohm).
   G           the die's gate as the drain sees it: R_G and the die part of the source inductance to the intrinsic gate, whose voltage the drive holds
@@ -29,7 +29,7 @@ drain branch carries L_DIE - L_S_DIE and its common source branch L_S_DIE, so th
 gets L_S_DIE with the drain current through it. In input_stage.py the whole L_S acts as the resistance r_ls; here that resistance comes from L_S_DIE and
 from the field's mutual term, and the reactance of the source path, which input_stage.py leaves out, is counted in the gate loop.
 drain_hb's own drive figure (whole L_S, the assumed 0.3 dB match loss, the 470 ohm feed) is reported only; the drive that is judged is the field's:
-input_j's drive margin against the GRF2013's OP1dB, and battery_to_rf's overhead at the drive input_j gives for the balance's gate charge and drain current.
+input_j's drive margin against the GRF2013's OP1dB at 3.3 V; battery_to_rf reports the drive input_j gives beside SYS-3.
 
 Quantities:
   stage 05     two_port: ABCD from P1 to P2 with every other port terminated as above (G by z_gate, RF_OUT by 50 ohm); then quantities_j, metrics,
@@ -39,7 +39,7 @@ Quantities:
                |Gamma| against 50 ohm at RF_OUT; match loss = P_in / (P_gate + P_R_BIAS), P_gate the power into the gate's effective load
                Z_die + beta Z(G, P1) (R_G and the resistance of the source inductance, as input_stage.py counts them); drive = P_in for the gate current
                w q1 of the case; margin = input_stage.op1 at the case's quiescent current minus the drive [dB].
-  efficiency   battery_to_rf: SYS-3 of a drain_hb operating point, its overhead at the drive input_j gives for the point's gate charge and drain current.
+  efficiency   battery_to_rf: SYS-3 of a drain_hb operating point (the driver at the design's quiescent current), and the drive input_j gives for it.
   stability    stability_j: the die's small-signal model at a bias point (g_m, g_ds; C_GS, C_GD, C_DS from the datasheet at V_PA; R_G, L_S_DIE,
                L_DIE - L_S_DIE) placed at G and P1; the two-port from RF_OUT to P2 with every other port terminated; Rollett's K and Edwards-Sinsky mu
                (mu > 1: unconditionally stable for any passive source at RF_OUT and load at P2), and its input reflection S11. Judged in the stage's own
@@ -243,11 +243,12 @@ def input_j(z, f, zc, c_in, q1, i1):
 
 def battery_to_rf(z, f, zc, p_dc, p_load, q1, amp, p_ls):
     """Battery-to-RF efficiency (PRD 00, SYS-3) of a drain_hb operating point at f [Hz] (its DC power, load power, gate charge q1, gate swing amp and
-    P_LS) with the drive the field's input network takes for that gate charge and drain current (input_j): load power over the drain's DC power
-    through the VRM read at 3.7 V plus the overhead of efficiency_budget.py at that drive. Returns the efficiency and the drive [W]. JAX."""
+    P_LS): load power over the drain's DC power through the VRM read at 3.7 V plus the overhead of efficiency_budget.py with the GRF2013 at the design's
+    quiescent current (class A: its DC power does not follow the drive); and the drive the field's input network takes for that gate charge and drain
+    current (input_j) [W], reported. JAX."""
     w = 2 * jnp.pi * f
     drive = input_j(z, f, zc, q1 / amp, q1, 2 * p_ls / (w * w * hb.L_S * q1))[3]
-    return p_load / (p_dc / hb.ETA_VRM + eb.overhead_at_drive_mw(drive * 1e3) * 1e-3), drive
+    return p_load / (p_dc / hb.ETA_VRM + eb.overhead_mw(eb.I_DRV_MA) * 1e-3), drive
 
 
 def input_rows(z_at, zc_at):

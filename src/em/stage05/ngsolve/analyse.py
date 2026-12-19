@@ -4,8 +4,7 @@ table of the final stage. Run: python3 analyse.py   (reads results/final_stage_Y
 Acceptance rows (limit, circuit model, field), the conditions of output_network_printed.py and of the field step lengths.py:
   stage 05     2f ... 7f against the mask (worst channel) as output_network_printed.LIMITS
   final stage  battery-to-RF efficiency on each channel at least SYS-3 (efficiency_budget.SYS3_MIN): drain_hb.py on the network (typical part, design
-               point), the drain's DC power through the VRM, the overhead at the drive; in the field column the drive the field's input network takes
-               (network.battery_to_rf), in the circuit column drain_hb's
+               point), the drain's DC power through the VRM plus the overhead with the driver at the design's quiescent current (network.battery_to_rf)
   input stage  |Gamma| at RF_OUT on each channel (the GRF2013's data are into 50 ohm, no load pull), drive margin at the design point and hot with
                V_PA low (network.input_rows)
 Information rows (no pass or fail): reflection at the die (05-4), |Z(2f)|, |Z(3f)| (05-5), the network loss, the drain efficiency against the budget's
@@ -70,7 +69,7 @@ for i, c in enumerate(nw.CHANNELS):
     e, fi = eff["EM"][i], at_f(c)
     bt = float(nw.battery_to_rf(Z[fi], F[fi], ZC[F[fi]], e["p_dc"], e["p_load"], e["q1"], e["amp"], e["p_ls"])[0])
     ec = eff["circuit model"][i]
-    rows.append(("final stage", f"battery-to-RF (SYS-3; field: the input network's drive), {c / 1e6:.0f} MHz", eb.SYS3_MIN, "min", ec["p_load"] * 1e3 / ec["cell_mw"], bt))
+    rows.append(("final stage", f"battery-to-RF (SYS-3), {c / 1e6:.0f} MHz", eb.SYS3_MIN, "min", ec["p_load"] * 1e3 / ec["cell_mw"], bt))
 for i, c in enumerate(nw.CHANNELS):
     rows.append(("stage 05", f"drain efficiency against its break-even (information), {c / 1e6:.0f} MHz", net.ETA_D_MIN, "info", eff["circuit model"][i]["eta_d"],
                  eff["EM"][i]["eta_d"]))

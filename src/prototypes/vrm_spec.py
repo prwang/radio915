@@ -11,6 +11,7 @@ power good at 96 % rising; on-resistances at VIN = 5 V: buck high side 50 mohm, 
 V_OUT = 9 V, read in efficiency_budget.py).
 """
 import numpy as np
+import efficiency_budget as eb
 from epc2038_sizing import (V_PA_NOM, V_PA_SIZING, V_PA_MIN, V_PA_MAX, V_FB, FB_TOL, DIV_TOL, R_TOL, VK, R1, R2,
                             RON_TYP, RON_MAX, VDS_MAX, V_VRM_MAX, R_L, LOSS_DB, point)
 
@@ -46,6 +47,14 @@ if __name__ == "__main__":
         print(f"  V_CELL = {v_in:.1f} V: inductor current {i_l*1e3:.0f} mA, "
               f"conduction loss {p*1e3:.1f} mW = {p/(V_PA_NOM*I_LOAD)*100:.1f} % of the output")
     print("Start-up: needs V_CELL >= 3.0 V while V_PA < 3.0 V; delay 70 us + soft start 850 us; power good at 96 %.")
+    print(f"\n+3.3 V RF rail: a second TPS63070, power save (PS/SYNC high), same 1.5 uH inductor and layout; divider R1 = {eb.R1_RF/1e3:.0f} k, "
+          f"R2 = {eb.R2_RF/1e3:.0f} k (1 %) -> {V_FB*(1+eb.R1_RF/eb.R2_RF):.3f} V")
+    i_rf = eb.I_3V3_FIXED_MA + eb.I_DRV_MA
+    print(f"  load {i_rf:.1f} mA (2.8 V LDO loads, LO stage, driver at {eb.I_DRV_MA:.1f} mA); efficiency {float(eb.eta_rf(i_rf))*100:.1f} % at a 3.7 V cell "
+          "(Figure 38, 5 V out: the nearest curve TI publishes)")
+    print("  From a 3.0-4.2 V cell to 3.3 V the converter runs in buck mode above about 3.4 V of cell and in its buck-boost region below: the 5 V curve "
+          "is boost-mode data; 06-MEAS-1 measures it")
+    print("  Start-up: needs V_CELL >= 3.0 V while the rail is below 3.0 V, as for V_PA: an empty cell starts neither converter")
     print("Load release at TX turn-off, dV = I * t_loop / C_out (loop response is not published; simulate with TI's PSpice model):")
     for c_uf, t_us in ((44, 20), (66, 20), (66, 50), (88, 50)):
         print(f"  C_out = {c_uf:3d} uF effective, response {t_us} us: dV = {I_LOAD*t_us*1e-6/(c_uf*1e-6)*1e3:4.0f} mV")

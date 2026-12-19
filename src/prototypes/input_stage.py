@@ -2,10 +2,10 @@
 
 Study in branch only (INPUT_STAGE.md). Structures compared (a topology choice: the one list scan rule 2 allows besides capacitors):
 
-  A  "50 ohm interface" (PRD 05 section 4.1 as written): GRF2013 RF_OUT -> printed bias choke to +3.0 V RF (Guerrilla RF's 33 nH,
+  A  "50 ohm interface" (PRD 05 section 4.1 as written): GRF2013 RF_OUT -> printed bias choke to +3.3 V RF (Guerrilla RF's 33 nH,
      drawn as a printed serpentine) -> 100 pF DC block (driver) -> 50 ohm line -> 100 pF DC block (stage 05) -> shunt C_SH ->
      printed series trace -> gate node (470 ohm from VG_FINAL) -> gate bump.
-  B  "merged" (direct interstage match): GRF2013 RF_OUT -> node D. At node D a printed shunt loop L_D runs to the +3.0 V RF island,
+  B  "merged" (direct interstage match): GRF2013 RF_OUT -> node D. At node D a printed shunt loop L_D runs to the +3.3 V RF island,
      which is bypassed to ground by C_BYP: L_D is at once the driver's bias feed and the shunt arm of a high-pass L-section.
      Node D -> series DC block C_BLK -> short gate trace -> gate node (470 ohm from VG_FINAL) -> gate bump. The series arm of the
      L-section is the gate's own capacitance: no shunt capacitor, no series inductor, no 50 ohm line.
@@ -70,6 +70,7 @@ jax.config.update("jax_compilation_cache_dir", "results/.jax_cache")
 import meander_inductor as mi           # noqa: E402
 import microstrip as ms                 # noqa: E402
 from epc2038_sizing import V_PA_NOM     # noqa: E402
+import efficiency_budget as eb          # noqa: E402
 
 F0 = 915e6
 BAND = jnp.array([902e6, 915e6, 928e6])
@@ -102,25 +103,17 @@ GATE = gate_of(DRV["reference"])
 
 
 # ---------------------------------------------------------------- drive cases and the driver's compression point
-# GRF2013 output capability, Guerrilla RF tune notes (into 50 ohm): OP1dB 14.1 dBm at 3.3 V / 20 mA (941 MHz), 17.9 dBm at 3.3 V / 56 mA
-# (1000 MHz); 22.2-22.5 dBm at 5 V for 63, 85 and 90 mA alike (400-1000 MHz and 700-900 MHz tunes, standard tune): at 5 V the
-# compression point does not follow the current, so it is set by the voltage swing. ESTIMATE for 3.0 V: the 56 mA point is taken as
-# voltage-limited, P ~ (V_DD - V_k)^2; V_k = 0.72 V makes 22.3 dBm at 5 V and 17.9 dBm at 3.3 V consistent, and gives -1.07 dB at
-# 3.0 V. The 20 mA point (1.6 V peak into 50 ohm, 2.6 V of headroom) is taken as current-limited and kept. Interpolated linearly in
-# dBm against the quiescent current between the two. Not data at 3.0 V.
-V_K = (5.0 - 3.3 * 10 ** ((22.3 - 17.9) / 20)) / (1 - 10 ** ((22.3 - 17.9) / 20))
-P56 = 17.9 + 20 * math.log10((3.0 - V_K) / (3.3 - V_K))
-I_DRV_MA = (25.0, 40.0)            # GRF2013 quiescent current [mA] of the margin: design point, and hot with V_PA low (the last case of drive_cases)
-
-
-def op1(i_ma):
-    """GRF2013 OP1dB at 3.0 V [dBm] for the quiescent current i_ma (the estimate above)."""
-    return 14.1 + (i_ma - 20.0) * (P56 - 14.1) / (56.0 - 20.0)
+# The GRF2013 runs on the +3.3 V RF rail, where Guerrilla RF's data are measured: its OP1dB (efficiency_budget.op1_dbm, interpolated in dBm against
+# the quiescent current between the measured 14.1 dBm at 20 mA and 17.9 dBm at 56 mA) at the design current that output_network_printed.py chose,
+# and at 40 mA hot with V_PA low (the firmware's temperature term raises the current).
+I_DRV_MA = (eb.I_DRV_MA, 40.0)     # GRF2013 quiescent current [mA] of the margin: design point, and hot with V_PA low (the last case of drive_cases)
+op1 = eb.op1_dbm
 
 
 def i_for(p_dbm):
-    """Quiescent current [mA] at which the OP1dB estimate reaches p_dbm."""
-    return 20.0 + (p_dbm - 14.1) * (56.0 - 20.0) / (P56 - 14.1)
+    """Quiescent current [mA] at which the interpolated OP1dB reaches p_dbm."""
+    (i0, p0), (i1, p1) = eb.OP1_POINTS
+    return i0 + (p_dbm - p0) * (i1 - i0) / (p1 - p0)
 
 
 def drive_cases():
@@ -218,8 +211,8 @@ XB0 = [3.8, 0.30, 0.40, 0.55, 0.25, 68.0, 39.0, -1.70, 1.00, 1.20, -0.10, 0.25, 
 LOB = [2.5, 0.20, 0.30, 0.549, 0.20, 22.0, 33.0, -1.90, 0.40, 0.80, -0.20, 0.16, -0.20, 0.16]   # l_g >= 0.549 mm: DC block and 470 ohm clear of the die and the source pad
 HIB = [5.5, 0.40, 1.00, 1.50, 0.40, 100.0, 68.0, -1.55, 2.50, 2.50, 0.20, 0.60, 0.20, 0.60]
 W_O = 0.20e-3                                          # RF_OUT trace = width of the GRF2013 land (0.20 mm)
-C_DEC_PF = 100e3                                       # 100 nF decoupling on the +3.0 V RF island, beside C_BYP
-LEAD_C = 0.45                                          # [mm] cold lead of L_D from its top bar up into the +3.0 V RF island
+C_DEC_PF = 100e3                                       # 100 nF decoupling on the +3.3 V RF island, beside C_BYP
+LEAD_C = 0.45                                          # [mm] cold lead of L_D from its top bar up into the +3.3 V RF island
 OPEN_MIN = 0.70                                        # [mm] least clear opening between the two bars of L_D (as for the stage-05 loops)
 OUTLINE, OUTLINE_DESIGN = 15.0, 14.9                   # both stages together inside 15 x 15 mm (owner, 19 December 2026); the optimiser holds 14.9
 EPS_OUTLINE = 0.002                                    # [dB per mm] weight of the outline (width + height) in the objective: packs the free placement
@@ -239,7 +232,7 @@ def ld_height(l_nh, w_mm, a_mm, e_mm, cal):
 
 
 def cold_end(c_pf, f):
-    """+3.0 V RF island: C_BYP and the 100 nF in parallel, each with its ESL and ground vias."""
+    """+3.3 V RF island: C_BYP and the 100 nF in parallel, each with its ESL and ground vias."""
     return 1 / (1 / z_cap(c_pf, f, L_VIAS) + 1 / z_cap(C_DEC_PF, f, L_VIAS))
 
 
@@ -367,7 +360,7 @@ def field_cache():
 
 def ld_path(p, a, e, lead, xs=0.0):
     """Centre line of L_D (all in one unit): from node D at xs left along the RF axis by a (bottom bar), up the left side by p, right by e
-    (top bar), then the cold lead up into the +3.0 V RF island. Open on the right: a C above the axis."""
+    (top bar), then the cold lead up into the +3.3 V RF island. Open on the right: a C above the axis."""
     return [(xs, 0.0), (xs - a, 0.0), (xs - a, p), (xs - a + e, p), (xs - a + e, p + lead)]
 
 
@@ -415,8 +408,8 @@ def cal_of(sol, w):
 # Arrangement (the structure choice; every dimension in it is continuous): the gate trace, C_BLK and R_BIAS on the RF axis at the gate as
 # before. The GRF2013 turned by 90 degrees below the axis: RF_OUT (pin 4) on top, a vertical RF_OUT trace up into the C_BLK land (node D);
 # RF_IN (pin 3) and VENABLE (pin 1) at its bottom, C_IN and R_EN hanging below them, the SAW arriving from below. L_D above the axis: a C
-# from node D left along the axis, up, right, its cold lead up into the +3.0 V RF island; C_BYP, C_DEC and their ground land above the
-# island, the +3.0 V RF feed leaving to the left. This keeps the input stage within 3.6 mm of the gate on -x; the stage-05 V_PA feed rises
+# from node D left along the axis, up, right, its cold lead up into the +3.3 V RF island; C_BYP, C_DEC and their ground land above the
+# island, the +3.3 V RF feed leaving to the left. This keeps the input stage within 3.6 mm of the gate on -x; the stage-05 V_PA feed rises
 # beside the LF loop (output_network_printed.vpa_feed) so that the space above the axis is free for L_D.
 MIN = 0.1524
 MIN_D = MIN + 0.002                # clearance the optimiser holds (the drawing rounds the bars of L_D to 0.001 mm)
@@ -508,14 +501,14 @@ def build_b(v, sol):
     s["R_EN land U8"] = (box(xen - 0.3, ye - 0.5, xen + 0.3, ye), "EN")
     s["R_EN resistor"] = (box(xen - 0.25, ye - 1.2, xen + 0.25, ye - 0.2), "R_EN")
     s["R_EN land TRIM"] = (box(xen - 0.3, ye - 1.5, xen + 0.3, ye - 0.9), "TRIM")
-    # L_D and the +3.0 V RF island with its bypass capacitors above it
+    # L_D and the +3.3 V RF island with its bypass capacitors above it
     pts = ld_path(q["p"], sol["a"], sol["e"], LEAD_C, q["xs"])
     s["L_D"] = (unary_union([box(min(a[0], b[0]) - wd / 2, min(a[1], b[1]) - wd / 2, max(a[0], b[0]) + wd / 2, max(a[1], b[1]) + wd / 2)
                              for a, b in zip(pts[:-1], pts[1:])]), "LD")
     xr, yi = q["xr"], q["yi"]                        # right edge of the island = right edge of the cold lead; the lead ends at yi
     s["VDD island"] = (box(xr - 0.65, yi - 0.20, xr, yi + 0.65), "VDD")
     s["C_BYP capacitor"] = (box(xr - 0.60, yi + 0.40, xr - 0.10, yi + 1.40), "C_BYP")
-    s["+3.0 V RF feed"] = (box(xr - 2.10, yi - 0.10, xr - 0.60, yi + 0.10), "VDD")
+    s["+3.3 V RF feed"] = (box(xr - 2.10, yi - 0.10, xr - 0.60, yi + 0.10), "VDD")
     s["C_DEC land VDD"] = (box(xr - 1.55, yi - 0.05, xr - 0.95, yi + 0.65), "VDD")
     s["C_DEC capacitor"] = (box(xr - 1.50, yi + 0.40, xr - 1.00, yi + 1.40), "C_DEC")
     s["bypass ground land"] = (box(xr - 1.80, yi + 1.10, xr - 0.10, yi + 2.00), "GND")
@@ -529,7 +522,7 @@ X_KEYS = ("x_cl", "xs", "xl", "xe", "xr", "xo", "xu", "xc", "xen")         # x p
 def drawn_b(v, sol, change=None):
     """The input stage as drawn: build_b at the values v and the solved L_D sol, plus the field trim (data/input_stage_field_trim.json: changes [mm]
     found on the 3D field solution of both stages, src/em/stage05/ngsolve/lengths.py), or plus 'change' in its place:
-      hD_mm  height of L_D: its top bar, cold lead, the +3.0 V RF island with C_BYP, C_DEC, their ground land and the feed move up; the left bar stretches
+      hD_mm  height of L_D: its top bar, cold lead, the +3.3 V RF island with C_BYP, C_DEC, their ground land and the feed move up; the left bar stretches
       lg_mm  length of the gate trace: it stretches, and everything of the input stage left of it (C_BLK, R_BIAS, L_D, U8, ...) moves to -x rigidly.
     Returns the shapes, the centre line of L_D and place() of the drawing."""
     t = json.load(open(TRIM_B)) if change is None else change
@@ -547,7 +540,7 @@ def drawn_b(v, sol, change=None):
     return s, pts, q
 
 
-OUTSIDE = ("from SAW", "+3.0 V RF feed", "VG_FINAL feed")      # feeds that leave the footprint: not counted in its outline
+OUTSIDE = ("from SAW", "+3.3 V RF feed", "VG_FINAL feed")      # feeds that leave the footprint: not counted in its outline
 TOUCH = {frozenset(p) for p in [("D", "C_BLK"), ("G", "C_BLK"), ("G", "R_BIAS"), ("VG", "R_BIAS"), ("D", "LD"), ("VDD", "LD"),
                                  ("VDD", "C_BYP"), ("GND", "C_BYP"), ("VDD", "C_DEC"), ("GND", "C_DEC"), ("IN", "C_IN"), ("SAW", "C_IN"),
                                  ("EN", "R_EN"), ("TRIM", "R_EN")]}
@@ -687,8 +680,8 @@ def draw(mine, theirs, paths05, js05, ld_pts, v, sol, q, cbox, bad, fname):
     T(c[2] + 0.06, (c[1] + c[3]) / 2, f"C_BYP\n{v['Cbyp_pF']:g} pF", va="center", fontsize=7)
     c = bb("C_DEC capacitor")
     T(c[0] - 0.06, (c[1] + c[3]) / 2, "C_DEC\n100 nF", va="center", ha="right", fontsize=7)
-    c = bb("+3.0 V RF feed")
-    T(c[0], c[3] + 0.05, "+3.0 V RF", va="bottom", ha="right", fontsize=7)
+    c = bb("+3.3 V RF feed")
+    T(c[0], c[3] + 0.05, "+3.3 V RF", va="bottom", ha="right", fontsize=7)
     c = bb("R_BIAS resistor")
     T(c[2] + 0.06, (c[1] + c[3]) / 2, "R_BIAS\n470 ohm", va="center", fontsize=7)
     T(X_RB + 0.15, -2.6, "VG_FINAL", va="top", fontsize=7)
@@ -724,7 +717,7 @@ def draw(mine, theirs, paths05, js05, ld_pts, v, sol, q, cbox, bad, fname):
       f"{OUTLINE:.0f} x {OUTLINE:.0f} mm (blue, dashed)", va="top", color="#176", fontsize=9)
     for i, (a, b2, d) in enumerate(bad):
         T(cx - OUTLINE / 2, cy + OUTLINE / 2 + 0.2 + 0.3 * i, f"CLEARANCE: {a} to {b2}: {d:.3f} mm", color="r")
-    ax.set_title("Input stage (GRF2013 -> printed L_D to +3.0 V RF -> C_BLK -> gate) and stage-05 output network together. Top view, mm; die at the origin.\n"
+    ax.set_title("Input stage (GRF2013 -> printed L_D to +3.3 V RF -> C_BLK -> gate) and stage-05 output network together. Top view, mm; die at the origin.\n"
                  "Brown = RF copper, red = printed inductors, grey = ground with vias (white), blue = 0402 C0G, black = 0402 resistors, light = DC feeds.",
                  fontsize=9.5)
     ax.set_xlim(cx - OUTLINE / 2 - 1.0, cx + OUTLINE / 2 + 1.0)
@@ -908,7 +901,7 @@ if __name__ == "__main__":
           + f" (model {' x '.join(f'{float(q):.2f}' for q in outline_wh(jnp.asarray(xb), jnp.asarray(cal_b)))} mm)")
     print(f"   GRF2013 centre ({q['xu']:.3f}, {q['yu']:.3f}), turned 90 deg, RF_OUT land top edge {v['lo_mm']:.3f} mm below the C_BLK land; "
           f"C_IN centre x {q['xc']:.3f}, top y {q['yt']:.3f}; R_EN centre x {q['xen']:.3f}, top y {q['ye']:.3f}")
-    print(f"   L_D from x {q['xs']:.3f} on the axis: left to x {q['xl']:.3f}, up to y {q['p']:.3f}, right to x {q['xe']:.3f}, lead up to the +3.0 V RF island "
+    print(f"   L_D from x {q['xs']:.3f} on the axis: left to x {q['xl']:.3f}, up to y {q['p']:.3f}, right to x {q['xe']:.3f}, lead up to the +3.3 V RF island "
           f"(x {q['xr']-0.65:.3f} .. {q['xr']:.3f}, y {q['yi']-0.2:.3f} .. {q['yi']+0.65:.3f}); bypass ground land top y {q['yi']+2.0:.3f}")
     print(f"   port sheets of a field model (ports_b): {', '.join(ports)}; {len(vias)} ground vias")
     draw(mine, theirs, paths05, js05, ld_pts, v, sol, q, allb, bad, "results/input_stage_layout.png")
@@ -916,11 +909,10 @@ if __name__ == "__main__":
 
     # ---------------- drive and driver power
     print("\n7. Drive at the GRF2013 output for +28.0 dBm at the antenna (typical part), and driver DC power")
-    import efficiency_budget as eb
     cases = drive_cases()
-    print(f"   GRF2013 OP1dB at 3.0 V (estimate): knee {V_K:.2f} V from the 5 V and 3.3 V points; 56 mA point {P56:.2f} dBm (3.3 V: 17.9 dBm); 20 mA point 14.1 dBm")
+    print("   GRF2013 on 3.3 V: OP1dB 14.1 dBm at 20 mA, 17.9 dBm at 56 mA (measured), interpolated in dBm between them")
     drive = []
-    print("   case                             gate needs   B: driver out   A: driver out   PRD (0.3 dB)   GRF2013 OP1dB at 3.0 V (estimate) reached at")
+    print("   case                             gate needs   B: driver out   A: driver out   PRD (0.3 dB)   GRF2013 OP1dB at 3.3 V reached at")
     for label, r in cases:
         gg = gate_of(r)
         outs = []
@@ -934,18 +926,19 @@ if __name__ == "__main__":
               f"   {r['p_drive']*1e3:5.1f} mW      B: {i_for(pb):4.1f} mA quiescent")
     m_des = op1(I_DRV_MA[0]) - 10 * math.log10(drive[0][2] * 1e3)
     m_hot = op1(I_DRV_MA[1]) - 10 * math.log10(drive[-1][2] * 1e3)
-    print(f"   margin of B against OP1dB: {m_des:+.2f} dB at 25 mA (design point; OP1dB {op1(25):.1f} dBm), {m_hot:+.2f} dB at 40 mA (hot, V_PA low; OP1dB {op1(40):.1f} dBm)")
+    print(f"   margin of B against OP1dB: {m_des:+.2f} dB at {I_DRV_MA[0]:.1f} mA (design point; OP1dB {float(op1(I_DRV_MA[0])):.2f} dBm), {m_hot:+.2f} dB at "
+          f"{I_DRV_MA[1]:.0f} mA (hot, V_PA low; OP1dB {float(op1(I_DRV_MA[1])):.2f} dBm)")
     print("   (OP1dB is the 1 dB compression point, not saturation; the constant-envelope signal allows compression. Current under compression is not published.)")
-    print("\n   Driver DC power and battery-to-RF efficiency (efficiency_budget.py model: driver 34 % assumed, buck 90 %, VRM read from TI's curve):")
-    print("   case                             drive       driver DC     battery-to-RF at 3.0 / 3.7 / 4.2 V")
+    print(f"\n   Battery-to-RF efficiency (efficiency_budget.py: driver {I_DRV_MA[0]:.1f} mA from the +3.3 V rail, V_PA converter read from TI's curve):")
+    print("   case                             drive       battery-to-RF at 3.0 / 3.7 / 4.2 V")
     eff = []
     for label, p_need, pb, pa, pprd, r in drive:
         row = []
         for tag, p in (("PRD 0.3 dB", pprd), ("B", pb), ("A", pa)):
             rr = dict(r, p_drive=p)
             e = [eb.system(rr, eb.ETA_VRM_READ[vc])[2] * 100 for vc in (3.0, 3.7, 4.2)]
-            row.append((tag, p, eb.driver_mw(p * 1e3), e))
-            print(f"   {label[:26]:26s} {tag:10s} {p*1e3:5.1f} mW  {eb.driver_mw(p*1e3):5.1f} mW     {e[0]:.2f} / {e[1]:.2f} / {e[2]:.2f} %")
+            row.append((tag, p, e))
+            print(f"   {label[:26]:26s} {tag:10s} {p*1e3:5.1f} mW     {e[0]:.2f} / {e[1]:.2f} / {e[2]:.2f} %")
         eff.append((label, row))
 
     # ---------------- verdict
@@ -955,8 +948,8 @@ if __name__ == "__main__":
              ("GRF2013 stable with B as its load at 15-70 mA (|Gamma_in| < 1, 10 MHz-10 GHz)", stable_b),
              ("no clearance violation", not bad),
              (f"both stages inside {OUTLINE:.0f} x {OUTLINE:.0f} mm", fits),
-             (f"drive margin at the design point (25 mA) {m_des:+.2f} dB >= 0", m_des >= 0),
-             (f"drive margin hot, V_PA low (40 mA) {m_hot:+.2f} dB >= 0", m_hot >= 0)]
+             (f"drive margin at the design point ({I_DRV_MA[0]:.1f} mA) {m_des:+.2f} dB >= 0", m_des >= 0),
+             (f"drive margin hot, V_PA low ({I_DRV_MA[1]:.0f} mA) {m_hot:+.2f} dB >= 0", m_hot >= 0)]
     print("\nConditions:")
     for t, ok in conds:
         print(f"   {'met    ' if ok else 'NOT MET'}  {t}")

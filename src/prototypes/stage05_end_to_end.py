@@ -12,7 +12,7 @@ import json, os
 import numpy as np
 import drain_hb as hb
 from epc2038_sizing import V_PA_NOM, V_PA_MIN
-from efficiency_budget import overhead_at_drive_mw
+from efficiency_budget import overhead_mw, I_DRV_MA
 HERE = os.path.dirname(os.path.abspath(__file__))
 EM = json.load(open(os.path.join(HERE, "../em/stage05/ngsolve/results/stage05_network.json")))
 KS = hb.KS
@@ -56,7 +56,7 @@ if __name__ == "__main__":
               + " ".join(f"{h:6.1f}" for h in q["hd"]))
         edges.append(dict(channel_ghz=ch, **q))
     r = out[0]
-    over, cell = float(overhead_at_drive_mw(r["drive"] * 1e3)), r["cell_mw"]
+    over, cell = float(overhead_mw(I_DRV_MA)), r["cell_mw"]
     worst = np.max([r["hd"]] + [e["hd"] for e in edges], axis=0)                 # each harmonic at its worst channel, design point
     ok = all(h <= MASK[k] + 0.005 for k, h in zip(range(2, 8), worst))
     print("\nHarmonic currents of the drain over the fundamental, 2f..7f: " + " ".join(f"{q:.3f}" for q in r["ratio"][1:]) + "   (the mask conditions assume 0.424 0.1 0.085 0.1 0.036 0.1)")

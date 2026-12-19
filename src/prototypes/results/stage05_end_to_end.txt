@@ -9,5 +9,5 @@ typical part, channel 902 MHz  8.64 V  25 C  +/-1.39 V    70.4 %     65.8 %  110
 typical part, channel 928 MHz  8.64 V  25 C  +/-1.40 V    72.5 %     67.7 %  107.9 mA   15.8 V    48 C   25.0 mW    -47.9  -77.1  -89.2  -88.0  -74.4  -69.9
 
 Harmonic currents of the drain over the fundamental, 2f..7f: 0.437 0.048 0.094 0.013 0.046 0.032   (the mask conditions assume 0.424 0.1 0.085 0.1 0.036 0.1)
-Whole transmitter at the first case: 943 mW into the drain, VRM 86.0 %, everything else 231 mW: 1327 mW from the cell for 631 mW, 47.5 %
+Whole transmitter at the first case: 943 mW into the drain, VRM 86.0 %, everything else 250 mW: 1346 mW from the cell for 631 mW, 46.9 %
 Mask at the load on the three channels, typical part at the design point (2f -40, 3f -70, 4f -70, 5f -70, 6f -70, 7f -55 dBc): met
