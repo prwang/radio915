@@ -201,6 +201,21 @@ LOA = [6.0, 0.20, 1.0, 6.0]
 HIA = [14.0, 0.60, 3.0, 10.0]
 W50 = float(ms.width_for_z0(50.0))
 L_CHOKE_NH = 33.0
+# A0: structure A with the maker's 0402 multilayer 33 nH chip choke instead of a printed one (PRD 04 as written; against the stage-05
+# printed-inductor rule). Lumped 33 nH, Q 25 at 915 MHz rising as sqrt(f), self-resonance 2.0 GHz: typical 0402 multilayer figures, not
+# data of a chosen part.
+CHIP_Q, CHIP_SRF = 25.0, 2.0e9
+
+
+def net_a0(x, cal_ch, f):
+    x = jnp.asarray(x)
+    w = 2 * jnp.pi * f
+    l = L_CHOKE_NH * 1e-9
+    z_l = 2 * jnp.pi * F0 * l / CHIP_Q * jnp.sqrt(f / F0) + 1j * w * l
+    c_par = 1 / ((2 * jnp.pi * CHIP_SRF) ** 2 * l)
+    y_ch = 1 / (z_l + cold_end(100.0, f)) + 1j * w * c_par
+    return (trace(W_O, 0.4e-3, f) @ shu(y_ch) @ ser(z_cap(100.0, f)) @ trace(W50, x[2] * 1e-3, f) @ ser(z_cap(100.0, f))
+            @ shu(1 / z_cap(x[3], f, L_VIAS)) @ trace(x[1] * 1e-3, x[0] * 1e-3, f))
 
 
 def net_a(x, cal_ch, f):
@@ -234,7 +249,7 @@ def cons_fn(netf):
 
 
 JIT, EV = {}, {}
-for _k, _n in (("B", net_b), ("A", net_a)):
+for _k, _n in (("B", net_b), ("A", net_a), ("A0", net_a0)):
     JIT[_k] = (jax.jit(jax.value_and_grad(loss_fn(_n))), jax.jit(cons_fn(_n)), jax.jit(jax.jacfwd(cons_fn(_n))))
     EV[_k] = jax.jit(jax.vmap(lambda x, cal, f, g, _n=_n: solve_net(_n(x, cal, f), f, g), in_axes=(None, None, 0, None)))
 
@@ -298,7 +313,7 @@ def ld_path(p, w, xd=0.0):
 
 
 def solve_ld(l_nh, w_mm):
-    key = f"LD {l_nh:.4f} {w_mm:.4f}"
+    key = f"LD {l_nh:.4f} {w_mm:.4f} top {Y_TOP} lead {LEAD_C}"
     c = field_cache()
     if key in c:
         return c[key]
@@ -313,7 +328,7 @@ def solve_ld(l_nh, w_mm):
 
 
 def solve_choke():
-    key = f"choke {L_CHOKE_NH:.2f}"
+    key = f"choke {L_CHOKE_NH:.2f} serpentine 12 legs 0.2 mm trace 0.2 mm gap"
     c = field_cache()
     if key in c:
         return c[key]
@@ -357,22 +372,22 @@ def build_b(v, side_mm):
     xp = xp4 - 0.95                                 # GRF2013 centre; its RF row on y = 0
     yp = 0.5
     s["RF_OUT trace"] = (box(xp4 - 0.05, -0.1, x_cl - 0.05 + 1e-3, 0.1), "D")
-    s["U1 pin 4 RF_OUT"] = (box(xp + 0.55, yp - 0.6, xp + 0.95, yp - 0.4), "D")
-    s["U1 pin 3 RF_IN"] = (box(xp - 0.95, yp - 0.6, xp - 0.55, yp - 0.4), "IN")
-    s["U1 pin 1 VENABLE"] = (box(xp - 0.95, yp + 0.4, xp - 0.55, yp + 0.6), "EN")
-    s["U1 paddle and pins 2, 5, 6"] = (unary_union([box(xp - 0.3, yp - 0.55, xp + 0.3, yp + 0.55),
+    s["U8 pin 4 RF_OUT"] = (box(xp + 0.55, yp - 0.6, xp + 0.95, yp - 0.4), "D")
+    s["U8 pin 3 RF_IN"] = (box(xp - 0.95, yp - 0.6, xp - 0.55, yp - 0.4), "IN")
+    s["U8 pin 1 VENABLE"] = (box(xp - 0.95, yp + 0.4, xp - 0.55, yp + 0.6), "EN")
+    s["U8 paddle and pins 2, 5, 6"] = (unary_union([box(xp - 0.3, yp - 0.55, xp + 0.3, yp + 0.55),
                                                     box(xp - 0.95, yp - 0.1, xp - 0.55, yp + 0.1), box(xp + 0.55, yp - 0.1, xp + 0.95, yp + 0.1),
                                                     box(xp + 0.55, yp + 0.4, xp + 0.95, yp + 0.6),
                                                     box(xp - 0.55, yp - 0.05, xp - 0.3, yp + 0.05), box(xp + 0.3, yp - 0.05, xp + 0.55, yp + 0.05),
                                                     box(xp + 0.3, yp + 0.45, xp + 0.55, yp + 0.55)]), "GND")
     # input side: RF_IN -> 100 pF DC block (C_IN) -> from the SAW
     s["RF_IN trace"] = (box(xp - 1.35, -0.1, xp - 0.95 + 1e-3, 0.1), "IN")
-    s["C_IN land U1"] = (box(xp - 1.75, -0.3, xp - 1.35, 0.3), "IN")
+    s["C_IN land U8"] = (box(xp - 1.75, -0.3, xp - 1.35, 0.3), "IN")
     s["C_IN capacitor"] = (box(xp - 2.35, -0.25, xp - 1.35, 0.25), "C_IN")
     s["C_IN land SAW"] = (box(xp - 2.65, -0.3, xp - 2.25, 0.3), "SAW")
     s["from SAW"] = (box(xp - 3.2, -0.25, xp - 2.6, 0.25), "SAW")
     # VENABLE resistor (series resistor from DRV_TRIM), placed left of pin 1, above C_IN
-    s["R_EN land U1"] = (box(xp - 1.45, yp + 0.32, xp - 0.95 + 1e-3, yp + 0.92), "EN")
+    s["R_EN land U8"] = (box(xp - 1.45, yp + 0.32, xp - 0.95 + 1e-3, yp + 0.92), "EN")
     s["R_EN resistor"] = (box(xp - 2.15, yp + 0.37, xp - 1.15, yp + 0.87), "R_EN")
     s["R_EN land TRIM"] = (box(xp - 2.45, yp + 0.32, xp - 1.85, yp + 0.92), "TRIM")
     # L_D and the +3.0 V RF island with its bypass capacitors
@@ -469,7 +484,7 @@ def draw(mine, theirs, ld_pts, v, sol, outline, bad, fname):
     ax.add_patch(P(np.array(DIE.exterior.coords), fc="#f2f2f2", ec="k", lw=0.6, alpha=0.9, zorder=4))
     for bx, by in ((-B45, 0), (B45, 0), (0, B45), (0, -B45)):
         ax.add_patch(Circle((bx, by), 0.1, fc="#bbb", ec="k", lw=0.4, zorder=5))
-    xp = mine["U1 pin 4 RF_OUT"][0].bounds[0] - 0.55
+    xp = mine["U8 pin 4 RF_OUT"][0].bounds[0] - 0.55
     ax.add_patch(Rectangle((xp - 0.75, -0.25), 1.5, 1.5, fc="none", ec="k", ls="--", lw=0.8, zorder=6))
     for dy in (0.15, 0.5, 0.85):
         ax.add_patch(Circle((xp, dy), 0.1, fc="w", ec="k", lw=0.8, zorder=6))
@@ -478,7 +493,7 @@ def draw(mine, theirs, ld_pts, v, sol, outline, bad, fname):
         ax.add_patch(Circle((gb[0] + dx, (gb[1] + gb[3]) / 2 - 0.1), 0.2, fc="w", ec="k", lw=0.8, zorder=6))
     ax.plot(*zip(*ld_pts), color="w", lw=0.6, zorder=6)
     T = lambda xx, yy, t, **k: ax.text(xx, yy, t, zorder=8, **dict(dict(fontsize=8), **k))
-    T(xp, 1.35, "U1 GRF2013\nDFN-6 1.5 x 1.5", ha="center", va="bottom")
+    T(xp, 1.35, "U8 GRF2013\nDFN-6 1.5 x 1.5", ha="center", va="bottom")
     cb = mine["C_BLK capacitor"][0].bounds
     T((cb[0] + cb[2]) / 2, 0.35, f"C_BLK {v['Cblk_pF']:g} pF", ha="center", va="bottom")
     lb = mine["L_D"][0].bounds
@@ -612,6 +627,13 @@ if __name__ == "__main__":
     print(f"    as a line it is {math.degrees(th):.0f} degrees long at 915 MHz (Z {math.sqrt(ch['L']/ch['C']):.0f} ohm): "
           f"|Z| into it {abs(complex(np.asarray(1/shunt_line_to(loop(L_CHOKE_NH, 0.2e-3, cal_ch, F0), z_cap(100.0, F0, L_VIAS))))):.0f} ohm at 915 MHz")
     rows_a = report_net("A", "A", xa, cal_ch, NA)
+    xa0, ok_a0 = optimise("A0", xa, LOA, HIA, cal_ch, fixed=(3,))
+    print(f"\n2a. Structure A0: A with the maker's 0402 multilayer 33 nH chip choke (Q {CHIP_Q:.0f}, self-resonance {CHIP_SRF/1e9:.1f} GHz, assumed) "
+          f"instead of the printed one; C_SH kept, traces re-optimised ({'conditions met' if ok_a0 else 'CONDITIONS NOT MET'})")
+    rows_a0 = report_net("A0", "A0", xa0, cal_ch, NA)
+    path_b = xb[2] + 1.0 + xb[3]
+    path_a = 0.4 + 1.0 + xa[2] + 1.0 + xa[0]
+    print(f"   RF path from the RF_OUT land to the gate bump: B {path_b:.1f} mm (trace, C_BLK, gate trace); A/A0 {path_a:.1f} mm (trace, block, 50 ohm line, block, series trace)")
 
     # ---------------- sensitivity (information, not constraints)
     print("\n3. Sensitivity at 915 MHz (information only; src/CLAUDE.md rule 4): loss to the gate resistance [dB] and |Gamma| at the GRF2013")
@@ -626,6 +648,19 @@ if __name__ == "__main__":
         sens[label] = out
         print(f"   {label:38s} {out[0][0]:.3f} dB, {out[0][1]:.3f}        {out[1][0]:.3f} dB, {out[1][1]:.3f}")
     print("   (with C_ISS x1.2 the drive power itself also rises: final_stage_drive.py gives 33.7 mW instead of 25.7 mW)")
+    print("   B with C_ISS x1.2, C_BLK changed alone (bench trim; E24, everything else as designed): |Gamma| at 902 / 915 / 928 MHz")
+    trim = {}
+    for c in (27.0, 30.0, 33.0, 36.0, 39.0, 47.0, 62.0):
+        xt = xb.copy()
+        xt[5] = c
+        g3 = np.abs(evaluate("B", xt, cal_b, np.asarray(BAND), 1.2)[0])
+        trim[c] = g3.tolist()
+        print(f"     C_BLK {c:4.0f} pF: {g3[0]:.3f} / {g3[1]:.3f} / {g3[2]:.3f}")
+    xb47, ok47 = optimise("B", np.r_[xb[:5], 47.0, 47.0], LOB, HIB, cal_b, fixed=(5, 6))
+    r47 = [(float(np.abs(v[0])), -10 * math.log10(float(v[3]))) for v in zip(*evaluate("B", xb47, cal_b, np.asarray(BAND)))]
+    print(f"   B with C_BLK and C_BYP both 47 pF (the 47 pF part of BOM_verified.md), printed dimensions re-optimised: "
+          f"{'conditions met' if ok47 else 'CONDITIONS NOT MET'}; |Gamma| " + " / ".join(f"{a:.3f}" for a, b in r47)
+          + "; match loss " + " / ".join(f"{b:.3f}" for a, b in r47) + f" dB; L_D {xb47[0]:.2f} nH, w {xb47[1]:.3f} mm (model, not field-solved)")
 
     # ---------------- harmonics reaching the gate, relative to the fundamental, for equal available driver power
     print("\n4. Driver harmonics at the gate: gate voltage per unit available driver power, relative to 915 MHz")
@@ -664,7 +699,7 @@ if __name__ == "__main__":
     s05 = unary_union([gg for gg, net in theirs.values()]).bounds
     allb = (min(outline[0], s05[0]), min(outline[1], s05[1]), max(outline[2], s05[2]), max(outline[3], s05[3]))
     print(f"   with the stage-05 output network: {allb[2]-allb[0]:.2f} x {allb[3]-allb[1]:.2f} mm, x {allb[0]:.2f} .. {allb[2]:.2f}, y {allb[1]:.2f} .. {allb[3]:.2f}")
-    xp = mine["U1 pin 4 RF_OUT"][0].bounds[0] - 0.55
+    xp = mine["U8 pin 4 RF_OUT"][0].bounds[0] - 0.55
     print(f"   GRF2013 centre ({xp:.2f}, 0.50); RF_OUT land edge to the gate bump {(-B45) - (xp + 0.95):.2f} mm")
     draw(mine, theirs, ld_pts, v, sol, outline, bad, "results/input_stage_layout.png")
     print("   picture: results/input_stage_layout.png")
@@ -676,12 +711,19 @@ if __name__ == "__main__":
     for c in DRV["cases"]:
         if c.get("case") == "typical part" and c.get("p_ant_dbm") == 28.0 and c.get("t_board") == 60.0:
             cases.append((f"board 60 C, V_PA {c['v_pa']:.2f} V", c))
-    # GRF2013 output capability, Guerrilla RF tune notes (3.3 V, into 50 ohm): OP1dB 14.1 dBm at 20 mA (941 MHz), 17.9 dBm at 56 mA (1000 MHz).
-    # Interpolated linearly in dBm against quiescent current: an interpolation between two tunes, not data at 3.0 V.
-    op1 = lambda i_ma: 14.1 + (i_ma - 20.0) * (17.9 - 14.1) / (56.0 - 20.0)
-    i_for = lambda p_dbm: 20.0 + (p_dbm - 14.1) * (56.0 - 20.0) / (17.9 - 14.1)
+    # GRF2013 output capability, Guerrilla RF tune notes (into 50 ohm): OP1dB 14.1 dBm at 3.3 V / 20 mA (941 MHz), 17.9 dBm at 3.3 V / 56 mA
+    # (1000 MHz); 22.2-22.5 dBm at 5 V for 63, 85 and 90 mA alike (400-1000 MHz and 700-900 MHz tunes, standard tune): at 5 V the
+    # compression point does not follow the current, so it is set by the voltage swing. ESTIMATE for 3.0 V: the 56 mA point is taken as
+    # voltage-limited, P ~ (V_DD - V_k)^2; V_k = 0.72 V makes 22.3 dBm at 5 V and 17.9 dBm at 3.3 V consistent, and gives -1.07 dB at
+    # 3.0 V. The 20 mA point (1.6 V peak into 50 ohm, 2.6 V of headroom) is taken as current-limited and kept. Interpolated linearly in
+    # dBm against the quiescent current between the two. Not data at 3.0 V.
+    V_K = (5.0 - 3.3 * 10 ** ((22.3 - 17.9) / 20)) / (1 - 10 ** ((22.3 - 17.9) / 20))
+    P56 = 17.9 + 20 * math.log10((3.0 - V_K) / (3.3 - V_K))
+    op1 = lambda i_ma: 14.1 + (i_ma - 20.0) * (P56 - 14.1) / (56.0 - 20.0)
+    i_for = lambda p_dbm: 20.0 + (p_dbm - 14.1) * (56.0 - 20.0) / (P56 - 14.1)
+    print(f"   GRF2013 OP1dB at 3.0 V (estimate): knee {V_K:.2f} V from the 5 V and 3.3 V points; 56 mA point {P56:.2f} dBm (3.3 V: 17.9 dBm); 20 mA point 14.1 dBm")
     drive = []
-    print("   case                             gate needs   B: driver out   A: driver out   PRD (0.3 dB)   GRF2013 OP1dB at 3.3 V reached at (interpolated)")
+    print("   case                             gate needs   B: driver out   A: driver out   PRD (0.3 dB)   GRF2013 OP1dB at 3.0 V (estimate) reached at")
     for label, r in cases:
         gg = gate_of(r)
         outs = []
@@ -696,7 +738,7 @@ if __name__ == "__main__":
     m_des = op1(25.0) - 10 * math.log10(drive[0][2] * 1e3)
     m_hot = op1(40.0) - 10 * math.log10(drive[-1][2] * 1e3)
     print(f"   margin of B against OP1dB: {m_des:+.2f} dB at 25 mA (design point; OP1dB {op1(25):.1f} dBm), {m_hot:+.2f} dB at 40 mA (hot, V_PA low; OP1dB {op1(40):.1f} dBm)")
-    print("   (OP1dB is the 1 dB compression point, not saturation; the driver may run into compression: the signal is constant-envelope)")
+    print("   (OP1dB is the 1 dB compression point, not saturation; the constant-envelope signal allows compression. Current under compression is not published.)")
     print("\n   Driver DC power and battery-to-RF efficiency (efficiency_budget.py model: driver 34 % assumed, buck 90 %, VRM read from TI's curve):")
     print("   case                             drive       driver DC     battery-to-RF at 3.0 / 3.7 / 4.2 V")
     eff = []
@@ -723,6 +765,8 @@ if __name__ == "__main__":
     passed = all(ok for _, ok in conds)
     json.dump(dict(gate=GATE, B=dict(values=dict(zip(NB, map(float, xb))), field=sol, calibration=cal_b, band=[r[:2] + (str(r[2]),) + r[3:] for r in rows_b]),
                    A=dict(values=dict(zip(NA, map(float, xa))), choke=ch, band=[r[:2] + (str(r[2]),) + r[3:] for r in rows_a]),
+                   A0=dict(values=dict(zip(NA, map(float, xa0))), band=[r[:2] + (str(r[2]),) + r[3:] for r in rows_a0]),
+                   path_mm=dict(B=path_b, A=path_a), ciss_trim=trim, both_47pF=dict(ok=ok47, gamma_loss=r47),
                    sensitivity=sens, harmonics_db=harm, stability=stab, outline_mm=list(outline), with_stage05_mm=list(allb), clearance_violations=bad,
                    drive=[dict(case=l, gate_mw=p * 1e3, b_mw=b * 1e3, a_mw=a * 1e3, prd_mw=q * 1e3) for l, p, b, a, q, _ in drive],
                    margin_db=dict(design_25mA=m_des, hot_40mA=m_hot), optimiser_s=LIMIT_S - BUDGET["left"], optimiser_calls=BUDGET["calls"], passed=passed),
