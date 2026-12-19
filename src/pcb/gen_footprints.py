@@ -150,13 +150,15 @@ def rnm():
     f.write()
 
 
-PA_PADS = {  # number: (x, y, w, h) on the edges of the 15 x 15 mm block, centre at the origin
-    "1": (-7.0, 0.0, 1.0, 2.08),     # RF in from FL2, left edge on the centre line
+PA_PADS = {  # number: (x, y, w, h) on the edges of the 15 x 15 mm block, centre at the origin; on the board the block is
+    # turned a quarter clockwise, so its west edge faces up (to the SAWs) and its north edge faces east (to the bias and
+    # the +8.6 V supply)
+    "1": (-7.0, 0.0, 1.0, 2.08),     # RF in from FL2, west edge on the centre line
     "2": (5.5, 0.0, 1.0, 1.0),       # RF out at the load: J1's signal pad sits on it (J1 is part of the block)
-    "3": (0.5, 7.0, 2.0, 1.0),       # V_PA, bottom edge: the end of the +8.6 V supply chain
-    "4": (-2.5, -7.0, 1.0, 1.0),     # +3.3 V RF, top edge
-    "5": (-5.5, -7.0, 1.0, 1.0),     # VG_FINAL, top edge, west of the others
-    "6": (-4.0, -7.0, 1.0, 1.0),     # DRV_TRIM (the driver's VENABLE), top edge
+    "3": (3.0, -7.0, 2.0, 1.0),      # V_PA, north edge, nearest the output: the end of the +8.6 V supply chain
+    "4": (-5.5, -7.0, 1.0, 1.0),     # +3.3 V RF, north edge, nearest the RF input
+    "5": (-2.5, -7.0, 1.0, 1.0),     # VG_FINAL, north edge
+    "6": (-4.0, -7.0, 1.0, 1.0),     # DRV_TRIM (the driver's VENABLE), north edge
 }
 
 

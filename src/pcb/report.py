@@ -163,8 +163,10 @@ def open_clusters():
 
 
 def converter_distance():
-    """PRD 01 §3.2 / PRD 06 §5: both TPS63070 converters (IC, inductor, input and output capacitors) at least 20 mm from
-    the VCO can and from the PLL (stage 01 parts). Distance between courtyard boxes and the can outline."""
+    """PRD 06 §5 / PRD 01 §3: no fixed distance; each TPS63070 converter is turned so that its switching side (the
+    inductor and the SW nodes) faces away from the VCO can and the PLL, and only its filtered output runs toward them.
+    Reported: the distance of each converter's inductor and of the IC (courtyard boxes) to the can outline and to the
+    nearest PLL part (stage 01), and on which side of the IC the inductor sits."""
     import placement as pl
     b = pcbnew.LoadBoard(os.path.join(HERE, "tx915_frontend.kicad_pcb"))
     fps = {fp.GetReference(): fp for fp in b.GetFootprints()}
@@ -178,14 +180,14 @@ def converter_distance():
         dx = max(c[0] - a[2], a[0] - c[2], 0.0)
         dy = max(c[1] - a[3], a[1] - c[3], 0.0)
         return (dx * dx + dy * dy) ** 0.5
-    pll = [p["ref"] for p in design.PARTS if p["stage"].startswith("01")]
-    groups = {"U2": ["U2", "L603", "C616", "C617", "C628", "C630", "C631", "C632", "C633"],
-              "U9": ["U9", "L601", "C601", "C602", "C603", "C605", "C606", "C607", "C608"]}
-    for name, refs in groups.items():
-        d_can = min(gap(box(r), pl.CAN) for r in refs)
-        d_pll = min(gap(box(r), box(q)) for r in refs for q in pll if q in fps)
-        ok = "PASS" if min(d_can, d_pll) >= 20.0 else "FAIL"
-        print(f"converter {name}: {d_can:.1f} mm from the VCO can, {d_pll:.1f} mm from the PLL parts (>= 20 mm): {ok}")
+    pll = [p["ref"] for p in design.PARTS if p["stage"].startswith("01") and p["ref"] in fps]
+    for ic, ind in (("U2", "L603"), ("U9", "L601")):
+        bi, bl = box(ic), box(ind)
+        dx, dy = (bl[0] + bl[2] - bi[0] - bi[2]) / 2, (bl[1] + bl[3] - bi[1] - bi[3]) / 2
+        side = ("east" if dx > 0 else "west") if abs(dx) > abs(dy) else ("south" if dy > 0 else "north")
+        print(f"converter {ic}: inductor {ind} on the {side} side of the IC; {ind} {gap(bl, pl.CAN):.1f} mm from the "
+              f"VCO can, {min(gap(bl, box(q)) for q in pll):.1f} mm from the PLL; {ic} {gap(bi, pl.CAN):.1f} / "
+              f"{min(gap(bi, box(q)) for q in pll):.1f} mm")
 
 
 def track_ends():

@@ -19,35 +19,38 @@ result, what is left) in the same commit as its work, and deletes it when the ta
 5. **Mesh refinement stops at its unknowns cap** before its two-pass criterion (remaining error 0.8–1.3 tolerances at 3.3–3.6 M unknowns; the
    port-level goals of `field.py` behave the same, 0.95 at 3.34 M). Resolve before acceptance.
 6. **Front-end KiCad layout: RF chain on one side, PLL and converter/bias reach the MCU without crossing it** (branch `frontend-layout`, worktree
-   /home/ubuntu/tx915_frontend, `src/pcb/`). State fe58b0c: 52.0 × 53.0 mm, rigid routed units (`units.py`, internal routing kept under rotation
-   and translation, 46 nets checked), J1 inside the PA block, 32 open connections, DRC/ERC/parity 0. Owner (19 December 2026), on the picture of
-   the open connections (`src/pcb/floorplan_owner.webp`, his sketch over it): "the floorplan fails: the big 8 V and PLL blocks against the MCU are
-   crossing the RF chain; do the floorplan with the RF all on one side, to give way for the PLL and the converter/bias to reach the MCU". His
-   sketch: the RF chain down the left side (VCO with its can at the top left, then the mixer and the IF/SAW filter, the PA block with J1 at the
-   bottom left), the PLL in the bottom middle next to it, the 8.6 V converter (U9 and its chain) at the bottom right, the MCU and the +3.3 V
-   converter at the top; the MCU's lines to the PLL, the converter, the bias DACs and the sense lines then run down the middle and right without
-   crossing the RF path. Do: re-floorplan with the rigid units (rotate and move as needed, keep their internal routing), keep the RF path short and
-   continuous along the left (LO from the can to the mixer, mixer to the SAWs to the PA block input; the PLL tap from the LO line to the PLL),
-   then route the links between units and the bottom band; bridges 1206 or 0603/0805 where a crossing remains (stocked, parts-log row, screenshot,
-   `src/CLAUDE.md` rule 11); L2 without tracks; dangling items are errors; DRC 0, ERC 0, parity 0. Board size: as small as this allows, report it.
-   Plan from the last run (frontend-layout 727c7d7, board not yet changed; README "Open connections" and this item are the record): the left
-   column needs about 58–59 mm (can 26.8, C218 vertical 4.6, mixer 8.7, SAWs 2.5, PA block 15.2), so the board grows to about 52 × 59.5 mm,
-   accepted ("as small as this allows"). Rigid units with `units.py`: VCO quarter turn clockwise, (x, y) → (22.0 − y, x − 9.6), can at x 1.0–16.0,
-   y 1.0–27.8; mixer + IF chain translated (−35.66, +1.9), MX1 at (7.34, 36.1), the IF chain running east (U10 about (21.8, 37.5)); MCU and U2 stay.
-   LO: L204 pad 2 (4.8, 25.8) straight down to C218 at (4.8, 30.0) rotated 270, on to MX1 pin 10; tap R213 at about (6.6, 31.9). SAWs both rotated
-   180 under the mixer, FL1 (11.5, 42.6), FL2 (7.5, 42.6): MX1 pin 5 → FL1 → FL2 → PA input. PA block quarter turn clockwise, centre (8.0, 51.8);
-   its placeholder pads: RF in on the top edge toward the SAWs, the DC pads and V_PA on the right edge, J1 inside. U9 and its chain at the bottom
-   right with J3 and the cell divider beside it (no cell lane). RJ1, RJ3, RJ5, the edge lanes and the channel keep-out lose their purpose: remove
-   them (rule 9). VTUNE: keep it short and guarded, as in the first layout (about 20 mm, inside the can's boundary at the can end): place the PLL
-   unit in the middle column against the can's east side and turn it so its VTUNE and RF_FB pins face the can and its digital pins face the MCU;
-   if the can's turn puts the varactor feed R204 on the far side, report the VTUNE length of each can orientation and take the shorter; the
-   tank's 3 mm keep-clear stays. Every MCU line (PLL, converter, bias DACs, sense) comes down the middle and right.
-   Converter spacing (owner, 19 December 2026: "mirror the 8.6 V layout if you don't like that inductor; the final 8.6 V trace is well filtered"):
-   no fixed distance; U9's layout may be mirrored so its inductor and SW nodes face away from the PLL and VCO, and only the filtered V_PA runs
-   toward them (PRD 06 §5, PRD 01 §3); report the inductor's distance to the PLL and the can. Post first the placement
-   picture with the open connections as black straight lines from pad to pad (as `/tmp/.../fe_open.png` was drawn: DRC unconnected items resolved
-   to their pads or track ends, board coordinates, no crop offset), then the routed result the same way; commit on the branch; update this item.
-
+   /home/ubuntu/tx915_frontend, `src/pcb/`). Owner (19 December 2026), on the picture of the open connections (`src/pcb/floorplan_owner.webp`,
+   his sketch over it): "the floorplan fails: the big 8 V and PLL blocks against the MCU are crossing the RF chain; do the floorplan with the RF
+   all on one side, to give way for the PLL and the converter/bias to reach the MCU". His sketch: the RF chain down the left side (VCO with its
+   can at the top left, then the mixer and the IF/SAW filter, the PA block with J1 at the bottom left), the PLL in the bottom middle next to
+   it, the 8.6 V converter (U9 and its chain) at the bottom right, the MCU and the +3.3 V converter at the top. Do: re-floorplan with the rigid
+   units (keep their internal routing), keep the RF path short and continuous along the left, route the links between units and the bottom
+   band; bridges 1206 or 0603/0805 where a crossing remains (stocked, parts-log row, screenshot, `src/CLAUDE.md` rule 11); L2 without tracks;
+   dangling items are errors; DRC 0, ERC 0, parity 0; board as small as this allows, reported. Converter spacing (owner, 19 December 2026):
+   no fixed distance; each converter's inductor and SW nodes face away from the PLL and VCO, only the filtered output runs toward them
+   (PRD 06 §5, PRD 01 §3); report the inductor's distance to the PLL and the can. Post the placement picture with the open connections as
+   black straight lines from pad to pad, then the routed result the same way.
+   State (frontend-layout, this commit; README is the record): re-floorplan built, **52.0 × 59.8 mm**, 23 open connections, DRC 0 errors,
+   ERC 0, parity 0. Left column: can turned a quarter clockwise, outline (0.6, 1.3)-(17.0, 28.1) (widened to enclose the VCO unit's
+   +2V8_VCO copper, which ran 0.9 mm outside the planned can); LO straight down through C218 (now 0402: no crossing in its gap) into MX1
+   pin 10, LO line 7.5 mm; mixer + IF chain east; SAWs under the mixer; PA block turned (centre (8.0, 52.1), DC pads and V_PA on its east
+   edge, north to south +3.3 V, DRV_TRIM, VG_FINAL, V_PA). PLL below the MCU, east of the IF chain (box (24.6, 28.1)-(38.1, 45.5)), 4 mm
+   below the MCU for the channel of the MCU lines. U9 bottom right, L601 on its east side: 8.8 mm from the PLL, 34.6 mm from the can (U2's
+   L603 19.6 / 28.9 mm). RJ3, RJ5, the edge lanes, the channel keep-out and the 20 mm pass/fail removed; MCU pins reassigned (README).
+   Pictures posted: `src/pcb/pictures/open_placement.png`, `open_routed.png`.
+   VTUNE: only the clockwise turn puts the LO exit at the mixer end; it puts R204 at the can's north-west corner (far side), and the PLL does
+   not fit against the can's east side (MCU unit to x 21.2 down to y 22.9, IF chain to x 23.3 below y 32). VTUNE drawn from R108 between
+   RJ1's pads, up outside the can's east wall, along the top edge into R204: 57.7 mm. Anticlockwise turn: VTUNE about 5 mm but the LO exit at
+   the can's top, LO line about 40 mm down past the can, crossing VTUNE: not built. Owner to decide: accept 57.7 mm, or VTUNE about 23 mm with
+   the PLL between the can and the MCU (MCU and U2 about 9 mm east, U2 below J3 on the right: not the sketch).
+   Crossings found (topology, not the router): VTUNE and RF_FB tie the PLL to the RF column, so the can and the IF/PLL/PA side get +3.3 V from
+   U2 only across them: +3.3 V lane along the top edge above J5 and down beside the can into RJ1 (over VTUNE and RF_FB) and RJ2 (over RF_FB),
+   RC1206JR-070RL (stock-checked; BOM and parts-log rows updated). Still open (README "Open connections"): (a) VRM lines on MCU pins 29-31 are
+   trapped by the MCU unit's U5/C621/C622/R608 and the lane; VRM_PG routes 98 mm round the MCU and blocks the channel for the PLL lines,
+   REF_MCU, DACs and sense lines; (b) REF_MCU (PH0 only) forces PLL_CLK to cross it; (c) STREAM (PA7 only) crosses the two DAC lines (PA4/PA5);
+   (d) +5V0_VP to R102 crosses the MCU-PLL lines; (e) U14's +3.3 V crosses DRV_TRIM/VG_FINAL; (f) +3V3_VCO cannot reach U3 pin 1 inside the
+   VCO unit's +2V8_VCO copper. Next: a way out for the VRM lines (left/bottom pins cost about five crossings; or U5, C621, C622, R608 out of
+   the MCU unit and moved), bridges for (b)-(e), (f) from inside the can, then route to 0 open.
 ## Decisions (owner)
 
 7. **SYS-5** in PRD 00 reads ≤ −69 dBc for 2f–7f; the design mask is 2f −40, 3f–6f −70, 7f −55 dBc. Rewrite SYS-5 to the mask?

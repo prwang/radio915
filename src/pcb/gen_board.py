@@ -184,7 +184,7 @@ def build(stage="all"):
         print("courtyard overlaps:", " ".join(f"{a}/{c}" for a, c in ov))
     if stage != "place":
         import routing
-        routing.run(b, nets, fps, fill=(stage != "nofill"))
+        routing.run(b, nets, fps, fill=(stage != "nofill"), route=(stage != "units"))
     pcbnew.SaveBoard(PCB, b)
     print("board written:", PCB)
 

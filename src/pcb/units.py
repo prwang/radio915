@@ -15,13 +15,14 @@ STAGE = {p["ref"]: p["stage"][:2] for p in design.PARTS}
 
 # unit: (parts, (a, b, c, d, e, f, turn)) with new x = a*x + b*y + c, new y = d*x + e*y + f, orientation + turn
 UNITS = {
-    # VCO can, a quarter turn clockwise into the left column, tank at the top
-    "02 VCO": ([r for r in STAGE if STAGE[r] == "02" and r not in ("C218", "R213", "RJ1")],
-               (0, -1, 23.0, 1, 0, -8.7, -90)),
-    # PLL, loop filter and reference, a quarter turn anticlockwise below the LO line
-    "01 PLL": ([r for r in STAGE if STAGE[r] == "01"], (0, 1, -18.0, -1, 0, 68.8, 90)),
-    # mixer and IF modulator
-    "03 IF": (["MX1", "C11", "L11", "C10", "L10", "U10"], (1, 0, -22.24, 0, 1, -0.15, 0)),
+    # VCO can, a quarter turn clockwise into the top of the left column: tank at the top, the LO stage at the bottom
+    "02 VCO": ([r for r in STAGE if STAGE[r] == "02" and r not in ("C218", "R213")],
+               (0, -1, 21.5, 1, 0, -9.3, -90)),
+    # PLL, loop filter and reference, a quarter turn anticlockwise: loop filter (VTUNE) and RF input on the west, the
+    # digital pins east, below the MCU and east of the IF chain
+    "01 PLL": ([r for r in STAGE if STAGE[r] == "01"], (0, 1, 4.72, -1, 0, 63.32, 90)),
+    # mixer and IF modulator: the mixer under the LO drop, the IF chain running east
+    "03 IF": (["MX1", "C11", "L11", "C10", "L10", "U10"], (1, 0, -36.16, 0, 1, 2.2, 0)),
     # MCU with its decoupling, J5 pads and its LDO
     "07 MCU": ([r for r in STAGE if STAGE[r] == "07"] + ["U5", "C621", "C622", "R608"], (1, 0, -22.6, 0, 1, 0.2, 0)),
     # +3.3 V RF converter with its filter

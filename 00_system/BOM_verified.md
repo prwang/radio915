@@ -33,7 +33,7 @@ Rule (00 §4.3): a part is named here only if its page, opened in a live browser
 | C4 (stage 02) | Murata GJM1555C1HR20WB01D | 0.2 pF ±0.05 pF C0G 0402, VCO tank trim (nominal) | findchips.com (headless) | Newark 40,000 and 19,476; Avnet 300,000; **lifecycle not shown** | `findchips_GJM1555C1HR20WB01D.png` |
 | J1 | Hirose U.FL-R-SMT-1(10) | Antenna connector (U.FL), board edge after the PA block | findchips.com (headless) | Newark 12,500 and 117,462; Sager 37,500; **lifecycle not shown** | `findchips_U.FL-R-SMT-1_10_.png` |
 | R105 | Yageo RC0603JR-070RL | 0 ohm 0603 in REF_MCU; its pad gap carries +2V8_SYN | findchips.com (headless) | Avnet 990,000; **lifecycle not shown** | `findchips_RC0603JR-070RL.png` |
-| RJ1, RJ3, RJ5 | Yageo RC1206JR-070RL (×3) | 0 ohm 1206 crossing jumpers of the narrow layout: RJ1 in the LO line (MCU-PLL lines), RJ3 in +5V0 VP (over the SAW line), RJ5 in the sense-amp supply (over the cell line) | findchips.com (headless), 19 Dec 19:51 UTC | Newark 122,115; Avnet 90,000; TME 66,285; **lifecycle not shown** | `findchips_RC1206JR-070RL.png` |
+| RJ1, RJ2 | Yageo RC1206JR-070RL (×2) | 0 ohm 1206 crossing jumpers below the VCO can: RJ1 in +3.3 V RF (VTUNE and RF_FB pass between its pads), RJ2 in the VCO's +3.3 V feed (RF_FB between its pads) | findchips.com (headless), 19 Dec 19:51 UTC | Newark 122,115; Avnet 90,000; TME 66,285; **lifecycle not shown** | `findchips_RC1206JR-070RL.png` |
 | LF, L2, L3, T1 | printed on layer 1 | Inductors of the output network (PRD 05 §4.3) | — | no part | — |
 | L_D | printed on layer 1 | Driver bias feed and shunt arm of the input network (PRD 05 §4.1) | — | no part | — |
 | L1 | printed on layer 1 | VCO tank loop (PRD 02 §2) | — | no part | — |

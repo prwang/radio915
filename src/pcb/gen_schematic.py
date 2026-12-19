@@ -177,9 +177,9 @@ def schematic():
         fh.write(body)
 
 
-RF_NETS = ["LO_M", "LO_OUT", "LO_MX", "RF_MIX", "SAW_MID", "SAW_OUT", "ANT", "RF_FB"]
-PWR_NETS = ["V_CELL", "V_PA_RAW", "V_PA_F", "V_PA", "VRM_L1", "VRM_L2", "BUCK_L1", "BUCK_L2", "+3V3_BUCK", "+3V3_RF", "+3V3_CSA", "SMPS_LX",
-            "VDD11", "+2V8_VCO", "+2V8_SYN", "+2V8_DIG", "+5V0_VP", "+5V0_VPB", "VP_PLL"]
+RF_NETS = ["LO_M", "LO_OUT", "RF_MIX", "SAW_MID", "SAW_OUT", "ANT", "RF_FB"]
+PWR_NETS = ["V_CELL", "V_PA_RAW", "V_PA_F", "V_PA", "VRM_L1", "VRM_L2", "BUCK_L1", "BUCK_L2", "+3V3_BUCK", "+3V3_RF", "+3V3_IF", "+3V3_VCO", "SMPS_LX",
+            "VDD11", "+2V8_VCO", "+2V8_SYN", "+2V8_DIG", "+5V0_VP", "VP_PLL"]
 
 
 def netclass(name, width, clearance=0.1524, prio=0):
