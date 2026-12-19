@@ -9,7 +9,7 @@ Rule (00 §4.3): a part is named here only if its page, opened in a live browser
 | Q1, Q2a–c | Mini-Circuits SAV-541+ (×4) | VCO, cascode, LO stage | DigiKey product page | Active; 7,569 in stock | 03 |
 | U9 | TI TPS63070RNMR | V_PA converter for the final (forced PWM) | DigiKey product page | Active; 39,870 in stock | 04 |
 | U2 | TI TPS63070RNMR | +3.3 V RF converter (power save); the same part as U9 | DigiKey product page (the U9 check) | Active; 39,870 in stock | 04 |
-| R1, R2 (U9 feedback) | Vishay TNPW0603100KBEEA, TNPW060310K2BEEA | 100 kΩ and 10.2 kΩ, 0.1 % thin film 0603: V_PA = 8.643 V | Newark, TME (stock check of 19 December 2026, `parts_live_check.md`) | TNPW0603100KBEEA: Newark 27,121 and 2,561; TNPW060310K2BEEA: Newark 6,454; TME 170,000 | — |
+| R1, R2 (U9 feedback) | Vishay TNPW0603100KBEEA, TNPW060310K2BEEA | 100 kΩ and 10.2 kΩ, 0.1 % thin film 0603: V_PA = 8.643 V | Newark, TME (stock check of 19 December 2026, `parts_live_check.md`) | TNPW0603100KBEEA: Newark 27,121, TME 170,000; TNPW060310K2BEEA: Newark 2,561 and 6,454 (screenshots `findchips_TNPW0603100KBEEA.png`, `findchips_TNPW060310K2BEEA.png`) | — |
 | R1_RF, R2_RF (U2 feedback) | Panasonic ERJ-2RKF3163X, ERJ-2RKF1003X | 316 kΩ and 100 kΩ, 1 % 0402: +3.3 V RF = 3.328 V | findchips.com search | ERJ-2RKF3163X: Newark 41,655 (and 10,000), Avnet 10,000; ERJ-2RKF1003X: Avnet 280,000, Newark 390,610 and 1,470,000 | — |
 | U1 | Analog Devices ADF4106BRUZ | PLL | DigiKey product page | Active; **448 in stock, lead time 52 weeks** | 05 |
 | FL1, FL2 | RFMi SF2098H (×2) | Two SAWs in series, 902–928 MHz | Mouser, In Stock + Active filters | 52,747 in stock | 06 |
