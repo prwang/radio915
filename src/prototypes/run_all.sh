@@ -1,11 +1,12 @@
 #!/bin/sh
 # Re-run every prototype and refresh results/. Each program runs under the 45 s hard limit of src/CLAUDE.md.
-# Order matters. The output network first (it writes |Z(3f)| and its loss), then the drive of the final; the digital IF modulator (filter,
-# patterns, ring, chain), which reads the drive and writes the driver's input from the SAWs; the budget, which reads the drive and the chain;
-# the input stage, which reads the drive and the budget; the tuning ranges and the end-to-end run, which read the result files of the network
-# and of its field solution; the VCO tank before the PLL loop filter, which reads its Kvco range. The network's efficiency floor and the
-# driver's input are those that efficiency_budget.py and digital_if_chain.py wrote on their last run (results/efficiency_budget.json,
-# results/digital_if_chain.json); the floor moves with the drive by hundredths of a point.
+# Order matters. The output network first (it chooses the network, the driver's current and the LO level at the mixer, and writes |Z(3f)| and
+# its loss), then the drive of the final; the digital IF modulator (filter, patterns, ring, chain): the ring's table against the LO level, and the
+# chain at the network's LO level, which writes the driver's input against the LO level and checks the masks; the budget, which reads the drive,
+# the chain and the network's driver current and LO level; the input stage, which reads the drive and the budget; the tuning ranges and the
+# end-to-end run, which read the result files of the network and of its field solution; the VCO tank before the PLL loop filter, which reads its
+# Kvco range. The network reads the driver's input table and the budget's break-even (information) as digital_if_chain.py and
+# efficiency_budget.py wrote them on their last run (results/digital_if_chain.json, results/efficiency_budget.json).
 set -e
 cd "$(dirname "$0")"
 mkdir -p results
