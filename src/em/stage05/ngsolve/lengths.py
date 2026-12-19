@@ -73,7 +73,10 @@ def velocities(m, lay, info):
         beyond = 1 - (ramp(y, far + w / 2 + 0.03, info["y1"]) if k == "LF" else ramp(-y, -far + w / 2 + 0.03, -info["y0"]))
         xl, xr = min(xs) - w / 2 - 0.03, max(xs) + w / 2 + 0.03
         fan = 0.4 + np.maximum(0, u - length)                           # 0.4 mm beside the loop (L2 to L3 0.53 mm); wider beyond it, where the board is empty
-        win = ramp(x, xl - fan, xl) * (1 - ramp(x, xr, xr + fan))
+        start = xl - fan
+        if k == "LF":                                                   # the V_PA feed rises 0.43 mm left of LF to its top: the window stops 0.03 mm short of it
+            start = np.maximum(start, s["V_PA feed"].bounds[0] + net.VPA_W + 0.03)
+        win = ramp(x, start, xl) * (1 - ramp(x, xr, xr + fan))
         field[h] = (1, sg * ramp(u, w / 2 + 0.03, length - w / 2 - 0.03) * beyond * win * up)
     for nm, n in list(NAMES.items())[:5]:
         if n == "T1":

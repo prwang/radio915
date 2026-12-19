@@ -25,16 +25,23 @@ Model (JAX, double precision; gradients and Jacobians by automatic differentiati
             output_network_printed.py, not vendor data). 0402 resistor: ideal.
 Optimiser: SLSQP from the start point below, narrow bounds, minimise the network loss averaged over 902/915/928 MHz with the reflection
 at the GRF2013 output <= GAMMA_MAX at the three frequencies (nominal values, src/CLAUDE.md rule 4). Capacitors continuous first, then
-fixed to E24 one at a time, nearest first, everything else re-optimised.
+fixed to E24 one at a time, nearest first, everything else re-optimised. In B the placement is part of the same optimisation: the position
+of the GRF2013, the two bars of L_D (its height follows from its length), the offsets of C_IN and R_EN are continuous variables; the gaps
+between the parts that can approach each other are conditions, and so is the outline of both stages together (input stage and the
+stage-05 network as drawn by output_network_printed.py) <= 14.9 x 14.9 mm (15 x 15 mm, the owner's, 19 December 2026). The objective
+adds 0.002 dB per mm of outline width + height, so that the free placement packs.
 
 Start point B (derived 18 December 2026 in INPUT_STAGE.md section 3): closed-form L-section from 50 ohm to R_eq = 8.06 ohm with the gate's
 -j19.8 ohm as the series arm: shunt X = 50/Q = 21.8 ohm (3.8 nH), series reactance -R_eq Q + 19.8 = +1.4 ohm, taken by a 0.55 mm gate trace
-and a 68 pF block with its ESL; bypass 39 pF (series-resonant with ESL + vias at 915 MHz).
+and a 68 pF block with its ESL; bypass 39 pF (series-resonant with ESL + vias at 915 MHz). Placement start (set by hand on 19 December 2026 for
+the arrangement of the layout section): RF_OUT land at x -1.70, L_D bars 1.0 and 1.2 mm, C_IN 0.10 mm left of RF_IN and 0.25 mm below it,
+R_EN under VENABLE 0.25 mm below it.
 Start point A: PRD 05 section 4.1 (8.2 pF, 6.7 nH printed as an 11 mm, 0.3 mm trace).
 
 Reports: loss, bandwidth, sensitivity to C_ISS (x1.2, datasheet maximum) and to R_G (+-30 %, assumed: no datasheet spread), stability of the
 GRF2013 (its measured 3.3 V S-parameters, data/grf2013_spars_3v3.json) with each network as its load 10 MHz-10 GHz, harmonic transfer to the
-gate, the layout of B beside the stage-05 network (clearance 6 mil, picture results/input_stage_layout.png), drive and driver DC power.
+gate, the layout of B with the stage-05 network: both stages in one picture with their outline and the 15 x 15 mm box (clearance 6 mil over
+both, picture results/input_stage_layout.png), the port sheets of a field model (ports_b), drive and driver DC power.
 Ends with RESULT: PASS or RESULT: FAIL (exit code 2).
 
 Run: timeout 45 nice -n 19 ~/opt/ngsolve-venv/bin/python input_stage.py
@@ -163,23 +170,27 @@ def solve_net(m, f, g):
 
 
 # ---------------------------------------------------------------- the two networks
-# B variables: L_D [nH], w_D [mm], l_o [mm] (RF_OUT pad -> node D), l_g [mm] (DC block -> gate bump), w_g [mm], C_BLK [pF], C_BYP [pF]
-NB = ["LD_nH", "wD_mm", "lo_mm", "lg_mm", "wg_mm", "Cblk_pF", "Cbyp_pF"]
-XB0 = [3.8, 0.30, 0.40, 0.55, 0.25, 68.0, 39.0]
-LOB = [2.5, 0.20, 0.30, 0.549, 0.20, 22.0, 33.0]      # l_g >= 0.549 mm: DC block and 470 ohm clear of the die and the source pad (layout below)
-HIB = [5.5, 0.40, 1.00, 1.50, 0.40, 100.0, 68.0]
-W_O = 0.20e-3                                          # RF_OUT trace = height of the GRF2013 land (0.20 mm)
+# B variables. Match: L_D [nH], w_D [mm], l_o [mm] (RF_OUT land -> node D), l_g [mm] (DC block -> gate bump), w_g [mm], C_BLK [pF], C_BYP [pF].
+# Placement [mm] (layout below; the arrangement is the structure choice, these are its continuous dimensions): x_o, x of the GRF2013 RF_OUT land
+# (the GRF2013 turned by 90 degrees below the RF axis, RF_OUT up into node D); a_D, the bottom bar of L_D along the axis; e_D, its top bar;
+# C_IN and R_EN: x offset from their GRF2013 pin and the length of the trace from the pin.
+NB = ["LD_nH", "wD_mm", "lo_mm", "lg_mm", "wg_mm", "Cblk_pF", "Cbyp_pF", "xo_mm", "aD_mm", "eD_mm", "cin_dx_mm", "cin_gap_mm", "en_dx_mm", "en_gap_mm"]
+XB0 = [3.8, 0.30, 0.40, 0.55, 0.25, 68.0, 39.0, -1.70, 1.00, 1.20, -0.10, 0.25, 0.0, 0.25]
+LOB = [2.5, 0.20, 0.30, 0.549, 0.20, 22.0, 33.0, -1.90, 0.40, 0.80, -0.20, 0.16, -0.20, 0.16]   # l_g >= 0.549 mm: DC block and 470 ohm clear of the die and the source pad
+HIB = [5.5, 0.40, 1.00, 1.50, 0.40, 100.0, 68.0, -1.55, 2.50, 2.50, 0.20, 0.60, 0.20, 0.60]
+W_O = 0.20e-3                                          # RF_OUT trace = width of the GRF2013 land (0.20 mm)
 C_DEC_PF = 100e3                                       # 100 nF decoupling on the +3.0 V RF island, beside C_BYP
-P_MAX = 2.8                                            # [mm] side of L_D at most: the loop stays inside the depth of the R_BIAS / VG_FINAL column
-LEAD_C = 0.45                                          # [mm] cold lead of L_D from its left side to the +3.0 V RF island
-Y_TOP = 0.75                                           # [mm] top edge of the cold lead below the RF axis (clear of the GRF2013 lands and C_IN)
+LEAD_C = 0.45                                          # [mm] cold lead of L_D from its top bar up into the +3.0 V RF island
+OPEN_MIN = 0.70                                        # [mm] least clear opening between the two bars of L_D (as for the stage-05 loops)
+OUTLINE, OUTLINE_DESIGN = 15.0, 14.9                   # both stages together inside 15 x 15 mm (owner, 19 December 2026); the optimiser holds 14.9
+EPS_OUTLINE = 0.002                                    # [dB per mm] weight of the outline (width + height) in the objective: packs the free placement
 
 
-def ld_side_mm(l_nh, w_mm, cal):
-    """Side of the square part of L_D [mm] for inductance l_nh and width w_mm: the drawn path (ld_path) is 3 p - (Y_TOP + w/2) + LEAD_C long."""
+def ld_height(l_nh, w_mm, a_mm, e_mm, cal):
+    """Height of L_D [mm] (axis to the centre line of its top bar) for inductance l_nh, width w_mm and bars a_mm, e_mm: the drawn path
+    (ld_path) is a + p + e + LEAD_C long."""
     lp = per_length(w_mm * 1e-3)[0]
-    length = l_nh * 1e-9 / (cal[0] * lp) * 1e3
-    return (length + Y_TOP + w_mm / 2 - LEAD_C) / 3
+    return l_nh * 1e-9 / (cal[0] * lp) * 1e3 - a_mm - e_mm - LEAD_C
 
 
 def cold_end(c_pf, f):
@@ -236,16 +247,19 @@ def band(netf, x, cal):
 
 def loss_fn(netf):
     def fn(x, cal):
-        return -jnp.mean(jnp.array([10 * jnp.log10(o[2]) for o in band(netf, x, cal)]))
+        loss = -jnp.mean(jnp.array([10 * jnp.log10(o[2]) for o in band(netf, x, cal)]))
+        if netf is net_b:
+            loss = loss + EPS_OUTLINE * jnp.sum(outline_wh(x, cal)[:2])
+        return loss
     return fn
 
 
 def cons_fn(netf):
     def fn(x, cal):
-        c = [GAMMA_MAX ** 2 - jnp.abs(o[0]) ** 2 for o in band(netf, x, cal)]
+        c = jnp.array([GAMMA_MAX ** 2 - jnp.abs(o[0]) ** 2 for o in band(netf, x, cal)])
         if netf is net_b:
-            c.append((P_MAX - ld_side_mm(x[0], x[1], cal)) / P_MAX)
-        return jnp.array(c)
+            c = jnp.concatenate([c, layout_margins(x, cal) / 10])
+        return c
     return fn
 
 
@@ -306,23 +320,22 @@ def field_cache():
     return json.load(open(CACHE)) if os.path.exists(CACHE) else {}
 
 
-def ld_path(p, w, xd=0.0):
-    """Centre line [m] of L_D: from the RF axis at node D down the right side, across the bottom, up the left side to Y_TOP below the
-    axis, then the cold lead left to the +3.0 V RF island. p = side of the square part [m]."""
-    y_top = -(Y_TOP * 1e-3 + w / 2)
-    return [(xd, 0.0), (xd, -p), (xd - p, -p), (xd - p, y_top), (xd - p - LEAD_C * 1e-3, y_top)]
+def ld_path(p, a, e, lead, xs=0.0):
+    """Centre line of L_D (all in one unit): from node D at xs left along the RF axis by a (bottom bar), up the left side by p, right by e
+    (top bar), then the cold lead up into the +3.0 V RF island. Open on the right: a C above the axis."""
+    return [(xs, 0.0), (xs - a, 0.0), (xs - a, p), (xs - a + e, p), (xs - a + e, p + lead)]
 
 
-def solve_ld(l_nh, w_mm):
-    key = f"LD {l_nh:.4f} {w_mm:.4f} top {Y_TOP} lead {LEAD_C}"
+def solve_ld(l_nh, w_mm, a_mm, e_mm):
+    key = f"LD C {l_nh:.4f} {w_mm:.4f} {a_mm:.3f} {e_mm:.3f} lead {LEAD_C}"
     c = field_cache()
     if key in c:
         return c[key]
     w = w_mm * 1e-3
-    r = mi.solve_size(lambda p: (ld_path(p, w), w), l_nh * 1e-9, 0.5e-3, 4e-3)
+    r = mi.solve_size(lambda p: (ld_path(p, a_mm * 1e-3, e_mm * 1e-3, LEAD_C * 1e-3), w), l_nh * 1e-9, 0.3e-3, 9e-3)
     if r is None:
-        sys.exit(f"L_D of {l_nh:.2f} nH cannot be drawn with a {w_mm:.3f} mm trace")
-    out = dict(p=float(r["p"]), L=float(r["L"]), R=float(r["R"]), Q=float(r["Q"]), C=float(r["C"]), length=float(r["length"]))
+        sys.exit(f"L_D of {l_nh:.2f} nH cannot be drawn with a {w_mm:.3f} mm trace and bars {a_mm:.3f}, {e_mm:.3f} mm")
+    out = dict(p=float(r["p"]), L=float(r["L"]), R=float(r["R"]), Q=float(r["Q"]), C=float(r["C"]), length=float(r["length"]), a=a_mm, e=e_mm)
     c[key] = out
     json.dump(c, open(CACHE, "w"))
     return out
@@ -348,19 +361,70 @@ def cal_of(sol, w):
     return [sol["L"] / (lp * sol["length"]), sol["R"] / (rp_smooth * sol["length"]), sol["C"] / (cp * sol["length"])]
 
 
-# ---------------------------------------------------------------- layout of B beside the stage-05 network (mm; die at the origin)
+# ---------------------------------------------------------------- layout of B with the stage-05 network (mm; die at the origin)
+# Arrangement (the structure choice; every dimension in it is continuous): the gate trace, C_BLK and R_BIAS on the RF axis at the gate as
+# before. The GRF2013 turned by 90 degrees below the axis: RF_OUT (pin 4) on top, a vertical RF_OUT trace up into the C_BLK land (node D);
+# RF_IN (pin 3) and VENABLE (pin 1) at its bottom, C_IN and R_EN hanging below them, the SAW arriving from below. L_D above the axis: a C
+# from node D left along the axis, up, right, its cold lead up into the +3.0 V RF island; C_BYP, C_DEC and their ground land above the
+# island, the +3.0 V RF feed leaving to the left. This keeps the input stage within 3.6 mm of the gate on -x; the stage-05 V_PA feed rises
+# beside the LF loop (output_network_printed.vpa_feed) so that the space above the axis is free for L_D.
 MIN = 0.1524
+MIN_D = MIN + 0.002                # clearance the optimiser holds (the drawing rounds the bars of L_D to 0.001 mm)
 BODY_GAP = 0.20
 B45 = 0.45 / math.sqrt(2)
 DIE = Polygon([(0.636, 0), (0, 0.636), (-0.636, 0), (0, -0.636)])
 X_RB = -1.115                      # centre of the 470 ohm: its body 0.165 mm clear of the -y source pad (x >= -0.7)
+GEO = {}                           # stage-05 outline and the left edge of its V_PA feed riser, set by stage05_reference()
 
 
-def build_b(v, side_mm):
-    """Shapes of the input stage: name -> (polygon, net). Nets that may touch are listed in TOUCH."""
-    s = {}
-    x_cr = -B45 - v["lg_mm"]                       # right end of the DC block body
-    x_cl = x_cr - 1.0
+def place(x, a_mm, e_mm, p_mm):
+    """Positions of the placement rules for the values x, L_D bars a_mm, e_mm and height p_mm (numbers or JAX values)."""
+    wd, lo, lg, xo, cdx, cgap, edx, egap = x[1], x[2], x[3], x[7], x[10], x[11], x[12], x[13]
+    x_cl = -B45 - lg - 1.0                          # left end of the DC block body
+    xs = x_cl - 0.05 - MIN - wd / 2                 # L_D leaves node D 6 mil before the C_BLK land (clear of the C_BLK body)
+    xl, xe = xs - a_mm, xs - a_mm + e_mm           # left side, end of the top bar
+    yu = -1.25 - lo                                 # GRF2013 centre: RF_OUT land top edge lo below the C_BLK land (y -0.30)
+    ypb = yu - 0.95                                 # bottom edge of its bottom lands
+    return dict(x_cl=x_cl, xs=xs, xl=xl, xe=xe, xr=xe + wd / 2, yi=p_mm + LEAD_C, p=p_mm, xo=xo, xu=xo - 0.5, yu=yu, ypb=ypb,
+                xc=xo + cdx, yt=ypb - cgap, xen=xo - 1.0 + edx, ye=ypb - egap, wd=wd)
+
+
+def edges(q):
+    """Left, bottom, top edge of the input stage (copper, without the feeds that leave it) from place()."""
+    left = [q["xr"] - 1.80, q["xl"] - q["wd"] / 2, q["xo"] - 1.10, q["xc"] - 0.30, q["xen"] - 0.30]
+    return left, [q["yt"] - 1.30, q["ye"] - 1.50], [q["yi"] + 2.00]
+
+
+def outline_wh(x, cal):
+    """Width and height of both stages together [mm] (stage 05 as output_network_printed.stage_box counts it)."""
+    q = place(x, x[8], x[9], ld_height(x[0], x[1], x[8], x[9], cal))
+    left, bottom, top = edges(q)
+    g = GEO["box"]
+    lft = jnp.min(jnp.stack(left + [g[0]]))
+    return jnp.stack([g[2] - lft, jnp.max(jnp.stack(top + [g[3]])) - jnp.min(jnp.stack(bottom + [g[1]]))])
+
+
+def layout_margins(x, cal):
+    """Placement conditions [mm], >= 0 when met: the gaps of the parts that can approach each other, the opening of L_D, the outline."""
+    q = place(x, x[8], x[9], ld_height(x[0], x[1], x[8], x[9], cal))
+    return jnp.stack([(X_RB - 0.25 - MIN_D) - (q["xu"] + 0.75),              # GRF2013 body (1.5 x 1.5 mm) clear of the R_BIAS lands
+                      (q["xo"] - 0.10) - (q["x_cl"] - 0.05),                  # RF_OUT trace inside the C_BLK land
+                      (q["x_cl"] + 0.35) - (q["xo"] + 0.10),
+                      (X_RB - 0.10 - MIN_D) - (q["xc"] + 0.30),               # C_IN column clear of the VG_FINAL feed going down
+                      (q["xc"] - 0.30) - (q["xen"] + 0.30) - MIN_D,           # C_IN beside R_EN
+                      (GEO["xv"] - MIN_D) - q["xr"],                          # top bar, cold lead and island left of the stage-05 V_PA riser
+                      q["p"] - q["wd"] - OPEN_MIN] +                          # opening of L_D
+                     list(OUTLINE_DESIGN - outline_wh(x, cal)))
+
+
+def build_b(v, sol):
+    """Shapes of the input stage: name -> (polygon, net), and the centre line of L_D. sol: field solution of L_D (height p [m], bars a, e [mm]).
+    Nets that may touch are listed in TOUCH."""
+    from shapely import affinity
+    x = [v[n] for n in NB]
+    q = place(x, sol["a"], sol["e"], sol["p"] * 1e3)
+    s, wd, x_cl = {}, v["wD_mm"], q["x_cl"]
+    x_cr = x_cl + 1.0
     s["gate trace"] = (box(x_cr - 0.05, -v["wg_mm"] / 2, -B45, v["wg_mm"] / 2), "G")
     s["C_BLK land G"] = (box(x_cr - 0.35, -0.3, x_cr + 0.05, 0.3), "G")
     s["C_BLK land D"] = (box(x_cl - 0.05, -0.3, x_cl + 0.35, 0.3), "D")
@@ -368,66 +432,105 @@ def build_b(v, side_mm):
     s["R_BIAS land G"] = (unary_union([box(X_RB - 0.25, -0.95, X_RB + 0.25, -0.55), box(X_RB - 0.10, -0.6, X_RB + 0.10, 0.0)]), "G")
     s["R_BIAS resistor"] = (box(X_RB - 0.25, -1.75, X_RB + 0.25, -0.75), "R_BIAS")
     s["R_BIAS land VG"] = (box(X_RB - 0.25, -1.95, X_RB + 0.25, -1.55), "VG")
-    xd = x_cl - 0.05 - MIN - v["wD_mm"] / 2        # L_D leaves the RF_OUT trace 6 mil before the C_BLK land (clear of the C_BLK body)
-    xp4 = x_cl - 0.05 - v["lo_mm"]                  # outer edge of the RF_OUT land
-    xp = xp4 - 0.95                                 # GRF2013 centre; its RF row on y = 0
-    yp = 0.5
-    s["RF_OUT trace"] = (box(xp4 - 0.05, -0.1, x_cl - 0.05 + 1e-3, 0.1), "D")
-    s["U8 pin 4 RF_OUT"] = (box(xp + 0.55, yp - 0.6, xp + 0.95, yp - 0.4), "D")
-    s["U8 pin 3 RF_IN"] = (box(xp - 0.95, yp - 0.6, xp - 0.55, yp - 0.4), "IN")
-    s["U8 pin 1 VENABLE"] = (box(xp - 0.95, yp + 0.4, xp - 0.55, yp + 0.6), "EN")
-    s["U8 paddle and pins 2, 5, 6"] = (unary_union([box(xp - 0.3, yp - 0.55, xp + 0.3, yp + 0.55),
-                                                    box(xp - 0.95, yp - 0.1, xp - 0.55, yp + 0.1), box(xp + 0.55, yp - 0.1, xp + 0.95, yp + 0.1),
-                                                    box(xp + 0.55, yp + 0.4, xp + 0.95, yp + 0.6),
-                                                    box(xp - 0.55, yp - 0.05, xp - 0.3, yp + 0.05), box(xp + 0.3, yp - 0.05, xp + 0.55, yp + 0.05),
-                                                    box(xp + 0.3, yp + 0.45, xp + 0.55, yp + 0.55)]), "GND")
-    # input side: RF_IN -> 100 pF DC block (C_IN) -> from the SAW
-    s["RF_IN trace"] = (box(xp - 1.35, -0.1, xp - 0.95 + 1e-3, 0.1), "IN")
-    s["C_IN land U8"] = (box(xp - 1.75, -0.3, xp - 1.35, 0.3), "IN")
-    s["C_IN capacitor"] = (box(xp - 2.35, -0.25, xp - 1.35, 0.25), "C_IN")
-    s["C_IN land SAW"] = (box(xp - 2.65, -0.3, xp - 2.25, 0.3), "SAW")
-    s["from SAW"] = (box(xp - 3.2, -0.25, xp - 2.6, 0.25), "SAW")
-    # VENABLE resistor (series resistor from DRV_TRIM), placed left of pin 1, above C_IN
-    s["R_EN land U8"] = (box(xp - 1.45, yp + 0.32, xp - 0.95 + 1e-3, yp + 0.92), "EN")
-    s["R_EN resistor"] = (box(xp - 2.15, yp + 0.37, xp - 1.15, yp + 0.87), "R_EN")
-    s["R_EN land TRIM"] = (box(xp - 2.45, yp + 0.32, xp - 1.85, yp + 0.92), "TRIM")
-    # L_D and the +3.0 V RF island with its bypass capacitors
-    pts = [(px * 1e3, py * 1e3) for px, py in ld_path(side_mm * 1e-3, v["wD_mm"] * 1e-3, xd * 1e-3)]
-    pts[0] = (pts[0][0], -0.05)
-    wd = v["wD_mm"]
+    s["VG_FINAL feed"] = (box(X_RB - 0.10, -2.6, X_RB + 0.10, -1.9), "VG")
+    # GRF2013 (DFN-6, land pattern of its datasheet) turned by 90 degrees counter-clockwise: pin 4 RF_OUT top right, pin 3 RF_IN bottom right,
+    # pin 1 VENABLE bottom left; pins 2, 5, 6 tied to the paddle
+    u = lambda g: affinity.translate(affinity.rotate(g, 90, origin=(0, 0)), q["xu"], q["yu"])
+    s["U8 pin 4 RF_OUT"] = (u(box(0.55, -0.6, 0.95, -0.4)), "D")
+    s["U8 pin 3 RF_IN"] = (u(box(-0.95, -0.6, -0.55, -0.4)), "IN")
+    s["U8 pin 1 VENABLE"] = (u(box(-0.95, 0.4, -0.55, 0.6)), "EN")
+    s["U8 paddle and pins 2, 5, 6"] = (u(unary_union([box(-0.3, -0.55, 0.3, 0.55), box(-0.95, -0.1, -0.55, 0.1), box(0.55, -0.1, 0.95, 0.1),
+                                                      box(0.55, 0.4, 0.95, 0.6), box(-0.55, -0.05, -0.3, 0.05), box(0.3, -0.05, 0.55, 0.05),
+                                                      box(0.3, 0.45, 0.55, 0.55)])), "GND")
+    xo, ypb = q["xo"], q["ypb"]
+    s["RF_OUT trace"] = (box(xo - 0.10, q["yu"] + 0.90, xo + 0.10, -0.3 + 1e-3), "D")
+    s["node D tap"] = (box(q["xs"], -wd / 2, x_cl - 0.05 + 1e-3, wd / 2), "D")
+    # input side: RF_IN -> 100 pF DC block (C_IN) -> from the SAW, below
+    xc, yt = q["xc"], q["yt"]
+    s["RF_IN trace"] = (box(xo - 0.10, yt - 1e-3, xo + 0.10, ypb + 0.05), "IN")
+    s["C_IN land U8"] = (box(xc - 0.3, yt - 0.4, xc + 0.3, yt), "IN")
+    s["C_IN capacitor"] = (box(xc - 0.25, yt - 1.0, xc + 0.25, yt), "C_IN")
+    s["C_IN land SAW"] = (box(xc - 0.3, yt - 1.3, xc + 0.3, yt - 0.9), "SAW")
+    s["from SAW"] = (box(xc - 0.25, yt - 1.85, xc + 0.25, yt - 1.25), "SAW")
+    # VENABLE resistor (series resistor from DRV_TRIM), below pin 1
+    xen, ye = q["xen"], q["ye"]
+    s["VENABLE trace"] = (box(xo - 1.10, ye - 1e-3, xo - 0.90, ypb + 0.05), "EN")
+    s["R_EN land U8"] = (box(xen - 0.3, ye - 0.5, xen + 0.3, ye), "EN")
+    s["R_EN resistor"] = (box(xen - 0.25, ye - 1.2, xen + 0.25, ye - 0.2), "R_EN")
+    s["R_EN land TRIM"] = (box(xen - 0.3, ye - 1.5, xen + 0.3, ye - 0.9), "TRIM")
+    # L_D and the +3.0 V RF island with its bypass capacitors above it
+    pts = ld_path(q["p"], sol["a"], sol["e"], LEAD_C, q["xs"])
     s["L_D"] = (unary_union([box(min(a[0], b[0]) - wd / 2, min(a[1], b[1]) - wd / 2, max(a[0], b[0]) + wd / 2, max(a[1], b[1]) + wd / 2)
                              for a, b in zip(pts[:-1], pts[1:])]), "LD")
-    xr, yi = pts[-1][0] + 0.05, pts[-1][1]          # right edge of the island = end of the cold lead
-    s["VDD island"] = (box(xr - 0.65, yi - 0.65, xr, yi + 0.20), "VDD")
-    s["C_BYP capacitor"] = (box(xr - 0.60, yi - 1.40, xr - 0.10, yi - 0.40), "C_BYP")
+    xr, yi = q["xr"], q["yi"]                        # right edge of the island = right edge of the cold lead; the lead ends at yi
+    s["VDD island"] = (box(xr - 0.65, yi - 0.20, xr, yi + 0.65), "VDD")
+    s["C_BYP capacitor"] = (box(xr - 0.60, yi + 0.40, xr - 0.10, yi + 1.40), "C_BYP")
     s["+3.0 V RF feed"] = (box(xr - 2.10, yi - 0.10, xr - 0.60, yi + 0.10), "VDD")
-    s["C_DEC land VDD"] = (box(xr - 1.55, yi - 0.65, xr - 0.95, yi + 0.05), "VDD")
-    s["C_DEC capacitor"] = (box(xr - 1.50, yi - 1.40, xr - 1.00, yi - 0.40), "C_DEC")
-    s["bypass ground land"] = (box(xr - 1.80, yi - 2.00, xr - 0.10, yi - 1.10), "GND")
-    s["VG_FINAL feed"] = (box(X_RB - 0.10, -2.6, X_RB + 0.10, -1.9), "VG")
+    s["C_DEC land VDD"] = (box(xr - 1.55, yi - 0.05, xr - 0.95, yi + 0.65), "VDD")
+    s["C_DEC capacitor"] = (box(xr - 1.50, yi + 0.40, xr - 1.00, yi + 1.40), "C_DEC")
+    s["bypass ground land"] = (box(xr - 1.80, yi + 1.10, xr - 0.10, yi + 2.00), "GND")
     return s, pts
 
 
 OUTSIDE = ("from SAW", "+3.0 V RF feed", "VG_FINAL feed")      # feeds that leave the footprint: not counted in its outline
 TOUCH = {frozenset(p) for p in [("D", "C_BLK"), ("G", "C_BLK"), ("G", "R_BIAS"), ("VG", "R_BIAS"), ("D", "LD"), ("VDD", "LD"),
                                  ("VDD", "C_BYP"), ("GND", "C_BYP"), ("VDD", "C_DEC"), ("GND", "C_DEC"), ("IN", "C_IN"), ("SAW", "C_IN"),
-                                 ("EN", "R_EN"), ("TRIM", "R_EN"), ("D", "GND_BODY"), ("IN", "GND_BODY")]}
+                                 ("EN", "R_EN"), ("TRIM", "R_EN")]}
 
 
-def existing_stage05():
-    """Shapes of the stage-05 output network as drawn (output_network_printed.drawn), without its gate trace (replaced here)."""
+def ports_b(s):
+    """Port sheets of a field model of the input stage, from the shapes of build_b: name -> list of (polygon, unit vector from - to +); the
+    centres of its ground vias; the board edge its RF line ends on (none: the SAW and the feeds continue on the board).
+      RF_OUT  GRF2013 pin 4 to its paddle (ground);  gate  gate bump to the two source bumps (one sheet along each die edge, in parallel);
+      C_BLK, C_BYP, C_DEC, C_IN, R_BIAS, R_EN  the gap between the two lands (or land and island) under each part."""
+    import yaml
+    bump = yaml.safe_load(open(os.path.join(HERE, "..", "params", "stage05.yaml")))["bump_pad_mm"]
+    b = lambda n: s[n][0].bounds
+    out = {}
+    p4, pad = b("U8 pin 4 RF_OUT"), b("U8 paddle and pins 2, 5, 6")
+    xu, yu = (pad[0] + pad[2]) / 2, (pad[1] + pad[3]) / 2
+    out["RF_OUT"] = [(box(p4[0], yu + 0.30, p4[2], p4[1]), (0.0, 1.0))]
+    r, qq = bump / math.sqrt(2), 1 / math.sqrt(2)
+    out["gate"] = [(Polygon([(-(B45 - r), 0), (-B45, sy * r), (-r, sy * B45), (0, sy * (B45 - r))]), (-qq, -sy * qq)) for sy in (1, -1)]
+    g, d = b("C_BLK land G"), b("C_BLK land D")
+    out["C_BLK"] = [(box(d[2], -0.25, g[0], 0.25), (-1.0, 0.0))]                  # + at node D
+    isl, gl = b("VDD island"), b("bypass ground land")
+    cb, cd = b("C_BYP capacitor"), b("C_DEC capacitor")
+    out["C_BYP"] = [(box(cb[0], isl[3], cb[2], gl[1]), (0.0, -1.0))]               # + at the island
+    out["C_DEC"] = [(box(cd[0], b("C_DEC land VDD")[3], cd[2], gl[1]), (0.0, -1.0))]
+    rg, rv = b("R_BIAS land G"), b("R_BIAS land VG")
+    out["R_BIAS"] = [(box(rv[0], rv[3], rv[2], rg[1]), (0.0, 1.0))]                 # + at the gate node
+    eu, et = b("R_EN land U8"), b("R_EN land TRIM")
+    out["R_EN"] = [(box(eu[0] + 0.05, et[3], eu[2] - 0.05, eu[1]), (0.0, 1.0))]      # + at VENABLE
+    cu, cs = b("C_IN land U8"), b("C_IN land SAW")
+    out["C_IN"] = [(box(cu[0] + 0.05, cs[3], cu[2] - 0.05, cu[1]), (0.0, 1.0))]      # + at RF_IN
+    vias = [(xu + dx, yu) for dx in (-0.35, 0.0, 0.35)] + [(gl[0] + dx, (gl[1] + gl[3]) / 2) for dx in (0.35, 0.85, 1.35)]
+    return out, vias, None
+
+
+def stage05_reference():
+    """Shapes of the stage-05 output network as drawn (output_network_printed.drawn), without its gate trace (replaced here); sets GEO:
+    its outline (output_network_printed.stage_box) and the left edge of its V_PA feed riser."""
     import output_network_printed as onp
     js = json.load(open("results/output_network_printed.json"))
     side = {k: js["inductors"][k]["side_mm"] for k in ("LF", "L2", "L3")}
     folded = {k: js["inductors"][k]["folded"] for k in ("LF", "L2", "L3")}
     _, (s, touch, paths) = onp.drawn(js["values"], side, folded)
+    GEO.update(box=tuple(onp.stage_box(s)), xv=s["V_PA feed"].bounds[0])
     out = {}
     for n, g in s.items():
         if n == "gate trace":
             continue
         net = "GND" if ("source" in n or "ground land" in n) else "S05:" + n
         out["stage 05 " + n] = (g, net)
-    return out
+    return out, paths, js
+
+
+def combined_box(mine, theirs):
+    """Outline of both stages [x0, y0, x1, y1]: the input stage without its outgoing feeds, the die, and stage 05 as stage_box counts it."""
+    cu = unary_union([g for n, (g, net) in mine.items() if n not in OUTSIDE] + [DIE]).bounds
+    g = GEO["box"]
+    return (min(cu[0], g[0]), min(cu[1], g[1]), max(cu[2], g[2]), max(cu[3], g[3]))
 
 
 def clearances(mine, theirs, ld_pts, wd):
@@ -460,74 +563,97 @@ def clearances(mine, theirs, ld_pts, wd):
     return bad
 
 
-def draw(mine, theirs, ld_pts, v, sol, outline, bad, fname):
+def draw(mine, theirs, paths05, js05, ld_pts, v, sol, cbox, bad, fname):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     from matplotlib.patches import Polygon as P, Rectangle, Circle
-    fig, ax = plt.subplots(figsize=(13, 9.5))
+    fig, ax = plt.subplots(figsize=(13, 12.5))
     def col(n, net):
-        if n.startswith("stage 05"):
-            return "#d9d9d9" if net == "GND" else "#eadcc8"
-        if "capacitor" in n or "resistor" in n:
-            return "#3b6ea5" if "capacitor" in n else "#4a4a4a"
+        if "capacitor" in n:
+            return "#3b6ea5"
+        if "resistor" in n:
+            return "#4a4a4a"
         if net == "GND":
             return "#8a8a8a"
-        if net == "LD":
+        if net == "LD" or n in ("stage 05 LF", "stage 05 L2", "stage 05 L3"):
             return "#b03a3a"
-        if net in ("VDD", "VG", "TRIM", "EN"):
+        if net in ("VDD", "VG", "TRIM", "EN") or "V_PA" in n:
             return "#e7c9a0"
         return "#c9853a"
     for n, (g, net) in list(theirs.items()) + list(mine.items()):
         for poly in (g.geoms if hasattr(g, "geoms") else [g]):
-            ax.add_patch(P(np.array(poly.exterior.coords), fc=col(n, net), ec="k", lw=0.4, zorder=3 if ("capacitor" in n or "resistor" in n) else 2,
-                           alpha=0.55 if n.startswith("stage 05") else 1.0))
+            ax.add_patch(P(np.array(poly.exterior.coords), fc=col(n, net), ec="k", lw=0.4, zorder=3 if ("capacitor" in n or "resistor" in n) else 2))
     ax.add_patch(P(np.array(DIE.exterior.coords), fc="#f2f2f2", ec="k", lw=0.6, alpha=0.9, zorder=4))
     for bx, by in ((-B45, 0), (B45, 0), (0, B45), (0, -B45)):
         ax.add_patch(Circle((bx, by), 0.1, fc="#bbb", ec="k", lw=0.4, zorder=5))
-    xp = mine["U8 pin 4 RF_OUT"][0].bounds[0] - 0.55
-    ax.add_patch(Rectangle((xp - 0.75, -0.25), 1.5, 1.5, fc="none", ec="k", ls="--", lw=0.8, zorder=6))
-    for dy in (0.15, 0.5, 0.85):
-        ax.add_patch(Circle((xp, dy), 0.1, fc="w", ec="k", lw=0.8, zorder=6))
-    gb = mine["bypass ground land"][0].bounds
-    for dx in (0.35, 0.85, 1.35):
-        ax.add_patch(Circle((gb[0] + dx, (gb[1] + gb[3]) / 2 - 0.1), 0.2, fc="w", ec="k", lw=0.8, zorder=6))
+    _, vias, _ = ports_b(mine)
+    import output_network_printed as onp
+    st = {n[len("stage 05 "):]: g for n, (g, net) in theirs.items()}
+    vias += [(vx, vy) for vy in (onp.VIA_Y, -onp.VIA_Y, -onp.VIA_Y2) for vx in (-0.45, 0.05)]
+    vias += [(st[f"{k} ground land"].centroid.x + dx, st[f"{k} ground land"].centroid.y) for k in ("CH", "C2", "C3", "C4") for dx in (-0.35, 0.35)]
+    for vx, vy in vias:
+        ax.add_patch(Circle((vx, vy), 0.15, fc="w", ec="k", lw=0.8, zorder=6))
     ax.plot(*zip(*ld_pts), color="w", lw=0.6, zorder=6)
+    for k, (pts, w) in paths05.items():
+        ax.plot(*zip(*pts), color="w", lw=0.6, zorder=6)
     T = lambda xx, yy, t, **k: ax.text(xx, yy, t, zorder=8, **dict(dict(fontsize=8), **k))
-    T(xp, 1.35, "U8 GRF2013\nDFN-6 1.5 x 1.5", ha="center", va="bottom")
-    cb = mine["C_BLK capacitor"][0].bounds
-    T((cb[0] + cb[2]) / 2, 0.35, f"C_BLK {v['Cblk_pF']:g} pF", ha="center", va="bottom")
+    bb = lambda n: mine[n][0].bounds
+    pad = bb("U8 paddle and pins 2, 5, 6")
+    xu, yu = (pad[0] + pad[2]) / 2, (pad[1] + pad[3]) / 2
+    ax.add_patch(Rectangle((xu - 0.75, yu - 0.75), 1.5, 1.5, fc="none", ec="k", ls="--", lw=0.8, zorder=6))
+    T(xu - 0.85, yu, "U8 GRF2013\nDFN-6, turned 90 deg", ha="right", va="center")
+    c = bb("C_BLK capacitor")
+    T((c[0] + c[2]) / 2, 0.35, f"C_BLK\n{v['Cblk_pF']:g} pF", ha="center", va="bottom", fontsize=7)
     lb = mine["L_D"][0].bounds
-    T((lb[0] + lb[2]) / 2, lb[1] + 0.35, f"L_D {sol['L']*1e9:.2f} nH, Q {sol['Q']:.0f}\ntrace {v['wD_mm']:.3f} mm, {lb[2]-lb[0]:.2f} x {lb[3]-lb[1]:.2f} mm",
-      ha="center", va="bottom", color="#7a1f1f")
-    c = mine["C_BYP capacitor"][0].bounds
-    T(c[2] + 0.08, (c[1] + c[3]) / 2, f"C_BYP\n{v['Cbyp_pF']:g} pF", va="center")
-    c = mine["C_DEC capacitor"][0].bounds
-    T(c[0] - 0.08, (c[1] + c[3]) / 2, "C_DEC\n100 nF", va="center", ha="right")
-    c = mine["R_BIAS resistor"][0].bounds
-    T(c[2] + 0.08, (c[1] + c[3]) / 2, "R_BIAS\n470 ohm", va="center")
-    T(X_RB + 0.15, -2.55, "VG_FINAL", va="bottom")
-    c = mine["R_EN resistor"][0].bounds
-    T(c[0] - 0.08, (c[1] + c[3]) / 2, "R_EN\n(VENABLE)", va="center", ha="right")
-    T(c[0], c[3] + 0.15, "DRV_TRIM", va="bottom")
-    c = mine["C_IN capacitor"][0].bounds
-    T((c[0] + c[2]) / 2, 0.35, "C_IN 100 pF", ha="center", va="bottom")
-    T(mine["from SAW"][0].bounds[0] - 0.08, 0.0, "from SAW\n(RP_04_SAW_OUT)", va="center", ha="right")
-    vi = mine["+3.0 V RF feed"][0].bounds
-    T(vi[0], vi[3] + 0.1, "+3.0 V RF", va="bottom")
-    T(-0.2, 0.75, "Q5 EPC2038\n(45 deg)", ha="center", va="bottom", fontsize=7.5)
-    T(-0.62, 0.05, "G", fontsize=7, ha="center")
-    ox = outline
-    ax.add_patch(Rectangle((ox[0], ox[1]), ox[2] - ox[0], ox[3] - ox[1], fc="none", ec="#2a7", ls=":", lw=1.3, zorder=7))
-    T(ox[0], ox[1] - 0.15, f"input stage outline {ox[2]-ox[0]:.2f} x {ox[3]-ox[1]:.2f} mm: x {ox[0]:.2f} .. {ox[2]:.2f}, y {ox[1]:.2f} .. {ox[3]:.2f} (green, dotted)",
-      va="top", color="#176", fontsize=9)
-    for i, (a, b, d) in enumerate(bad):
-        T(ox[0], ox[3] + 0.4 + 0.3 * i, f"CLEARANCE: {a} to {b}: {d:.3f} mm", color="r")
-    ax.set_title("Input stage (merged match, structure B): GRF2013 -> printed L_D to +3.0 V RF (red) -> C_BLK -> gate of the EPC2038. Top view, mm.\n"
-                 "Brown = RF copper, grey = ground with vias, blue = 0402 C0G, black = 0402 resistors, light = DC feeds; faded = stage-05 output network.",
+    T(lb[0] + 0.45, (lb[1] + lb[3]) / 2, f"L_D {sol['L']*1e9:.2f} nH\nQ {sol['Q']:.0f}\n{v['wD_mm']:.3f} mm\n{lb[2]-lb[0]:.2f} x {lb[3]-lb[1]:.2f}",
+      ha="left", va="center", color="#7a1f1f", fontsize=7)
+    c = bb("C_BYP capacitor")
+    T(c[2] + 0.06, (c[1] + c[3]) / 2, f"C_BYP\n{v['Cbyp_pF']:g} pF", va="center", fontsize=7)
+    c = bb("C_DEC capacitor")
+    T(c[0] - 0.06, (c[1] + c[3]) / 2, "C_DEC\n100 nF", va="center", ha="right", fontsize=7)
+    c = bb("+3.0 V RF feed")
+    T(c[0], c[3] + 0.05, "+3.0 V RF", va="bottom", ha="right", fontsize=7)
+    c = bb("R_BIAS resistor")
+    T(c[2] + 0.06, (c[1] + c[3]) / 2, "R_BIAS\n470 ohm", va="center", fontsize=7)
+    T(X_RB + 0.15, -2.6, "VG_FINAL", va="top", fontsize=7)
+    c = bb("R_EN resistor")
+    T(c[0] - 0.06, (c[1] + c[3]) / 2, "R_EN", va="center", ha="right", fontsize=7)
+    T(c[0] - 0.06, c[1] - 0.25, "DRV_TRIM", va="top", ha="right", fontsize=7)
+    c = bb("C_IN capacitor")
+    T(c[2] + 0.06, (c[1] + c[3]) / 2, "C_IN\n100 pF", va="center", fontsize=7)
+    c = bb("from SAW")
+    T((c[0] + c[2]) / 2, c[1] - 0.05, "from SAW", va="top", ha="center", fontsize=7)
+    T(0.15, 0.7, "Q5 EPC2038", ha="left", va="bottom", fontsize=7)
+    vals = js05["values"]
+    for k in ("LF", "L2", "L3"):
+        b = st[k].bounds
+        d = js05["inductors"][k]
+        T((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, f"{k}\n{d['L_nH']:.2f} nH", ha="center", va="center", color="#7a1f1f", fontsize=7.5)
+    for k, lk in (("CH", "lH_mm"), ("C2", "l2_mm"), ("C3", "l3_mm"), ("C4", "l4_mm")):
+        b = st[f"{k} capacitor"].bounds
+        T(b[2] + 0.06, (b[1] + b[3]) / 2, f"{k} {vals[k + '_pF']:g} pF", va="center", fontsize=7)
+    b = st["CB capacitor"].bounds
+    T(b[0], 0.3, f"CB {vals['CB_pF']:g} pF", va="bottom", fontsize=7)
+    b = st["T1"].bounds
+    T((b[0] + b[2]) / 2, 0.3, "T1", ha="center", va="bottom", fontsize=7.5)
+    b = st["V_PA feed"].bounds
+    T(b[0] + 0.35, b[3] - 0.1, "V_PA", va="top", fontsize=7)
+    b = st["50 ohm line"].bounds
+    T(b[2] - 0.1, b[3] + 0.05, "50 ohm out", ha="right", va="bottom", fontsize=7)
+    x0, y0, x1, y1 = cbox
+    ax.add_patch(Rectangle((x0, y0), x1 - x0, y1 - y0, fc="none", ec="#2a7", ls=":", lw=1.4, zorder=7))
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    ax.add_patch(Rectangle((cx - OUTLINE / 2, cy - OUTLINE / 2), OUTLINE, OUTLINE, fc="none", ec="#27c", ls="--", lw=1.1, zorder=7))
+    T(cx - OUTLINE / 2, cy - OUTLINE / 2 - 0.15, f"both stages {x1-x0:.2f} x {y1-y0:.2f} mm: x {x0:.2f} .. {x1:.2f}, y {y0:.2f} .. {y1:.2f} (green, dotted); "
+      f"{OUTLINE:.0f} x {OUTLINE:.0f} mm (blue, dashed)", va="top", color="#176", fontsize=9)
+    for i, (a, b2, d) in enumerate(bad):
+        T(cx - OUTLINE / 2, cy + OUTLINE / 2 + 0.2 + 0.3 * i, f"CLEARANCE: {a} to {b2}: {d:.3f} mm", color="r")
+    ax.set_title("Input stage (GRF2013 -> printed L_D to +3.0 V RF -> C_BLK -> gate) and stage-05 output network together. Top view, mm; die at the origin.\n"
+                 "Brown = RF copper, red = printed inductors, grey = ground with vias (white), blue = 0402 C0G, black = 0402 resistors, light = DC feeds.",
                  fontsize=9.5)
-    ax.set_xlim(ox[0] - 1.8, 3.0)
-    ax.set_ylim(min(ox[1], -4.8) - 0.6, max(ox[3], 3.0) + 0.6 + 0.3 * len(bad))
+    ax.set_xlim(cx - OUTLINE / 2 - 1.0, cx + OUTLINE / 2 + 1.0)
+    ax.set_ylim(cy - OUTLINE / 2 - 1.0, cy + OUTLINE / 2 + 0.6 + 0.3 * len(bad))
     ax.set_aspect("equal")
     ax.grid(True, lw=0.3, alpha=0.4)
     fig.tight_layout()
@@ -586,18 +712,22 @@ if __name__ == "__main__":
     t0 = time.time()
 
     def converge(x, cal, fixed=()):
-        """Optimise, draw and field-solve L_D, recalibrate; again from the last values until the calibration moves < 0.5 %."""
+        """Optimise, draw and field-solve L_D, recalibrate; again from the last values until the calibration moves < 0.5 %. The last pass keeps
+        L_D (inductance, width, bars) as drawn and solved, so that the drawing is the layout the model evaluates."""
         for it in range(5):
             x, ok = optimise("B", x, LOB, HIB, cal, fixed=fixed)
-            sol = solve_ld(round(float(x[0]), 4), round(float(x[1]), 4))
+            x[0], x[1], x[8], x[9] = round(float(x[0]), 4), round(float(x[1]), 4), round(float(x[8]), 3), round(float(x[9]), 3)
+            sol = solve_ld(round(float(x[0]), 4), round(float(x[1]), 4), x[8], x[9])
             new = cal_of(sol, round(float(x[1]), 4) * 1e-3)
             moved = max(abs(a / b - 1) for a, b in zip(new, cal))
             cal = new
             if moved < 0.005:
                 break
-        x, ok = optimise("B", x, LOB, HIB, cal, fixed=fixed)
+        x[0] = sol["L"] * 1e9                       # the inductance of the loop as drawn: the calibration was made on it
+        x, ok = optimise("B", x, LOB, HIB, cal, fixed=tuple(fixed) + (0, 1, 8, 9))
         return x, ok, cal, sol, it + 1
 
+    theirs, paths05, js05 = stage05_reference()                   # the stage-05 network as drawn: its outline enters the conditions of B
     xb, ok_c, cal_b, sol, n1 = converge(np.array(XB0, float), [1.0, 1.0, 1.0])
     if not ok_c:
         sys.exit("structure B: no point meets the conditions inside the bounds from the start point")
@@ -609,7 +739,7 @@ if __name__ == "__main__":
     print("  continuous capacitors: C_BLK %.1f pF, C_BYP %.1f pF; fixed to E24 one at a time" % (xb_cont[5], xb_cont[6]))
     rows_b = report_net("B", "B", xb, cal_b, NB)
     print(f"    L_D as drawn: {sol['L']*1e9:.2f} nH, R {sol['R']:.3f} ohm smooth (Q {sol['Q']:.0f}), stray {sol['C']*1e12:.3f} pF, trace {sol['length']*1e3:.2f} mm, "
-          f"side {sol['p']*1e3:.2f} mm")
+          f"bars {sol['a']:.3f} / {sol['e']:.3f} mm, height {sol['p']*1e3:.2f} mm")
 
     # ---------------- structure A
     t0 = time.time()
@@ -657,7 +787,7 @@ if __name__ == "__main__":
         g3 = np.abs(evaluate("B", xt, cal_b, np.asarray(BAND), 1.2)[0])
         trim[c] = g3.tolist()
         print(f"     C_BLK {c:4.0f} pF: {g3[0]:.3f} / {g3[1]:.3f} / {g3[2]:.3f}")
-    xb47, ok47 = optimise("B", np.r_[xb[:5], 47.0, 47.0], LOB, HIB, cal_b, fixed=(5, 6))
+    xb47, ok47 = optimise("B", np.r_[xb[:5], 47.0, 47.0, xb[7:]], LOB, HIB, cal_b, fixed=(5, 6))
     r47 = [(float(np.abs(v[0])), -10 * math.log10(float(v[3]))) for v in zip(*evaluate("B", xb47, cal_b, np.asarray(BAND)))]
     print(f"   B with C_BLK and C_BYP both 47 pF (the 47 pF part of BOM_verified.md), printed dimensions re-optimised: "
           f"{'conditions met' if ok47 else 'CONDITIONS NOT MET'}; |Gamma| " + " / ".join(f"{a:.3f}" for a, b in r47)
@@ -688,21 +818,26 @@ if __name__ == "__main__":
 
     # ---------------- layout of B
     v = dict(zip(NB, xb))
-    mine, ld_pts = build_b(v, sol["p"] * 1e3)
-    theirs = existing_stage05()
+    mine, ld_pts = build_b(v, sol)
     bad = clearances(mine, theirs, ld_pts, v["wD_mm"])
-    cu = unary_union([gg for n, (gg, net) in mine.items() if n not in OUTSIDE] + [DIE])
-    outline = cu.bounds
+    outline = unary_union([gg for n, (gg, net) in mine.items() if n not in OUTSIDE] + [DIE]).bounds
+    allb = combined_box(mine, theirs)
+    fits = allb[2] - allb[0] <= OUTLINE + 1e-6 and allb[3] - allb[1] <= OUTLINE + 1e-6
+    ports, vias, edge = ports_b(mine)
     print(f"\n6. Layout of B (die at the origin, gate bump at ({-B45:.3f}, 0)): clearance check at {MIN} mm against {len(mine)} new shapes and "
           f"{len(theirs)} shapes of the stage-05 network: " + ("no violation" if not bad else "CLEARANCE VIOLATION: " + "; ".join(f"{a} -- {b} {d:.3f} mm" for a, b, d in bad)))
-    print(f"   input stage outline (GRF2013, its input DC block and VENABLE resistor, L_D, bypasses, C_BLK, R_BIAS, gate trace, die): "
+    print(f"   input stage (GRF2013, C_IN, R_EN, L_D, bypasses, C_BLK, R_BIAS, gate trace, die; not the feeds that leave it): "
           f"{outline[2]-outline[0]:.2f} x {outline[3]-outline[1]:.2f} mm, x {outline[0]:.2f} .. {outline[2]:.2f}, y {outline[1]:.2f} .. {outline[3]:.2f}")
-    s05 = unary_union([gg for gg, net in theirs.values()]).bounds
-    allb = (min(outline[0], s05[0]), min(outline[1], s05[1]), max(outline[2], s05[2]), max(outline[3], s05[3]))
-    print(f"   with the stage-05 output network: {allb[2]-allb[0]:.2f} x {allb[3]-allb[1]:.2f} mm, x {allb[0]:.2f} .. {allb[2]:.2f}, y {allb[1]:.2f} .. {allb[3]:.2f}")
-    xp = mine["U8 pin 4 RF_OUT"][0].bounds[0] - 0.55
-    print(f"   GRF2013 centre ({xp:.2f}, 0.50); RF_OUT land edge to the gate bump {(-B45) - (xp + 0.95):.2f} mm")
-    draw(mine, theirs, ld_pts, v, sol, outline, bad, "results/input_stage_layout.png")
+    print(f"   both stages together (stage 05 as output_network_printed.stage_box counts it): {allb[2]-allb[0]:.2f} x {allb[3]-allb[1]:.2f} mm, "
+          f"x {allb[0]:.2f} .. {allb[2]:.2f}, y {allb[1]:.2f} .. {allb[3]:.2f}: " + (f"inside {OUTLINE:.0f} x {OUTLINE:.0f} mm" if fits else f"OUTSIDE {OUTLINE:.0f} x {OUTLINE:.0f} mm")
+          + f" (model {' x '.join(f'{float(q):.2f}' for q in outline_wh(jnp.asarray(xb), jnp.asarray(cal_b)))} mm)")
+    q = place(xb, sol["a"], sol["e"], sol["p"] * 1e3)
+    print(f"   GRF2013 centre ({q['xu']:.3f}, {q['yu']:.3f}), turned 90 deg, RF_OUT land top edge {v['lo_mm']:.3f} mm below the C_BLK land; "
+          f"C_IN centre x {q['xc']:.3f}, top y {q['yt']:.3f}; R_EN centre x {q['xen']:.3f}, top y {q['ye']:.3f}")
+    print(f"   L_D from x {q['xs']:.3f} on the axis: left to x {q['xl']:.3f}, up to y {q['p']:.3f}, right to x {q['xe']:.3f}, lead up to the +3.0 V RF island "
+          f"(x {q['xr']-0.65:.3f} .. {q['xr']:.3f}, y {q['yi']-0.2:.3f} .. {q['yi']+0.65:.3f}); bypass ground land top y {q['yi']+2.0:.3f}")
+    print(f"   port sheets of a field model (ports_b): {', '.join(ports)}; {len(vias)} ground vias")
+    draw(mine, theirs, paths05, js05, ld_pts, v, sol, allb, bad, "results/input_stage_layout.png")
     print("   picture: results/input_stage_layout.png")
 
     # ---------------- drive and driver power
@@ -758,6 +893,7 @@ if __name__ == "__main__":
              (f"B match loss {loss_b:.3f} dB <= {LOSS_LIMIT_DB} dB over the band", loss_b <= LOSS_LIMIT_DB),
              ("GRF2013 stable with B as its load at 15-70 mA (|Gamma_in| < 1, 10 MHz-10 GHz)", stable_b),
              ("no clearance violation", not bad),
+             (f"both stages inside {OUTLINE:.0f} x {OUTLINE:.0f} mm", fits),
              (f"drive margin at the design point (25 mA) {m_des:+.2f} dB >= 0", m_des >= 0),
              (f"drive margin hot, V_PA low (40 mA) {m_hot:+.2f} dB >= 0", m_hot >= 0)]
     print("\nConditions:")
@@ -768,7 +904,7 @@ if __name__ == "__main__":
                    A=dict(values=dict(zip(NA, map(float, xa))), choke=ch, band=[r[:2] + (str(r[2]),) + r[3:] for r in rows_a]),
                    A0=dict(values=dict(zip(NA, map(float, xa0))), band=[r[:2] + (str(r[2]),) + r[3:] for r in rows_a0]),
                    path_mm=dict(B=path_b, A=path_a), ciss_trim=trim, both_47pF=dict(ok=ok47, gamma_loss=r47),
-                   sensitivity=sens, harmonics_db=harm, stability=stab, outline_mm=list(outline), with_stage05_mm=list(allb), clearance_violations=bad,
+                   sensitivity=sens, harmonics_db=harm, stability=stab, outline_mm=list(outline), with_stage05_mm=list(allb), ports={k: [[list(pg.exterior.coords), list(u)] for pg, u in val] for k, val in ports.items()}, vias_mm=vias, clearance_violations=bad,
                    drive=[dict(case=l, gate_mw=p * 1e3, b_mw=b * 1e3, a_mw=a * 1e3, prd_mw=q * 1e3) for l, p, b, a, q, _ in drive],
                    margin_db=dict(design_25mA=m_des, hot_40mA=m_hot), optimiser_s=LIMIT_S - BUDGET["left"], optimiser_calls=BUDGET["calls"], passed=passed),
               open("results/input_stage.json", "w"), indent=1, default=float)

@@ -1,12 +1,12 @@
 EPC2038 class F output network, all inductors printed. R_L = 48.0 ohm, C_OUT = 3.84 pF. 17 variables: 12 printed dimensions (continuous), 5 capacitors (standard values).
 Start point: CH 3, lH 3.22, l1 4.6, C2 1.8, l2 0.48, C3 2.2, l3 1.16, CB 47, LF 4.56, L2 4.12, L3 5.57, C4 2.2, l4 4.86, wF 0.58, w2 0.21, w3 0.24, w1 0.51
-Model compiled in 1.7 s (automatic differentiation: exact gradient of the loss, exact Jacobian of 26 conditions).
+Model compiled in 1.1 s (automatic differentiation: exact gradient of the loss, exact Jacobian of 26 conditions).
 Optimiser budget for the whole run: 45 s.
 
 Iteration 1: calibration of the loops (kL, kR, kC, lead length mm): LF 0.760 0.847 1.000 2.200; L2 0.681 0.922 1.000 2.255; L3 0.732 0.929 1.000 2.270
   continuous optimum (1.0 dB of harmonic margin): loss 0.249 dB
   E24 stage: 0.9 s, 9 optimiser calls
-  optimiser time this iteration 1.0 s; used so far 1.0 s of 45 s in 10 calls
+  optimiser time this iteration 0.9 s; used so far 0.9 s of 45 s in 10 calls
   LF drawn and solved: trace 0.421 mm, loop side 2.05 mm, L 3.92 nH, R 0.132 ohm, Q 170 smooth / 142 rough, stray 0.43 pF
   L2 drawn and solved: trace 0.200 mm, loop side 2.24 mm, L 5.13 nH, R 0.260 ohm, Q 114 smooth / 95 rough, stray 0.36 pF
   L3 drawn and solved: trace 0.201 mm, loop side 2.75 mm, L 6.37 nH, R 0.310 ohm, Q 118 smooth / 99 rough, stray 0.42 pF
