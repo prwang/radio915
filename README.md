@@ -14,6 +14,7 @@ Every inductor of the final stage and of the VCO tank is a printed loop on layer
 - Battery-to-RF efficiency (`efficiency_budget.py`): 50.9 % at a 3.7 V cell and 50.1 % at 3.0 V with the 0.25 dB allowance for the output network; 51.3 % and 50.5 % with its computed loss; 49.0 % with the board at 60 °C and the cell at 3.0 V.
 - Parts: every part named in the bill of materials has been opened in a live browser and shown active and in stock; the log is `00_system/parts_live_check.md` and the list `00_system/BOM_verified.md`. Parts without a part number (op-amps, analog switch, Wilkinson inductors, generic passives) are listed there as not verified.
 - 3D field solution: a first one exists for the stage 05 output network (PRD 05, task 05-EM-2). As drawn it misses the 2f limit and the loss allowance; the lengths are not re-tuned yet. No other stage has been simulated in 3D, and nothing has been measured.
+- Candidate under study, not adopted: a smaller synthesizer and modulator with a one-bit digital IF at 15 MHz instead of the DACs, hybrid and second mixer (`00_system/slim_front_end_study.md`).
 
 Read `00_system/PRD.md` first: stackup, open-source toolchain, repository layout, the adjoint FEM
 tuning method, and the provenance rule (every calculated value names the program that produced it).

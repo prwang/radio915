@@ -1,0 +1,14 @@
+78 Mbit/s: 6.2 dBm at RF with the LO at 13 dBm; driver gain needed 11.9 dB, margin 8.1 dB
+Rate-distortion bound: 78 Mbit/s for the 26 MHz that the SAW passes = 1.50 bit per real sample = 9 dB of signal to passed noise
+Columns: channel MHz | before the limiter: in band %, EVM %, outside 902-928 dB, from 960 MHz dBc/MHz | after it: the same
+IF 15, LO 888, score 129                           903   81.0   3.5  -25.9   -85.8 |  85.7   2.7  -20.4   -63.3
+  every second bit 0.1 ns late                     903   81.0   3.4  -26.0   -86.3 |  85.7   2.7  -20.4   -63.3
+  every second bit 0.5 ns late                     903   81.0   3.4  -26.5   -88.5 |  85.7   2.6  -20.5   -63.4
+IF 25, LO 884, score 62                            909   88.0   2.8  -21.4   -81.3 |  89.8   2.4  -21.2   -70.9
+IF 25, LO 940, score 32                            915   88.6   3.3  -23.0   -64.8 |  88.9   3.3  -24.3   -74.6
+  every second bit 0.1 ns late                     915   88.6   3.3  -23.0   -64.8 |  88.9   3.3  -24.3   -74.6
+  every second bit 0.5 ns late                     915   88.4   3.3  -22.9   -64.8 |  88.8   3.3  -24.3   -74.2
+IF 25, LO 943, score 51                            918   85.0   4.7  -23.5   -70.1 |  85.6   4.9  -23.4   -65.1
+IF 15, LO 906, score 109                           921   78.5   6.2  -17.9   -82.9 |  79.8   6.2  -17.7   -55.4
+IF 25, LO 949, score 140                           924   87.8   7.0  -16.1   -73.5 |  89.2   5.4  -16.1   -47.6
+IF 25, LO 952, score 191                           927   88.4   5.3  -17.0   -69.6 |  92.9   3.4  -19.9   -41.0

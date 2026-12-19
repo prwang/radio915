@@ -1,0 +1,22 @@
+LT5560: -1.9 dBm out needs -4.3 dBm in, 1.5 dB below its input 1 dB compression (-2.8 dBm); LO leakage -41 dBm = -39.1 dBc
+Filter (stream side of the TC4-1WX+): series 8.2 uH + 16 pF, shunt 220 nH || 470 pF; series resistor 200 ohm + pin 25 ohm; shape error against the checked design 0.75 dB rms (weighted); level -0.61 dB
+  -3 dB 13.1 to 17.4 MHz; rejection at 7 / 10 / 20 / 25 / 35 MHz 26.5 / 14.9 / 10.3 / 19.6 / 29.3 dB
+  pin resistance 0 ohm instead of 25: level -0.05 dB
+  pin resistance 50 ohm instead of 25: level -1.14 dB
+  current at the IF: 3.7 mA peak from the pin, 4.8 mA peak into the mixer; DC: up to 6 mA in each choke (datasheet), the transformer carries none
+Gain budget, typical: MCU pin -> -4.9 dBm into the LT5560 -> -2.5 dBm out -> two SAWs at 2.0 dB -> -6.5 dBm at the driver
+  design point, 14.10 dBm, SAWs typical: driver gain needed 20.6 dB against 20 dB expected: margin -0.6 dB
+  design point, 14.10 dBm, SAWs at their 3.0 dB maximum: driver gain needed 22.6 dB against 20 dB expected: margin -2.6 dB
+  highest drive of the final: 60 C, V_PA at its minimum, 15.40 dBm, SAWs typical: driver gain needed 21.9 dB against 20 dB expected: margin -1.9 dB
+  highest drive of the final: 60 C, V_PA at its minimum, 15.40 dBm, SAWs at their 3.0 dB maximum: driver gain needed 23.9 dB against 20 dB expected: margin -3.9 dB
+  LT5560 headroom: output at 1 dB compression about -1.4 dBm, 1.1 dB above the operating point
+Supply: LO stage 45 mW out, mixer 30 mW in, both on the +3.0 V buck (90 %): 17 mW less from the cell; battery-to-RF at a 3.7 V cell 50.9 % -> 51.6 %
+
+Columns: channel MHz | before the limiter: in band %, EVM %, outside 902-928 dB, from 960 MHz dBc/MHz | after it: the same
+LT5560, LC, 2 SAW                                  903   97.9   2.4  -26.0  -140.9 |  99.0   1.8  -25.8  -126.6
+LT5560, LC, 2 SAW                                  909   97.0   2.4  -36.6  -128.8 |  98.6   1.8  -30.0  -118.7
+LT5560, LC, 2 SAW                                  915   97.0   2.4  -38.4  -115.0 |  98.6   1.8  -42.9  -111.3
+LT5560, LC, 2 SAW                                  920   97.1   2.4  -26.2  -115.9 |  98.6   1.8  -31.8   -88.8
+LT5560, LC, 2 SAW                                  921   97.0   2.4  -36.6   -85.8 |  98.6   1.8  -29.9   -85.6
+LT5560, LC, 2 SAW                                  924   97.1   2.4  -26.8   -86.1 |  98.6   1.8  -24.8   -84.8
+LT5560, LC, 2 SAW                                  927   97.6   2.4  -24.5   -77.2 |  98.9   1.8  -25.4   -81.0

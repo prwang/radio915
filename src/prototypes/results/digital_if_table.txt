@@ -1,0 +1,28 @@
+Columns: channel MHz | before the limiter: in band %, EVM %, outside 902-928 dB, from 960 MHz dBc/MHz | after it: the same
+
+78 Mbit/s, IF 15 MHz: series 2.81 uH + 40.0 pF, shunt 100.0 nH || 1125 pF; loss 2.28 dB, -3 dB 13.2 to 17.2 MHz
+
+78 Mbit/s, IF 15 MHz: series 2.20 uH + 47.0 pF, shunt 100.0 nH || 1000 pF; loss 2.25 dB, -3 dB 13.6 to 18.5 MHz
+modulator, 0 chips before, 8 patterns, 1 SAW       915   95.7   7.7  -19.9   -85.6 |  97.3   6.9  -25.7   -66.6
+modulator, 1 chips before, 16 patterns, 1 SAW      915   95.1   8.9  -20.5   -85.7 |  97.6   6.8  -26.2   -66.7
+modulator, 2 chips before, 32 patterns, 1 SAW      915   95.4   7.4  -20.2   -85.7 |  97.7   3.8  -25.8   -66.7
+modulator, 3 chips before, 64 patterns, 1 SAW      915   94.8   8.8  -20.1   -85.8 |  97.0   7.3  -25.9   -66.7
+amplitude 0.6, 1 SAW: 6.1 mA peak, -7.6 dBm at RF, LO leakage -24.4 dBc, driver gain margin -3.7 dB
+searched, 8 patterns, A 0.6, 1 SAW                 915   91.1   3.8  -20.1   -85.9 |  94.9   4.0  -25.3   -67.4
+amplitude 0.8, 1 SAW: 8.1 mA peak, -5.1 dBm at RF, LO leakage -26.9 dBc, driver gain margin -1.2 dB
+searched, 8 patterns, A 0.8, 1 SAW                 915   94.8   3.0  -22.7   -85.7 |  97.3   2.0  -27.0   -69.1
+amplitude 1.0, 1 SAW: 10.2 mA peak, -3.1 dBm at RF, LO leakage -28.9 dBc, driver gain margin 0.8 dB
+stream swing 1.8 V: amplitude 1.0, 2 SAW: 6.5 mA peak, -7.0 dBm at RF, LO leakage -25.0 dBc, driver gain margin -5.1 dB
+stream swing 3.0 V: amplitude 1.0, 2 SAW: 10.9 mA peak, -2.5 dBm at RF, LO leakage -29.5 dBc, driver gain margin -0.6 dB
+stream swing 2.8 V: amplitude 1.0, 2 SAW: 10.2 mA peak, -3.1 dBm at RF, LO leakage -28.9 dBc, driver gain margin -1.2 dB
+searched, 8 patterns, A 1.0, 1 SAW                 903   97.6   2.6  -26.6  -102.3 |  98.6   1.8  -26.0   -82.9
+searched, 8 patterns, A 1.0, 1 SAW                 915   97.2   2.6  -24.6   -85.6 |  98.2   1.9  -30.1   -70.3
+searched, 8 patterns, A 1.0, 1 SAW                 920   96.6   2.6  -21.6   -89.0 |  97.9   1.9  -27.6   -56.1
+searched, 8 patterns, A 1.0, 1 SAW                 921   96.2   2.6  -19.2   -58.3 |  97.7   1.9  -25.2   -59.7
+searched, 8 patterns, A 1.0, 1 SAW                 927   97.2   2.6  -24.2   -48.9 |  98.3   1.9  -25.5   -61.6
+searched, 8 patterns, A 1.0, 2 SAW                 903   97.8   2.6  -26.7  -135.3 |  98.7   1.8  -26.0  -122.4
+searched, 8 patterns, A 1.0, 2 SAW                 915   97.3   2.6  -28.2  -114.6 |  98.3   1.9  -33.5  -106.0
+searched, 8 patterns, A 1.0, 2 SAW                 920   97.3   2.6  -29.5  -116.0 |  98.3   1.9  -32.7   -79.3
+searched, 8 patterns, A 1.0, 2 SAW                 921   97.3   2.6  -34.4   -85.2 |  98.3   1.9  -30.1   -84.7
+searched, 8 patterns, A 1.0, 2 SAW                 927   97.6   2.6  -26.4   -75.9 |  98.6   1.9  -25.8   -78.3
+patterns, hexadecimal, first bit first (start phase, direction): 0-:33c8738ea39ef30cf3bc 0+:219ee7984611c6b38c53 1-:26b8c238e6b0cf39c279 1+:0331d671def3186f1886 2-:0ef10c711e638a679c77 2+:0c531ee711e679de610c 3-:19c310ee38c230ee39d6 3+:19d630cc6188f33cc230
