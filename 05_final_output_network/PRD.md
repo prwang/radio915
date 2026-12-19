@@ -1,7 +1,7 @@
 # PRD 05 — Final stage: one EPC2038 (eGaN FET die), class F, on the regulated rail V_PA
 
 **Priority:** highest. The judged figure is the battery-to-RF efficiency, ≥ 50 % on each channel with every converter included (SYS-3). The design of this stage minimises the power drawn from the cell for +28.0 dBm and holds SYS-3 on each channel together with the driver's conditions. **Open (PRD 04, task 04-SIM-2):** with −5.60 dBm at the driver's input from the two SAWs, `output_network_printed.py` finds no point that meets every condition: the GRF2013's compressed gain and SYS-3 cannot both hold. The network of §4.3 (`results/output_network_printed.json`) meets every other condition, with drain efficiency 80.81 / 78.63 / 81.63 % at 915 / 902 / 928 MHz (typical part, V_PA 8.64 V, board 25 °C).
-**Gain:** 14.4 dB at the design point and 13.3–15.1 dB over −20 to +60 °C and the V_PA window, computed from the datasheet's typical curves (§2.1, §4.1). The datasheet gives no minimum or maximum transfer curve, so the part-to-part spread of the gain is not known until samples are measured (05-MEAS-1).
+**Gain:** 15.0 dB at the design point and 13.8–15.7 dB over −20 to +60 °C and the V_PA window, computed from the datasheet's typical curves (§2.1, §4.1). The datasheet gives no minimum or maximum transfer curve, so the part-to-part spread of the gain is not known until samples are measured (05-MEAS-1).
 **Read first:** `00_system/PRD.md` (stackup, toolchain, adjoint method §5, provenance rule §4.1) and `src/CLAUDE.md` (binding rules for programs and documents).
 **Prototype programs** (in `src/prototypes/`, stored outputs in `src/prototypes/results/`): `epc2038_sizing.py` (operating point, parasitic bounds), `epc2038_iv.py` (device curves from `data/epc2038_datasheet_curves.json`), `drain_hb.py` (harmonic balance of the drain), `output_network_printed.py` (output network, driver current, layout and picture), `meander_inductor.py` (field solver for the printed loops), `output_network_tuning.py` (tuning ranges against the device bounds), `input_stage.py` (input network from the driver to the gate; `src/prototypes/INPUT_STAGE.md`), `final_stage_drive.py` (drive, gain, drain efficiency into an idealised network), `efficiency_budget.py`, `vrm_spec.py`. Every start value below comes from one of them unless marked otherwise.
 
@@ -108,7 +108,7 @@ The GRF2013 output is matched straight to the gate by a merged high-pass L-secti
 
 | Element | Value | Implementation | Source |
 |---|---|---|---|
-| Gate load | R_G 4.80 Ω + 3.06 Ω reflected from 0.25 nH of source inductance = 7.86 Ω, in series with 8.86 pF (−j19.6 Ω) | — | `input_stage.py` from `final_stage_drive.json` |
+| Gate load | R_G 4.80 Ω + 2.01 Ω reflected from 0.164 nH of common source inductance (0.075 nH die, 0.089 nH board from the field solution) = 6.81 Ω, in series with 8.86 pF (−j19.6 Ω); the field's further drain-to-gate transfer adds −1.44 + j1.80 Ω (`input_stage.K_X`) | — | `input_stage.py` from `final_stage_drive.json` and `input_diagnosis.json` |
 | L_D | 3.70 nH, shunt from node D (RF_OUT) to the +3.3 V RF island: the driver's bias feed and the shunt arm of the match | Printed C-shaped loop, 0.400 mm trace, 8.64 mm, Q 180, stray 0.352 pF | `input_stage.py`, field-solved |
 | C_BYP, C_DEC | 68 pF C0G 0402 ∥ 100 nF X7R 0402 at the island | RF ground of the cold end of L_D | `input_stage.py` (E24) |
 | C_BLK | 56 pF C0G 0402 in series from node D toward the gate | DC block and series trim | `input_stage.py` (E24) |
@@ -124,29 +124,28 @@ Typical curves, V_PA = 8.64 V, board at 25 °C, quiescent current 10 mA:
 
 | Gate swing | Peak V_GS | At the antenna | Drain efficiency | Drive at `RP_05_IN` | Gain |
 |---|---|---|---|---|---|
-| ±1.00 V | 3.33 V | +26.02 dBm | 63.1 % | 12.8 mW | 15.2 dB |
-| ±1.20 V | 3.53 V | +27.29 dBm | 72.5 % | 18.1 mW | 15.0 dB |
-| **±1.42 V** | **3.75 V** | **+28.00 dBm** | **77.9 %** | **24.3 mW (+13.85 dBm)** | **14.4 dB** |
-| ±1.60 V | 3.93 V | +28.30 dBm | 79.9 % | 29.7 mW | 13.8 dB |
-| ±1.80 V | 4.13 V | +28.50 dBm | 80.9 % | 36.0 mW | 13.2 dB |
-| ±2.20 V | 4.53 V | +28.71 dBm | 81.2 % | 49.9 mW | 12.0 dB |
-| ±2.80 V | 5.13 V | +28.88 dBm | 80.3 % | 74.5 mW | 10.4 dB |
+| ±1.00 V | 3.33 V | +26.02 dBm | 63.1 % | 11.1 mW | 15.8 dB |
+| ±1.20 V | 3.53 V | +27.29 dBm | 72.5 % | 15.8 mW | 15.5 dB |
+| **±1.42 V** | **3.75 V** | **+28.00 dBm** | **77.9 %** | **21.3 mW (+13.29 dBm)** | **15.0 dB** |
+| ±1.60 V | 3.93 V | +28.30 dBm | 79.9 % | 26.3 mW | 14.4 dB |
+| ±1.80 V | 4.13 V | +28.50 dBm | 80.9 % | 32.1 mW | 13.7 dB |
+| ±2.20 V | 4.53 V | +28.71 dBm | 81.2 % | 45.1 mW | 12.4 dB |
+| ±2.80 V | 5.13 V | +28.88 dBm | 80.3 % | 68.3 mW | 10.8 dB |
 
-The gain is not one number. It is 15.2 dB at small drive and falls as the stage saturates. The design point is the drive that gives +28.0 dBm: 24.3 mW = 12.5 mW in R_G + 8.0 mW through the source inductance + 2.1 mW in the bias feed, with the match loss. There the drain draws 99.2 mA with a 309 mA peak.
+The gain is not one number. It is 15.8 dB at small drive and falls as the stage saturates. The design point is the drive that gives +28.0 dBm: 21.3 mW = 12.5 mW in R_G + 5.2 mW through the source inductance (0.164 nH) + 2.1 mW in the bias feed, with the 0.3 dB match loss. There the drain draws 99.2 mA with a 309 mA peak.
 
 What moves the gain at +28.0 dBm, and where each figure comes from:
 
 | Cause | Gain | Drive | Basis |
 |---|---|---|---|
-| Design point | 14.4 dB | 24.3 mW | Datasheet typical curves |
-| Board at 60 °C | 13.6 dB | 29.4 mW | Datasheet 125 °C curves, interpolated |
-| Board at 60 °C and V_PA at 8.54 V | 13.3 dB | 31.0 mW | Same, with the V_PA window |
-| Board at −20 °C | 15.1 dB | 20.7 mW | Extrapolated below 25 °C |
-| Source inductance 0.15 / 0.35 nH | 15.1 / 13.8 dB | 20.9 / 27.7 mW | Layout estimate 0.25 nH ±0.1 nH; not device data |
-| C_ISS at its maximum (×1.2) | 13.2 dB | 31.9 mW | Datasheet limit |
-| Quiescent current 2 / 30 mA | 13.1 / 15.6 dB | 32.5 / 18.4 mW | Design choice: drain efficiency 79.9 / 74.9 % |
-| +28.7 dBm instead of +28.0 dBm | 12.1 dB | 48.6 mW | Design choice: more saturation |
-| **Limit case:** R_DS(on) maximum, same current (R only) / less current (R and I), 25 °C | 11.6 / 11.1 dB | 46.2 / 52.3 mW | Datasheet maxima, plus an assumption about the transfer curve of such a part. Not evidence that such parts exist |
+| Design point | 15.0 dB | 21.3 mW | Datasheet typical curves; source inductance 0.164 nH from the field solution |
+| Board at 60 °C | 14.1 dB | 26.1 mW | Datasheet 125 °C curves, interpolated |
+| Board at 60 °C and V_PA at 8.54 V | 13.8 dB | 27.6 mW | Same, with the V_PA window |
+| Board at −20 °C | 15.7 dB | 18.0 mW | Extrapolated below 25 °C |
+| C_ISS at its maximum (×1.2) | 13.7 dB | 28.4 mW | Datasheet limit |
+| Quiescent current 2 / 30 mA | 13.6 / 16.2 dB | 29.0 / 15.9 mW | Design choice: drain efficiency 79.9 / 74.9 % |
+| +28.7 dBm instead of +28.0 dBm | 12.5 dB | 43.9 mW | Design choice: more saturation |
+| **Limit case:** R_DS(on) maximum, same current (R only) / less current (R and I), 25 °C | 12.0 / 11.5 dB | 41.8 / 47.6 mW | Datasheet maxima, plus an assumption about the transfer curve of such a part. Not evidence that such parts exist |
 | Limit case, board at 60 °C | 10.3 / 9.7 dB | 63.0 / 72.0 mW | Same |
 | Limit case, board at 60 °C and V_PA at 8.54 V | 9.8 / 9.2 dB | 70.7 / 80.5 mW | Same |
 
@@ -159,13 +158,13 @@ What this model leaves out: the output capacitance varies over the swing and is 
 ### 4.2 Device placement
 
 - Q5 at the origin, **rotated 45° counter-clockwise** (user instruction). The gate bump then lies on the −x axis at (−0.318, 0), the drain bump on the +x axis at (+0.318, 0), and the two source bumps on the ±y axes at (0, ±0.318). The RF path runs straight through the die, and each source bump drops into its own ground pad with two vias at y = ±1.05 mm.
-- Source inductance sets gain and stability: keep the two source paths symmetric, vias as close to the bumps as the fabricator allows (via-in-pad if available), and include them in the EM model. 0.25 nH is assumed.
+- Source inductance sets gain and stability: keep the two source paths symmetric, vias as close to the bumps as the fabricator allows (via-in-pad if available), and include them in the EM model. The field solution of both stages gives 0.089 nH for the board's part (lands, tabs, vias, plane), 0.164 nH with the die's 0.075 nH (`input_diagnosis.py`).
 - Drain: a 0.25 mm neck from the drain bump into the 1.0 × 1.0 mm drain pad centred on x = 1.1 mm (`RP_05_PAD`).
 - Assembly: bumped die at 0.45 mm pitch on a 0.762 mm low-Dk laminate. Follow the EPC assembly guidance for pad definition and stencil; confirm with the assembler before layout release (open question 1).
 
 ### 4.3 Output network: class F load, harmonic terminations and low-pass, every inductor printed (`RP_05_PAD` → `RP_05_OUT`)
 
-Program: `output_network_printed.py`, run as `timeout 45 python3 output_network_printed.py`. Results: `results/output_network_printed.txt` and `.json` (values, loop centre lines, harmonics, tolerance figures). The run ends with `RESULT: PASS` or `RESULT: FAIL`, and with a non-zero exit code if a condition, the clearance check or the outline fails. Besides the printed dimensions and the capacitors, its variables are the driver's quiescent current, the LO level at the mixer (+6 to +10 dBm; it sets the driver's input and the LO stage's DC power) and the final's gate swing on each channel; the harmonic balance runs at that swing and +28.0 dBm at the load is an equality condition, so the balance has a solution at every trial point. Each SLSQP call ends on its tolerance, so two runs give the same result. With the V_PA converter in power save (88.1 % at a 3.7 V cell, PRD 06 §2.1) the same program finds a point that meets every condition, the driver's compressed gain included: LO +9.71 dBm, driver 24.0 mA, battery-to-RF 51.4 / 50.4 / 51.8 % at 915 / 902 / 928 MHz, the network moving by at most 0.24 mm (l4); it is not adopted: the stored network stays until the owner decides how the gain is closed (BACKLOG item 4), after the field step of item 25. The network below is the one in `results/output_network_printed.json`, which the input stage and the field model use: it meets every condition of the goals except the driver's compressed gain (task 04-SIM-2).
+Program: `output_network_printed.py`, run as `timeout 45 python3 output_network_printed.py`. Results: `results/output_network_printed.txt` and `.json` (values, loop centre lines, harmonics, tolerance figures). The run ends with `RESULT: PASS` or `RESULT: FAIL`, and with a non-zero exit code if a condition, the clearance check or the outline fails. Besides the printed dimensions and the capacitors, its variables are the driver's quiescent current, the LO level at the mixer (+6 to +10 dBm; it sets the driver's input and the LO stage's DC power) and the final's gate swing on each channel; the harmonic balance runs at that swing and +28.0 dBm at the load is an equality condition, so the balance has a solution at every trial point. Each SLSQP call ends on its tolerance, so two runs give the same result. With the V_PA converter in power save (88.1 % at a 3.7 V cell, PRD 06 §2.1) and the field's source inductance (0.164 nH), the same program meets every condition, the driver's compressed gain included, at LO +9.35 dBm and 20.0 mA (battery-to-RF 52.3 / 51.3 / 52.7 % at 915 / 902 / 928 MHz), but the stage as drawn with the field trim is 12.04 × 11.90 mm, outside 12 × 12 mm, so the run ends FAIL; nothing is stored: the stored network stays until the owner decides how the gain is closed (BACKLOG item 4). The network below is the one in `results/output_network_printed.json`, which the input stage and the field model use: it meets every condition of the goals except the driver's compressed gain (task 04-SIM-2).
 
 Topology, from the drain pad to the 50 Ω line: CH to ground – LF to V_PA – T1 – C2 to ground – L2 – CB – C3 to ground – L3 – C4 to ground. LF, L2 and L3 are plain open loops; T1 is a trace folded into a hairpin on −y. No inductors are in parallel. Capacitors are Murata GJM1555 C0G 0402 in standard values.
 
@@ -336,6 +335,6 @@ These are device-bound corners. Under the nominal-mask rule they are reported, a
 2. Which corner must the +28.0 dBm hold at? The load is sized for a 3.3 Ω part at 8.54 V, and the design holds that part inside the 6 V gate rating; with the datasheet curves it then needs 68.6–105.7 mW of drive at a 60 °C board, above the GRF2013's measured range (62 mW at 56 mA). Parts on the typical curves need 24.7–36.0 mW. Until samples are measured (05-MEAS-1) the requirement is stated for the typical curves, and a part at both datasheet limits is not covered.
 3. The part-to-part spread of the transfer curve and of C_OSS is not in the datasheet. C_OSS has a production limit of 2.4 pF at 50 V against 1.6 pF typical; if the whole curve scaled by that ratio, C_OUT would be 5.8 pF, outside the 4.98 pF that §4.6 covers with a capacitor change.
 4. Peak drain current is 62–66 % of the 0.5 A rating, which the datasheet gives as both the continuous and the pulsed limit. Is that margin acceptable?
-5. Bias feed resistor: 470 Ω costs 2.1 mW of drive; 2.2 kΩ would need 22.5 mW of drive instead of 24.3 mW (`final_stage_drive.py`), but the gate leakage limit (0.5 mA at 5 V) could then shift the bias by 0.2 V. Decide after measuring the leakage of samples at the operating swing.
+5. Bias feed resistor: 470 Ω costs 2.1 mW of drive; 2.2 kΩ would need 19.5 mW of drive instead of 21.3 mW (`final_stage_drive.py`), but the gate leakage limit (0.5 mA at 5 V) could then shift the bias by 0.2 V. Decide after measuring the leakage of samples at the operating swing.
 6. The mask is 2f −40 dBc, 3f–6f −70 dBc and 7f −55 dBc. 2f and 7f are outside the FCC restricted bands; 8f to 10f, partly inside them, are not yet in the program's harmonic list (05-EM-2 adds them). Confirm the limits for 8f to 10f.
 7. Shield-can lid height over this stage (it lowers the inductance of the loops and affects 4f–7f). Antenna connector type.

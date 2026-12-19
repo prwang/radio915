@@ -27,35 +27,35 @@ Range of each length (mm, change from the start point), and what ends it
   gate trace: -0.002 (clearance or outline) to +2.000 (tuning bound)
   T1 fold: -0.158 (clearance or outline) to +0.283 (clearance or outline)
 Capacitors (pF): CH 2.7 (2.7 to 5.1; stock 2.7, 3, 3.3, 3.9, 4.3, 4.7, 5.1), C2 1.5 (1.5 to 3.3; stock 1.5, 1.8, 2.2, 2.4, 2.7, 3, 3.3), C3 2.7 (1.2 to 2.7; stock 1.2, 1.5, 1.8, 2.2, 2.4, 2.7), C4 2.2 (1.8 to 4.7; stock 1.8, 2.2, 2.4, 2.7, 3, 3.3, 3.9, 4.3, 4.7), CB 47 (12 to 47; stock 47), C_BLK 56 (22 to 100; stock 22, 24, 27, 30, 33, 36, 39, 43, 47, 51, 56, 62, 68, 75, 82, 91, 100), C_BYP 68 (33 to 68; stock 33, 36, 39, 43, 47, 51, 56, 62, 68)
-Step inside the ranges, capacitors continuous: CH -0.436, T1 -1.398, C2 +0.088, C3 -0.234, C4 +1.143, LF height +0.301, L2 height +1.187, L3 height -0.206, L_D height -0.785, gate trace -0.002, T1 fold -0.031; CH 2.700, C2 1.517, C3 2.606, C4 1.919, CB 47.000, C_BLK 38.556, C_BYP 33.751 pF
-Standard capacitors, one at a time: CH 2.700 -> 2.7 pF; C2 1.517 -> 1.5 pF; C_BLK 38.525 -> 39 pF; C_BYP 33.606 -> 33 pF; C3 2.617 -> 2.7 pF; C4 1.963 -> 2.2 pF
-Step taken: CH -0.393, T1 -1.398, C2 +0.088, C3 -0.271, C4 +0.203, LF height +0.329, L2 height +0.728, L3 height -0.098, L_D height -0.739, gate trace -0.002, T1 fold -0.069; CH 2.700, C2 1.500, C3 2.700, C4 2.200, CB 47.000, C_BLK 39.000, C_BYP 33.000 pF; length at the end of its range: gate trace
-Geometry at the step: clearance at 0.1524 mm no violation; stage 05 11.82 x 11.30 mm, both stages 14.79 x 11.30 mm inside 12 x 12 and 15 x 15 mm
+Step inside the ranges, capacitors continuous: CH -0.548, T1 -1.668, C2 +0.070, C3 -0.203, C4 +1.685, LF height +0.323, L2 height +1.322, L3 height -0.237, L_D height -1.101, gate trace -0.002, T1 fold -0.158; CH 2.700, C2 1.500, C3 2.539, C4 1.800, CB 47.000, C_BLK 35.673, C_BYP 38.748 pF
+Standard capacitors, one at a time: C2 1.500 -> 1.5 pF; C4 1.800 -> 1.8 pF; CH 2.700 -> 2.7 pF; C_BYP 38.748 -> 36 pF; C_BLK 38.903 -> 39 pF; C3 2.595 -> 2.4 pF
+Step taken: CH -0.555, T1 -1.625, C2 +0.086, C3 -0.048, C4 +1.933, LF height +0.305, L2 height +1.154, L3 height -0.327, L_D height -1.083, gate trace -0.002, T1 fold -0.158; CH 2.700, C2 1.500, C3 2.400, C4 1.800, CB 47.000, C_BLK 39.000, C_BYP 36.000 pF; length at the end of its range: gate trace, T1 fold
+Geometry at the step: clearance at 0.1524 mm no violation; stage 05 12.00 x 11.91 mm, both stages 14.96 x 11.91 mm inside 12 x 12 and 15 x 15 mm
 Picture: results/lengths_step.png
 
 Capacitors (pF): CH, C2, C3, C4, CB, C_BLK, C_BYP
   start point (field)                    2.7     1.5     2.7     2.2      47      56      68
-  step, predicted                        2.7     1.5     2.7     2.2      47      39      33
-  step, capacitors continuous, predicted     2.7    1.52    2.61    1.92      47    38.6    33.8
+  step, predicted                        2.7     1.5     2.4     1.8      47      39      36
+  step, capacitors continuous, predicted     2.7     1.5    2.54     1.8      47    35.7    38.7
 
 Stage 05, information rows (not conditions): reflection at the die, |Z| at 2f and 3f in ohm, loss dB at 915 MHz; the mask (conditions): harmonics at the load dBc, the worst channel, assumed currents; and the sum of squared violations of the conditions
                                      reflection        Z2f        Z3f       loss         2f         3f         4f         5f         6f         7f  violation
   start point (field)                   0.07812      3.906      122.8     0.3087     -38.43     -57.98     -80.67     -97.35     -90.08     -65.75     64.254
-  step, predicted                       0.05627      5.107      306.4     0.3232      -40.3      -70.3     -83.88     -87.91     -86.29     -60.82      0.000
-  step, capacitors continuous, predicted    0.05406       4.96      276.5     0.3187      -40.3      -70.3     -82.55     -89.39     -82.85     -56.06      0.000
+  step, predicted                       0.05544      5.622      185.9     0.3145      -40.3     -70.31     -82.29      -89.2     -82.58      -55.3      0.000
+  step, capacitors continuous, predicted    0.05565       5.34        182     0.3154      -40.3     -71.13     -82.78     -88.24     -82.56      -55.3      0.000
   limit                                     0.1      5.647      169.4       0.25        -40        -70        -70        -70        -70        -55
 
-Efficiency (drain_hb.py, typical part, 8.64 V, 25 C, +28.0 dBm at the load), channels 915 MHz, 902 MHz, 928 MHz; condition: battery-to-RF at least 50 % (SYS-3). Information: drain efficiency break-even 77.25 %, drain_hb's drive (0.3 dB match loss assumed) against DRIVE_MAX_MW 25.31, 24.90, 26.34 mW
+Efficiency (drain_hb.py, typical part, 8.64 V, 25 C, +28.0 dBm at the load), channels 915 MHz, 902 MHz, 928 MHz; condition: battery-to-RF at least 50 % (SYS-3). Information: drain efficiency break-even 77.25 %, the field's drive and drain_hb's (0.3 dB match loss assumed) against DRIVE_MAX_MW 25.31, 24.90, 26.34 mW
                                       from the cell   battery-to-RF %          drain efficiency %       drive mW (field)       drive mW (drain_hb)    load power at 6 V gate, sizing case, dB over +28.0 dBm
-  start point (field)                   1270.6 mW    49.77  49.14  50.08    77.86  76.54  78.55    17.50  16.36  19.05    24.83  23.42  26.77    +0.41  +0.52  +0.30
-  step, predicted                       1218.3 mW    52.08  51.22  52.09    82.70  80.89  82.84    19.78  18.69  22.94    26.99  25.30  31.07    +0.12  +0.24  +0.00
-  step, capacitors continuous, predicted    1216.5 mW    52.13  51.41  52.07    82.72  81.18  82.71    19.77  18.55  22.87    27.15  25.39  31.13    +0.12  +0.23  -0.00
+  start point (field)                   1270.6 mW    49.77  49.14  50.08    77.86  76.54  78.55    17.50  16.36  19.05    21.79  20.48  23.59    +0.41  +0.52  +0.30
+  step, predicted                       1215.5 mW    52.19  51.37  52.20    82.76  81.01  82.89    19.59  18.60  22.58    24.25  23.00  27.77    +0.12  +0.22  -0.00
+  step, capacitors continuous, predicted    1215.5 mW    52.19  51.38  52.18    82.78  81.05  82.87    19.50  18.49  22.48    24.29  23.08  27.77    +0.11  +0.22  -0.00
 
 Input stage (network.input_j; conditions |Gamma| 0.1 (the GRF2013's data are into 50 ohm), drive margin >= 0 dB, loop |S22 S11| < 1; information: match loss, 0.3 dB assumed by drain_hb's drive), channels 915 MHz, 902 MHz, 928 MHz
                                       |Gamma| at RF_OUT        match loss dB           drive margin dB (design, hot)   largest loop
-  start point (field)                  0.359  0.324  0.391     0.599  0.599  0.599     +2.18  +2.68             0.692
-  step, predicted                      0.016  0.095  0.092     1.056  1.169  0.984     +2.17  +2.61             0.703
-  step, capacitors continuous, predicted   0.020  0.072  0.100     1.001  1.087  0.945     +2.20  +2.65             0.703
+  start point (field)                  0.359  0.324  0.391     0.599  0.599  0.599     +2.10  +2.68             0.692
+  step, predicted                      0.015  0.067  0.089     0.897  0.939  0.869     +1.61  +2.72             0.709
+  step, capacitors continuous, predicted   0.033  0.059  0.091     0.817  0.835  0.804     +1.63  +2.75             0.710
 
 Squared violations by condition (1 = clearly wrong: a harmonic 3 dB over, the load power at 6 V gate 0.3 dB short, battery-to-RF 1 point under
 SYS-3; |Gamma| at RF_OUT 0.1 over, the drive margin 0.3 dB short, the loop 0.2 over 1)
@@ -64,6 +64,6 @@ SYS-3; |Gamma| at RF_OUT 0.1 over, the drive margin 0.3 dB short, the loop 0.2 o
   step, predicted                          0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000
   step, capacitors continuous, predicted       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000
 
-The step is the stored design now (data/stage05_field_trim.json, data/input_stage_field_trim.json, data/final_stage_field_parts.json), geometry a7f41e9bd23d06f170ba: solve its field (field.py), then run this program again: the field there checks the step and starts the next one
+The step is the stored design now (data/stage05_field_trim.json, data/input_stage_field_trim.json, data/final_stage_field_parts.json), geometry afbff9768ec6d3d7c980: solve its field (field.py), then run this program again: the field there checks the step and starts the next one
 
-Whole run 42 s
+Whole run 27 s

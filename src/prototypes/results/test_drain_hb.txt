@@ -1,4 +1,4 @@
-Operating point: drain efficiency 77.86 %, gate swing +/-1.432 V, drive 24.83 mW, cell 1243.6 mW; harmonic-balance residual 8.3e-17 A
+Operating point: drain efficiency 77.86 %, gate swing +/-1.432 V, drive 21.79 mW, cell 1243.6 mW; harmonic-balance residual 8.3e-17 A
 Power into the network at all harmonics 679.46 mW of 870.11 mW DC (the rest is dissipated in the channel)
 Derivative: reverse mode / central difference, and the largest relative error (scaled by the row's largest entry)
   cell_mw  PL1 -21.89/-21.89, Re Z1 +2.384/+2.384, Re Z2 +0.8552/+0.8552;  error 2.1e-08, forward against reverse 2.1e-15

@@ -107,26 +107,26 @@ Driver at 24.1 mA, LO +6 dBm (overhead 256 mW) in every row:
 
 | Operating point (+28.0 dBm, typical curves unless stated) | Drain efficiency | Drive | Driver OP1dB margin (14.53 dBm at 24.1 mA) | Battery-to-RF at a 3.0 / 3.7 / 4.2 V cell |
 |---|---|---|---|---|
-| **Design point: 8.64 V, board 25 °C, quiescent current 10 mA** | 77.9 % | 24.3 mW (13.9 dBm) | +0.68 dB | **50.6 / 51.3 / 51.8 %** |
-| Board 60 °C | 77.2 % | 29.4 mW | −0.14 dB | 50.2 / 50.9 / 51.4 % |
-| Board 60 °C, V_PA 8.54 V | 77.8 % | 31.0 mW | −0.38 dB | 50.6 / 51.3 / 51.7 % |
-| Board −20 °C | 78.7 % | 20.7 mW | +1.37 dB | 51.0 / 51.7 / 52.2 % |
-| Quiescent current 2 mA, 25 °C | 79.9 % | 32.5 mW | −0.59 dB | 51.6 / 52.3 / 52.8 % |
-| Quiescent current 30 mA, 25 °C | 74.9 % | 18.4 mW | +1.88 dB | 49.1 / 49.7 / 50.2 % |
-| Limit case: RDS(on) maximum, same current (R only), 25 °C | 76.4 % | 46.2 mW | −2.12 dB | 49.9 / 50.5 / 51.0 % |
-| Limit case: RDS(on) maximum, less current (R and I), 25 °C | 76.5 % | 52.3 mW | −2.65 dB | 49.9 / 50.6 / 51.0 % |
-| Limit case, R only, 60 °C | 75.3 % | 63.0 mW | −3.46 dB | 49.3 / 50.0 / 50.4 % |
-| Limit case, R and I, 60 °C | 75.5 % | 72.1 mW | −4.04 dB | 49.4 / 50.0 / 50.5 % |
+| **Design point: 8.64 V, board 25 °C, quiescent current 10 mA** | 77.9 % | 21.3 mW (13.3 dBm) | +1.24 dB | **50.6 / 51.3 / 51.8 %** |
+| Board 60 °C | 77.2 % | 26.1 mW | +0.37 dB | 50.2 / 50.9 / 51.4 % |
+| Board 60 °C, V_PA 8.54 V | 77.8 % | 27.6 mW | +0.12 dB | 50.6 / 51.3 / 51.7 % |
+| Board −20 °C | 78.7 % | 18.0 mW | +1.97 dB | 51.0 / 51.7 / 52.2 % |
+| Quiescent current 2 mA, 25 °C | 79.9 % | 29.0 mW | −0.10 dB | 51.6 / 52.3 / 52.8 % |
+| Quiescent current 30 mA, 25 °C | 74.9 % | 15.9 mW | +2.51 dB | 49.1 / 49.7 / 50.2 % |
+| Limit case: RDS(on) maximum, same current (R only), 25 °C | 76.4 % | 41.9 mW | −1.68 dB | 49.9 / 50.5 / 51.0 % |
+| Limit case: RDS(on) maximum, less current (R and I), 25 °C | 76.5 % | 47.6 mW | −2.24 dB | 49.9 / 50.6 / 51.0 % |
+| Limit case, R only, 60 °C | 75.3 % | 57.8 mW | −3.09 dB | 49.3 / 50.0 / 50.4 % |
+| Limit case, R and I, 60 °C | 75.5 % | 66.4 mW | −3.69 dB | 49.4 / 50.0 / 50.5 % |
 
 - **Design point: 51.3 % at a 3.7 V cell, 50.6 % at 3.0 V**, with the 0.25 dB allowance for the output network, the driver at 24.1 mA and the LO at +6 dBm. Break-even: drain efficiency × converter efficiency ≥ 66.4 %, which is 75.41 % drain efficiency at 88.1 % (`results/efficiency_budget.json`). With the output network's computed loss (0.270 dB): 50.4 / 51.1 / 51.6 %. In power save a typical converter sits 1 % above the set-point (8.730 V): on the stored network battery-to-RF is there 0.3 points lower than at 8.643 V (`vpa_pfm.txt`).
-- At 24.1 mA the driver does not give the gain it needs from −5.60 dBm (PRD 04 §3). Overhead against the driver's quiescent current: 241 / 259 / 277 / 313 / 370 mW at 20 / 25 / 30 / 40 / 56 mA, break-even η_d × η_VRM 65.5 / 66.7 / 67.9 / 70.4 / 74.9 % (`efficiency_budget.txt` section 3). Every 10 mA of driver current costs about 36 mW from the cell. The output network design (`output_network_printed.py`) chooses the driver current and the LO level with the network. With the V_PA converter in power save (88.1 % at a 3.7 V cell, PRD 06 §2.1) the same program finds a point that meets every condition, the driver's compressed gain included: LO +9.71 dBm, driver 24.0 mA, battery-to-RF 51.4 / 50.4 / 51.8 % at 915 / 902 / 928 MHz, the network moving by at most 0.24 mm (l4); it is not adopted: the stored network stays until the owner decides how the gain is closed (BACKLOG item 4), after the field step of item 25. (Task 04-SIM-2.)
+- At 24.1 mA the driver does not give the gain it needs from −5.60 dBm (PRD 04 §3). Overhead against the driver's quiescent current: 241 / 259 / 277 / 313 / 370 mW at 20 / 25 / 30 / 40 / 56 mA, break-even η_d × η_VRM 65.5 / 66.7 / 67.9 / 70.4 / 74.9 % (`efficiency_budget.txt` section 3). Every 10 mA of driver current costs about 36 mW from the cell. The output network design (`output_network_printed.py`) chooses the driver current and the LO level with the network. With the V_PA converter in power save (88.1 % at a 3.7 V cell, PRD 06 §2.1) and the field's source inductance (0.164 nH), the same program meets every condition, the driver's compressed gain included, at LO +9.35 dBm and 20.0 mA (battery-to-RF 52.3 / 51.3 / 52.7 % at 915 / 902 / 928 MHz), but the stage as drawn with the field trim is 12.04 × 11.90 mm, outside 12 × 12 mm, so the run ends FAIL; nothing is stored: the stored network stays until the owner decides how the gain is closed (BACKLOG item 4). (Task 04-SIM-2.)
 - Hot, the firmware raises the driver to 40 mA, where its OP1dB is 16.21 dBm; the overhead is then 313 mW (`efficiency_budget.txt` section 3). The battery-to-RF efficiency of the hot cases with the driver at 40 mA is task 06-SIM-5.
 - The limit cases are not measured parts. They stack datasheet maxima and assume how such a part's transfer curve looks (PRD 05 §4.1).
-- Assumptions in the budget: the +3.3 V RF converter's efficiency from the 5 V curve (Figure 38); the driver's DC power at its quiescent current; LO stage +6.3 dBm at 24.3 %, the 44 % start value for a full swing scaled to the swing the 5 V rating allows (02-SIM-1); IF buffer 37.8 mW from the 74LVC1G34 data sheet and the ring model (03-MEAS-1); VCO and cascode 10 mA; source inductance of the final 0.25 nH; the static device model. The MCU is excluded: the STM32U545 takes about 21 mW on +2.8 V DIG, 26 mW from the cell through the +3.3 V RF converter (`efficiency_budget.py`).
+- Assumptions in the budget: the +3.3 V RF converter's efficiency from the 5 V curve (Figure 38); the driver's DC power at its quiescent current; LO stage +6.3 dBm at 24.3 %, the 44 % start value for a full swing scaled to the swing the 5 V rating allows (02-SIM-1); IF buffer 37.8 mW from the 74LVC1G34 data sheet and the ring model (03-MEAS-1); VCO and cascode 10 mA; source inductance of the final 0.164 nH (field solution); the static device model. The MCU is excluded: the STM32U545 takes about 21 mW on +2.8 V DIG, 26 mW from the cell through the +3.3 V RF converter (`efficiency_budget.py`).
 
 ## 5. Layout
 
-- Both TPS63070 converters per the datasheet layout: input and output capacitors tight to the pins, inductor adjacent, PGND return short. The +3.3 V RF converter is a copy of the V_PA converter's layout (same part, inductor and capacitor placement; only the divider differs). Place both ≥ 20 mm from the VCO can and the PLL. Nothing switched routes under an RF stage.
+- Both TPS63070 converters per the datasheet layout: input and output capacitors tight to the pins, inductor adjacent, PGND return short. The +3.3 V RF converter is a copy of the V_PA converter's layout (same part, inductor and capacitor placement; only the divider differs). Orient each converter (its layout may be mirrored) so that its switching side, the inductor and the SW nodes with their input and output current loops, faces away from the VCO can and the PLL; only the filtered output (V_PA after its LC filter, +3.3 V RF after its post-filter) runs toward them. Nothing switched routes under an RF stage.
 - V_PA runs along the board edge to the stage-05 feed through the LC post-filter.
 - Second-stage LC on the +3.3 V RF output before the LDOs and the driver feed.
 

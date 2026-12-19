@@ -36,7 +36,7 @@
 
 ### 3.2 Synthesizer and loop filter
 - Loop filter components on the top layer between CP and the VTUNE output. The CP-to-C1 trace should be ≤ 5 mm.
-- The `VTUNE` trace to stage 02 is guarded by ground on both sides and runs inside the stage-02 shield can boundary. Keep it away from the RF output path and the two switching converters (≥ 20 mm).
+- The `VTUNE` trace to stage 02 is guarded by ground on both sides and runs inside the stage-02 shield can boundary. Keep it away from the RF output path and from the switching side of the two converters (their inductors and SW nodes face away from the PLL and VCO, PRD 06 §5).
 - Decoupling: 100 nF + 10 pF on each supply pin, vias in pad.
 
 ### 3.3 RF feedback input path (EM task)

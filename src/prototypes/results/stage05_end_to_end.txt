@@ -1,12 +1,12 @@
 Network (field solution) at the intrinsic drain: 1f 54.7+8.5j, 2f 0.4-3.9j, 3f 15.2-121.9j, 4f 0.2-17.4j, 5f 0.1-10.9j, 6f 0.3-8.0j, 7f 0.9-6.6j ohm
 
 case                                         gate swing  drain eff  DC to load  I_DC    V_DS peak  T_J    drive     harmonics at the load 2f..7f (dBc)
-typical part                   8.64 V  25 C  +/-1.43 V    77.9 %     72.5 %  100.7 mA   16.6 V    42 C   24.8 mW    -40.4  -63.8  -81.9 -108.4  -83.8  -72.4
-typical part                   8.54 V  60 C  +/-1.69 V    77.9 %     72.6 %  101.8 mA   16.6 V    77 C   31.8 mW    -40.7  -62.4  -85.3 -100.7  -81.7  -71.8
-RDS(on) max, same current (R o 8.64 V  25 C  +/-1.81 V    76.7 %     71.4 %  102.2 mA   16.8 V    43 C   47.1 mW    -40.8  -61.5  -87.9  -97.8  -80.3  -71.3
-RDS(on) max, less current (R a 8.64 V  25 C  +/-1.97 V    76.7 %     71.4 %  102.2 mA   16.8 V    44 C   53.6 mW    -40.9  -61.5  -87.7  -97.9  -80.5  -71.4
-typical part, channel 902 MHz  8.64 V  25 C  +/-1.40 V    76.5 %     71.4 %  102.3 mA   16.7 V    44 C   23.4 mW    -38.3  -63.7  -81.0 -111.6  -88.0  -77.1
-typical part, channel 928 MHz  8.64 V  25 C  +/-1.48 V    78.5 %     73.1 %   99.9 mA   16.5 V    42 C   26.8 mW    -42.6  -63.8  -81.1 -103.1  -80.2  -68.2
+typical part                   8.64 V  25 C  +/-1.43 V    77.9 %     72.5 %  100.7 mA   16.6 V    42 C   21.8 mW    -40.4  -63.8  -81.9 -108.4  -83.8  -72.4
+typical part                   8.54 V  60 C  +/-1.69 V    77.9 %     72.6 %  101.8 mA   16.6 V    77 C   28.3 mW    -40.7  -62.4  -85.3 -100.7  -81.7  -71.8
+RDS(on) max, same current (R o 8.64 V  25 C  +/-1.81 V    76.7 %     71.4 %  102.2 mA   16.8 V    43 C   42.6 mW    -40.8  -61.5  -87.9  -97.8  -80.3  -71.3
+RDS(on) max, less current (R a 8.64 V  25 C  +/-1.97 V    76.7 %     71.4 %  102.2 mA   16.8 V    44 C   48.8 mW    -40.9  -61.5  -87.7  -97.9  -80.5  -71.4
+typical part, channel 902 MHz  8.64 V  25 C  +/-1.40 V    76.5 %     71.4 %  102.3 mA   16.7 V    44 C   20.5 mW    -38.3  -63.7  -81.0 -111.6  -88.0  -77.1
+typical part, channel 928 MHz  8.64 V  25 C  +/-1.48 V    78.5 %     73.1 %   99.9 mA   16.5 V    42 C   23.6 mW    -42.6  -63.8  -81.1 -103.1  -80.2  -68.2
 
 Harmonic currents of the drain over the fundamental, 2f..7f: 0.422 0.073 0.083 0.031 0.087 0.054   (the mask conditions assume 0.424 0.1 0.085 0.1 0.036 0.1)
 Whole transmitter at the first case: 870 mW into the drain, VRM 88.1 %, everything else 256 mW: 1244 mW from the cell for 631 mW, 50.7 %
