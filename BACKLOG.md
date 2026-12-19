@@ -60,3 +60,17 @@ result, what is left) in the same commit as its work, and deletes it when the ta
    `VG_FINAL` with R619 100 kΩ pull-down (was 10 kΩ / 100 nF and 10 kΩ, which halved the bias and made a 1 ms ramp). `DRV_TRIM_G` becomes
    `DRV_TRIM` straight to R_EN / VENABLE. MUXOUT and VRM_PG go to MCU pins only (MUXOUT on an EXTI-capable pin). Regenerate schematic and board,
    ERC/DRC 0, parity 0, update `src/pcb/README.md`; then continue item 6 with the freed area and the removed crossings.
+24. **V_PA converter survey for efficiency** (owner, 19 December 2026). Today: TPS63070 buck-boost in forced PWM, 85.5–86.4 % at 3.0–4.2 V in, 9 V
+   out (SLVSC58B Figure 14), about 140 mW of loss at about 0.86 W out (8.643 V, about 100 mA; PRD 06 §2). V_PA is always above the cell, so a
+   synchronous boost suffices. Goal: a converter that gives V_PA at ≥ 93 % in the conditions below, or the best that exists, with numbers.
+   Conditions: input 3.0–4.2 V (Li-ion; starts at 3.0 V), output 8.643 V (feedback divider allowed), 90–110 mA load, fixed-frequency (forced-PWM)
+   operation at that load, set-point accuracy ±1 % or better over temperature (the reference's spec), output ≤ 9 V within tolerance, ripple and
+   switching frequency stated (spurs on the drain: 06-SIM-3), no output disconnect needed. Candidates: TI first (small synchronous boosts with a
+   forced-PWM option, also TPS610891 and the TPS63070's siblings), then ADI/Maxim, ST, onsemi, Richtek, Diodes, Monolithic Power, Renesas. Method:
+   the maker's datasheet (fetch it; note revision and date); read the efficiency at 3.0 / 3.7 / 4.2 V in, ~9 V out, 100 mA from the curve's
+   vector data where possible (as done for the TPS63070: overlay the trace on the curve image and keep the picture), stating the inductor and
+   mode of that curve; where no curve exists at this point, say so, do not extrapolate. For the best two: a loss estimate from datasheet R_DS(on),
+   quiescent current and switching frequency with a stocked inductor (DCR), stock check with screenshot (`src/CLAUDE.md` rule 11), and the
+   battery-to-RF it gives (`efficiency_budget.py` with its curve, run under `timeout 45`; scratch only, the design is not changed). Deliver: a
+   table (part, topology, mode, efficiency at the three inputs, accuracy, f_sw, package, stock), the recommendation, pictures of the read curves;
+   write the result into this item (no design change, no PRD change before the owner decides); commit on a branch `vpa-survey`, no merge.
