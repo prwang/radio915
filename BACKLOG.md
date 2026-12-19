@@ -9,32 +9,12 @@ result, what is left) in the same commit as its work, and deletes it when the ta
 
 ## Now
 
-2. **Copper field solve of the current geometry:** `nice -n 19 python3 field.py` in `src/em/stage05/ngsolve` (layered: key = geometry + solver code; about 45–55 min, peak 40–45 GB), then `analyse.py` (post-processing, 45 s rule). Last solve (809771a, the
-   corrected geometry, old coupled solver): 2f −38.4 dBc, 3f −58.0 dBc (|Z(3f)| 122 Ω against 204 Ω in the circuit model, probably the T1 fold),
-   battery-to-RF 49.4 / 50.0 / 50.3 % at 902 / 915 / 928 MHz, |Γ| at RF_OUT 0.32–0.39 (limit 0.10); 4f–7f, drive margin, stability, layout met.
 3. **Field steps** of stage 05 and the input stage until every judged row holds in the field: mask, battery-to-RF ≥ 50 % per channel, |Γ| ≤ 0.10 at
-   RF_OUT, drive margin, 6 V gate rating, stability, 15 × 15 mm and the layout rules (PRD 05).
-5. **Mesh refinement stops at its unknowns cap** before its two-pass criterion (remaining error 0.8–1.3 tolerances at 3.3–3.6 M unknowns; the
-   port-level goals of `field.py` behave the same, 0.95 at 3.34 M). Resolve before acceptance.
-6. **Front-end KiCad layout: narrower floorplan, then the between-stage routing** (after item 23; branch `frontend-layout`, worktree
-   /home/ubuntu/tx915_frontend, `src/pcb/`). Owner (19 December 2026), marked on `src/pcb/floorplan_owner.webp` (the board picture with the new
-   outline in blue): the board becomes as narrow as the blue box, about 57 % of today's width, same height. Inside it, left column top to bottom:
-   the VCO block (stage 02 with its shield can) rotated −90°, then the PLL (stage 01, U1 and its loop filter) rotated −90°, with the PLL tap and
-   LO path running to the mixer MX1 (green stroke). Top right: the +3.3 V RF converter U2 and its parts stay where they are ("keep 3.3 here
-   only"). The V_PA converter U9 and its parts (today right of U2, crossed out) move to the bottom middle ("+8.6 supply"). The PA block moves
-   left into the bottom right of the box, J1 brought to it. U11/U13/U15 are gone (item 23). MCU, mixer, SAWs and the IF filter stay roughly where
-   they are. Then route: 0 open connections inside stages, as few between stages as reachable; bridges 1206 (several tracks in one pad gap) or
-   0603/0805, each a stocked part with a parts-log row and screenshot (`src/CLAUDE.md` rule 11); L2 without tracks; dangling items are errors;
-   DRC 0, ERC 0, parity 0. DRV_TRIM_G / VG_FINAL wait for the PA block. Report the board size and the open connections by stage pair; post the
-   top-copper picture on the desktop (`DISPLAY=:10`, `src/env/post.py`, detached: it stays open); commit on the branch; update this item.
-
-## Decisions (owner)
-
-7. **SYS-5** in PRD 00 reads ≤ −69 dBc for 2f–7f; the design mask is 2f −40, 3f–6f −70, 7f −55 dBc. Rewrite SYS-5 to the mask?
-8. **02-4, LO stage current ≤ 3.5 mA.** With the SAV-541+ drain held to its 5 V rating on +3.3 V RF the stage runs at about 24 %: 5.3 mA at +6 dBm,
-   13.4 mA at +10 dBm; 3.5 mA gives +4.2 dBm. Raise the limit, or another LO-stage part.
-10. **R_L sized for the typical part** instead of the RDS(on)-maximum part at the lowest V_PA (`src/CLAUDE.md` rule 4: no design on tolerance corners
-    before samples). Reported effect: R_L 62.7 Ω, drain efficiency 80.9 % against 77.9 %, drive +0.6 dB; no help to the driver's gain.
+   RF_OUT, drive margin, 6 V gate rating, stability, 15 × 15 mm and the layout rules (PRD 05). State: field at geometry d80f09a1 (3.25 M
+   unknowns, adaption not converged, gradient check 2.7e-5): 2f −38.4, 3f −58.0 dBc, battery-to-RF 49.8 / 49.1 / 50.1 %, |Γ| 0.36 / 0.32 / 0.39.
+   Step 1 adopted (`lengths.py`, 42 s): predicts every judged row met, |Γ| 0.016 / 0.095 / 0.092, battery-to-RF 52.1 / 51.2 / 52.1 %, 2f −40.3,
+   3f −70.3 dBc; match loss (information) rises to 1.0–1.2 dB; C_BLK 39 pF and C_BYP 33 pF need stock checks. Next: `field.py` at geometry
+   a7f41e9b (about 45–55 min), then `lengths.py` (check of the step) and `analyse.py`.
 4. **Driver gain closure** (branch `lo-driver-opt`; PRD 04 task 04-SIM-2). Done: the LO level at the mixer (+6 to +10 dBm,
    the MCA1-24LH+'s level) and the GRF2013 current are variables of `output_network_printed.py` with the network; the driver's input is a smooth
    function of the LO (ring table +6 to +10 dBm in 0.5 dB steps, `diode_ring.curve`); the LO stage's DC current follows the LO with its drain swing at
