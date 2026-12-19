@@ -18,8 +18,9 @@ from epc2038_sizing import P_ANT_MIN, LOSS_DB, P_C, V_PA_NOM, V_PA_MIN
 
 jax.config.update("jax_enable_x64", True)            # driver_mw is array-safe (JAX): double precision as in the programs that differentiate it
 ETA_BUCK = 0.90
-# TPS63070 efficiency, read from TI datasheet SLVSC58B Figure 13 (V_OUT = 9 V, PS/SYNC low, 25 C, TI's 1.5 uH
-# inductor) at 100-120 mA: 86-87 % at V_IN = 3.0 V and 88.7-89.4 % at 4.2 V. The plot is a small bitmap: +/-1 point.
+# TPS63070 efficiency in power-save mode (PFM, PS/SYNC high), read from TI datasheet SLVSC58B Figure 13 (V_OUT = 9 V, 25 C, TI's
+# 1.5 uH inductor) at 100-120 mA: 86-87 % at V_IN = 3.0 V and 88.7-89.4 % at 4.2 V; the vector curves of the PDF give 86.6 / 88.0 / 89.0 %
+# at 110 mA. Forced PWM (PS/SYNC low, Figure 14) gives 85.5 / 86.0 / 86.4 % at 110 mA: 1.1 to 2.6 points less.
 # V_OUT = 8.28 V lies between Figure 11 (7 V) and Figure 13 (9 V); the 9 V figure is used, which is the lower one.
 ETA_VRM_READ = {3.0: 0.865, 3.7: 0.882, 4.2: 0.892}
 # Drive of the final: computed by final_stage_drive.py (drain_hb.py's harmonic balance with an idealised network) from the EPC2038 datasheet curves.
