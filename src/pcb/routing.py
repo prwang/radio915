@@ -52,7 +52,7 @@ TREE_ORDER = {"+2V8_VCO": ["U3.5", "C220.1", "R210.1", "R208.1", "R205.1", "R201
               "+3V3_RF": ["L604.2", "C618.1", "U5.1", "U5.3", "C621.1", "U14.5", "C611.1", "PA1.4", "U10.5", "C301.1",
                           "C302.1", "U3.1", "U3.3", "C219.1", "L203.2", "C215.1", "C216.1", "U4.1", "U4.3", "C619.1"],
               "+5V0_VP": ["U7.5", "C613.1", "RJ3.1", "R102.1"],
-              "+5V0_VPB": ["RJ3.2", "C624.1", "U12.5", "C626.1", "U13.5", "C627.1", "U15.5"]}
+              "+5V0_VPB": ["RJ3.2", "C624.1", "U12.5"]}
 
 STAGE = {p["ref"]: p["stage"][:2] for p in design.PARTS}
 NX = int(round(pl.BOARD_W / RES)) + 1
@@ -374,7 +374,7 @@ GND_VIA_AT = {"L1.2": [(0.6, 0.46)],    # the tank's ground end, beside the loop
               "U6.35": [(1.44, 0.0), (2.14, -0.5)], "U6.44": [(0.0, 1.41)],   # 44 (BOOT0): under the VDD11 run
               "U5.2": [(1.64, -0.2)],
               }         # the LDO's ground onto C621's ground pad: VRM_PG runs under the body
-FULL_PADS = {"L11.2"}   # ground pads joined solid to the L1 pour (too little room for thermal spokes)
+FULL_PADS = {"L11.2", "U5.2"}   # ground pads joined solid to the L1 pour (too little room for thermal spokes)
 GND_PAD_LINK = {"U6.47": ("J5.2", 2.6), "C604.2": ("U9.4", 0.4)}  # ground pin joined to a ground pad that has a via: up, across at this
                                          # height above the target pad, up again
 
@@ -874,22 +874,10 @@ def trunks(R):
         for (x1, y1), (x2, y2) in zip(pts[:-1], pts[1:]):
             if abs(x1 - x2) + abs(y1 - y2) > 1e-6:
                 R.track(net, x1, y1, x2, y2, wd)
-    # VRM PG from the pull-up R608 straight down under the body of U5 to RJ6 (U11's jumper)
-    xa_, ya_ = pad_xy(f, "R608", "2")
-    xu, _ = B(f["U5"].GetPosition())
-    xj, yj = pad_xy(f, "RJ6", "1")
-    line("VRM_PG", [(xa_, ya_), (xu, ya_ + 0.4), (xu, yj - 0.4), (xj, yj)])
-    # +2.8 V DIG around the VRM PG line: from the pull-up down the west side of U5 to its output, then through the
-    # gap of RJ6 and down the east side of U11 into its supply pin
+    # +2.8 V DIG: from the pull-up R608 down the west side of U5 to its output
     xa_, ya_ = pad_xy(f, "R608", "1")
     x5, y5 = pad_xy(f, "U5", "5")
-    xc, yc = pad_xy(f, "C623", "1")
-    x11, y11 = pad_xy(f, "U11", "5")
-    xw = x5 - 1.0
-    xe = x11 + 0.8
-    line("+2V8_DIG", [(xa_, ya_), (xw, ya_), (xw, y5), (x5, y5)], WIDTH["+2V8_DIG"])
-    line("+2V8_DIG", [(x5, y5), (x5, yj + 0.83), (xe, yj + 0.83), (xe, y11), (x11, y11)])
-    line("+2V8_DIG", [(xe, yc), (xc, yc)])
+    line("+2V8_DIG", [(xa_, ya_), (x5 - 1.0, ya_), (x5 - 1.0, y5), (x5, y5)], WIDTH["+2V8_DIG"])
     # U2's output: pin 8 to the top of its divider, through the gap of RJ4 to the output capacitors
     x8, y8 = pad_xy(f, "U2", "8")
     xr_, yr_ = pad_xy(f, "R615", "1")
@@ -913,10 +901,10 @@ def trunks(R):
     yg = sum(pad_xy(f, "RJ5", n)[1] for n in ("1", "2")) / 2
     xr_, yr_ = pad_xy(f, "R611", "1")
     line("V_PA", [(xa_, ya_), (xa_ - (yg - ya_), yg), (xr_, yg), (xr_, yr_)], WIDTH["V_PA"])
-    # VG_BUF from the buffer's output down its west side to R616
+    # VG_BUF from the buffer's output down its west side to R616, round R622
     xa_, ya_ = pad_xy(f, "U12", "1")
     xr_, yr_ = pad_xy(f, "R616", "1")
-    line("VG_BUF", [(xa_, ya_), (xa_ - 1.1, ya_), (xa_ - 1.1, yr_), (xr_, yr_)])
+    line("VG_BUF", [(xa_, ya_), (xa_ - 2.3, ya_), (xa_ - 2.3, yr_), (xr_, yr_)])   # R622 (VG_TRIM pull-down) inside
     # +3.3 V RF to the IF stage (03): from the PLL's LDO input down the west side, east along the bottom, through the
     # mixer body between its pad rows (south of the PLL lines, north of the IF line) and over the ground pads of the IF
     # shunts C11/L11 to C301. Fed this way the rail does not run between the MCU and the PLL.
@@ -950,8 +938,7 @@ def trunks(R):
             pts += [(xp_, yc_), (xp_, yp_)]
         line(net, pts)
     # MUXOUT: U1 pin 14 lies inside the PLL lines; it crosses them through the gap of the 1206 jumper RJ7, runs east
-    # between them and the +3.3 V feed through the mixer body, up east of the run and west to MCU pin 12 (PA2); the
-    # router joins U11 to it
+    # between them and the +3.3 V feed through the mixer body, up east of the run and west to MCU pin 12 (PA2)
     x14, y14 = pad_xy(f, "U1", "14")
     xj1, yj1 = pad_xy(f, "RJ7", "1")
     xj2, yj2 = pad_xy(f, "RJ7", "2")
