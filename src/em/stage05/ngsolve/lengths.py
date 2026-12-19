@@ -152,18 +152,25 @@ _con = jax.jit(lambda p, z, dz: evaluate(lin(z, dz, p), MARGIN)[0])
 _conj = jax.jit(jax.jacfwd(lambda p, z, dz: evaluate(lin(z, dz, p), MARGIN)[0]))
 
 
+ADOPT_TOL = 1e-4                                                                  # violation counted as none: 0.003 dB of drive or of load power, 0.01 point of efficiency
+
+
 def conditions(z, margin=0.0):
-    """Margins, power from the cell [mW] and operating points for the 8-port Z (21 frequencies); stops the run if the balance did not converge."""
+    """Margins, power from the cell [mW] and operating points for the 8-port Z (21 frequencies); None if the harmonic balance has no solution there
+    (+28.0 dBm out of reach of the network: a linear model far from its start can give such a Z)."""
     m, cell, op, res = _evaluate(jnp.asarray(z), margin)
     if not float(res) < hb.TOL_A:
-        sys.exit(f"harmonic balance not converged: residual {float(res):.1e} A")
+        return None
     return np.asarray(m), float(cell), jax.tree_util.tree_map(np.asarray, op)
 
 
 def violation(z):
-    """Sum of squared violations of the conditions (no margin), and by group."""
-    v = np.minimum(conditions(z)[0], 0.0) ** 2
-    return float(v.sum()), {gr: float(sum(q for c, q in zip(COND, v) if c.rsplit(" ", 2)[0] == gr or c == gr)) for gr in GROUPS}
+    """Sum of squared violations of the conditions (no margin), and by group; nan if the balance has no solution there."""
+    c = conditions(z)
+    if c is None:
+        return float("nan"), {gr: float("nan") for gr in GROUPS}
+    v = np.minimum(c[0], 0.0) ** 2
+    return float(v.sum()), {gr: float(sum(q for c_, q in zip(COND, v) if c_.rsplit(" ", 2)[0] == gr or c_ == gr)) for gr in GROUPS}
 
 
 def step(z, dz, lo=None, hi=None, start=None):
@@ -180,12 +187,23 @@ def step(z, dz, lo=None, hi=None, start=None):
     def f(p):
         v, g = _obj(jnp.asarray(p), z, dz)
         return float(v) * 1e-3, np.asarray(g) * 1e-3                     # in W: steps of the size of the conditions
+    con = lambda p: np.asarray(_con(jnp.asarray(p), z, dz))
+    conj = lambda p: np.asarray(_conj(jnp.asarray(p), z, dz))
+
+    def short(p):                                                         # squared shortfall of the conditions with MARGIN, and its exact gradient
+        c = np.minimum(con(p), 0.0)
+        return float(c @ c), 2 * c @ conj(p)
     for _ in range(8):
         x0 = np.clip(x0, lo_ + 1e-9, hi_ - 1e-9)
         r = minimize(f, x0, jac=True, method="SLSQP", bounds=list(zip(lo_, hi_)), options=dict(maxiter=300, ftol=1e-9),
-                     constraints=[dict(type="ineq", fun=lambda p: np.asarray(_con(jnp.asarray(p), z, dz)), jac=lambda p: np.asarray(_conj(jnp.asarray(p), z, dz)))])
+                     constraints=[dict(type="ineq", fun=con, jac=conj)])
         p = r.x
-        conditions(lin(z, dz, jnp.asarray(p)), MARGIN)                    # stops the run if the balance has no solution there
+        if not np.all(np.isfinite(con(p))) or short(p)[0] > ADOPT_TOL:
+            # no point that meets every condition was found: take the least shortfall inside the same bounds, then the least power from there
+            q = minimize(short, x0, jac=True, method="L-BFGS-B", bounds=list(zip(lo_, hi_)), options=dict(maxiter=500)).x
+            r2 = minimize(f, q, jac=True, method="SLSQP", bounds=list(zip(lo_, hi_)), options=dict(maxiter=300, ftol=1e-9),
+                          constraints=[dict(type="ineq", fun=con, jac=conj)])
+            p = r2.x if np.all(np.isfinite(con(r2.x))) and short(r2.x)[0] <= short(q)[0] else q
         if not bounded:
             return p
         _, bad, _, fits = geometry(p)
@@ -264,7 +282,12 @@ def efficiency_rows(zs):
         + ", ".join(f"{float(q)*1e3:.2f}" for q in DRIVE_MAX) + " mW), channels " + ", ".join(CH))
     say(f"  {'':34s}  from the cell   drain efficiency %       drive mW               load power at 6 V gate, sizing case, dB over +28.0 dBm")
     for name, q in zs:
-        m, cell, op = conditions(q)
+        c = conditions(q)
+        if c is None:
+            out.append(dict(row=name, cell_mw=float("nan")))
+            say(f"  {name:34s}  no harmonic balance there (+28.0 dBm out of reach)")
+            continue
+        m, cell, op = c
         rail = m[COND.index("gate rating " + CH[0]):][:3] * 0.3
         out.append(dict(row=name, cell_mw=cell, eta_d=op["eta_d"].tolist(), drive_mw=(op["drive"] * 1e3).tolist(), rail_db=rail.tolist()))
         say(f"  {name:34s}  {cell:8.1f} mW   " + " ".join(f"{e*100:6.2f}" for e in op["eta_d"]) + "   " + " ".join(f"{d*1e3:6.2f}" for d in op["drive"])
@@ -274,9 +297,11 @@ def efficiency_rows(zs):
 
 def adopt(start, new):
     """Adopt the solved step: (violation, power from the cell) of the start point and of the step on the rebuilt mesh. Less violation is better;
-    with no violation at the step, less power from the cell is better."""
+    with no violation at either (below ADOPT_TOL), less power from the cell is better. A step with no harmonic balance is not adopted."""
     (v0, p0), (v1, p1) = start, new
-    return v1 < v0 - 1e-9 or (v1 <= 1e-9 and v0 <= 1e-9 and p1 < p0)
+    if not np.isfinite(v1) or not np.isfinite(p1):
+        return False
+    return v1 < v0 - ADOPT_TOL or (v1 <= ADOPT_TOL and v0 <= ADOPT_TOL and p1 < p0)
 
 
 def table(rows):
@@ -310,7 +335,10 @@ def main():
     say(f"Solution, 8 ports at the 7 frequencies of one channel (assembly, ordering, 7 factorisations): {T['solve']:.0f} s")
     say(f"Adjoint gradient, dZ of 8 x 8 ports at the 7 frequencies of one channel: one unknown {T['grad1']:.1f} s, all {N} {T['grad_all']:.1f} s "
         f"({T['grad_all'] / N:.1f} s an unknown, no solution; one more solution would cost {T['solve']:.0f} s)")
-    r0, (c0, _), cell0 = met(z), violation(z), conditions(z)[1]
+    c_start = conditions(z)
+    if c_start is None:
+        sys.exit("harmonic balance has no solution at the start point: +28.0 dBm is out of reach of the solved network")
+    r0, (c0, _), cell0 = met(z), violation(z), c_start[1]
 
     say(f"\nGradient check at 1.83 GHz, the mesh moved by +{H} and -{H} mm for each unknown: largest error of dZ against its size")
     def moved_solutions(i):
@@ -336,7 +364,8 @@ def main():
     sens = {}
     for i, n in enumerate(NAMES.values()):
         q = met(z + 0.1 * dz[:, i])
-        sens[n] = {**{k: q[k][0] - r0[k][0] for k in r0}, "cell mW": conditions(z + 0.1 * dz[:, i])[1] - cell0}
+        cq = conditions(z + 0.1 * dz[:, i])
+        sens[n] = {**{k: q[k][0] - r0[k][0] for k in r0}, "cell mW": cq[1] - cell0 if cq else float("nan")}
         say(f"  {n}: " + "  ".join(f"{k} {v:+.3g}" for k, v in sens[n].items()))
 
     lo, hi, why = ranges()
@@ -345,8 +374,10 @@ def main():
         say(f"  {n}: {a:+.3f} ({wa}) to {b:+.3f} ({wb})")
     lin_ = lambda p: np.asarray(lin(jnp.asarray(z), jnp.asarray(dz), jnp.asarray(p)))
     pu = step(z, dz)
+    cu = conditions(lin_(pu))
     say(f"\nStep without bounds (inside +-{TRUST} mm): " + ", ".join(f"{n} {v:+.3f}" for n, v in zip(NAMES.values(), pu))
-        + f"; predicted {conditions(lin_(pu))[1]:.1f} mW from the cell (start {cell0:.1f} mW), violation {violation(lin_(pu))[0]:.3f} (linear model, far from the design an extrapolation)")
+        + (f"; predicted {cu[1]:.1f} mW from the cell (start {cell0:.1f} mW), violation {violation(lin_(pu))[0]:.3f}" if cu else "; no harmonic balance there")
+        + " (linear model, far from the design an extrapolation)")
     p = step(z, dz, lo, hi, start=pu)
     zp = lin_(p)
     at = [n for n, v, a, b in zip(NAMES.values(), p, lo, hi) if min(v - a, b - v) < 2e-3]

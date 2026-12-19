@@ -9,6 +9,7 @@ Then, as lengths.py does with a field solution:
   2. the derivative of the step's objective and conditions (Z linear in p, circuit, drain_hb) against central differences (only here);
   3. ranges(), the step without and with bounds, the layout check;
   4. the synthetic 8-port rebuilt at the step (the analogue of the mesh built and adapted at the step): prediction against result, and adopt().
+  5. a start the ranges cannot repair: the step must still return the least shortfall it can reach (less violation than the start), inside the layout.
 Passes if the derivatives agree, the step meets every condition as predicted (violation below 1e-6) and rebuilt (below 1e-4: the model is linear in Z), the layout check passes, the step is adopted, and the
 predicted and rebuilt power from the cell agree within 0.5 mW.
 Only the step logic is tested: the 8-port is synthetic, not a field solution. Run: timeout 45 ~/opt/ngsolve-venv/bin/python test_step.py
@@ -24,6 +25,7 @@ X = jnp.asarray([nw.VAL[n] for n in net.NAMES])
 CAL, FC = jnp.asarray(nw.RES["calibration"]), net.FIELD["v"]
 KL = net.KL0 * FC[9]
 OFFSET = np.array([0.25, 0.0, 0.0, 0.0, -0.4, 0.0, 0.15, 0.0])            # mm: lH, l1, l2, l3, l4, LF, L2, L3 heights
+OFFSET_B = np.array([0.0, 0.0, 1.5, 0.0, 0.0, 0.0, 0.0, 0.0])             # C2 trace 1.5 mm long: its range does not reach back
 NODES = ["n0", "n1", "sCH", "tCH", "vCH", "c1", "sBY", "a0", "nA", "s2", "t2", "v2", "a2", "sCB", "nB", "s3", "t3", "v3", "nC", "s4", "t4", "v4"]
 IX = {n: i for i, n in enumerate(NODES)}
 PORT_NODES = {"P1": ("n0", None), "P2": ("nC", None), "CH": ("sCH", "tCH"), "C2": ("s2", "t2"), "C3": ("s3", "t3"), "C4": ("s4", "t4"), "CB": ("sCB", "nB"), "CBY": ("sBY", None)}
@@ -117,10 +119,19 @@ if __name__ == "__main__":
     print("   violation: start %.3f, predicted %.3f, rebuilt %.3f" % tuple(viol))
     gain_pred, gain_real = rows[0]["cell_mw"] - rows[1]["cell_mw"], rows[0]["cell_mw"] - rows[2]["cell_mw"]
     adopted = L.adopt((viol[0], rows[0]["cell_mw"]), (viol[2], rows[2]["cell_mw"]))
-    ok &= viol[1] < 1e-6 and viol[2] < 1e-4 and adopted and abs(gain_pred - gain_real) < 0.5
+    ok &= viol[1] < 1e-6 and viol[2] < L.ADOPT_TOL and adopted and abs(gain_pred - gain_real) < 0.5
     print(f"4. power from the cell: {gain_pred:+.1f} mW less predicted, {gain_real:+.1f} mW less on the rebuilt 8-port (the start breaks conditions: the step "
           f"buys them back); adopted: {adopted}")
     print(f"   offset recovered: step + offset = " + ", ".join(f"{n} {v:+.3f}" for n, v in zip(L.NAMES.values(), p + OFFSET)) + " mm")
+    zb = np.asarray(field_like(jnp.asarray(OFFSET_B)))
+    dzb = np.moveaxis(np.asarray(jax.jacfwd(field_like)(jnp.asarray(OFFSET_B))), -1, 1)
+    pb = L.step(zb, dzb, lo, hi, start=L.step(zb, dzb))
+    vb = [L.violation(q)[0] for q in (zb, np.asarray(L.lin(jnp.asarray(zb), jnp.asarray(dzb), jnp.asarray(pb))), np.asarray(field_like(jnp.asarray(OFFSET_B + pb))))]
+    _, badb, _, fitsb = L.geometry(pb)
+    ok &= vb[1] < vb[0] and not badb and fitsb
+    print("5. a start the ranges cannot repair (" + ", ".join(f"{n} {v:+.2f}" for n, v in zip(L.NAMES.values(), OFFSET_B) if v) + " mm; the range of C2 ends at "
+          f"{lo[2]:+.2f} mm): step " + ", ".join(f"{n} {v:+.3f}" for n, v in zip(L.NAMES.values(), pb)) + "; violation start %.3f, predicted %.3f, rebuilt %.3f" % tuple(vb)
+          + f"; adopted: {L.adopt((vb[0], 0.0), (vb[2], 0.0))}")
     print(f"Whole test {time.time()-t0:.0f} s")
     print("RESULT: " + ("PASS" if ok else "FAIL"))
     sys.exit(0 if ok else 2)
