@@ -22,7 +22,7 @@ ETA_BUCK = 0.90
 # inductor) at 100-120 mA: 86-87 % at V_IN = 3.0 V and 88.7-89.4 % at 4.2 V. The plot is a small bitmap: +/-1 point.
 # V_OUT = 8.28 V lies between Figure 11 (7 V) and Figure 13 (9 V); the 9 V figure is used, which is the lower one.
 ETA_VRM_READ = {3.0: 0.865, 3.7: 0.882, 4.2: 0.892}
-# Drive of the final: computed by final_stage_drive.py from the EPC2038 datasheet curves (harmonic balance).
+# Drive of the final: computed by final_stage_drive.py (drain_hb.py's harmonic balance with an idealised network) from the EPC2038 datasheet curves.
 # Driver: one Guerrilla RF GRF2013 gain block (class A, GaAs pHEMT), no pre-driver. Datasheet point: OP1dB 22.5 dBm at
 # 5 V, 90 mA, 1.9 GHz, which is 39.5 % at compression. On the 3.0 V rail the knee takes a larger share: 34 % is assumed
 # for +15.5 dBm (35.5 mW from 3.0 V x 35 mA), with the output proportional to the quiescent current (15-100 mA).
@@ -61,7 +61,7 @@ def overhead_at_drive_mw(p_drive_mw):
 
 
 def system(r, eta_vrm):
-    """Cell power and battery-to-RF efficiency for one solved operating point r of final_stage_drive.solve()."""
+    """Cell power and battery-to-RF efficiency for one solved operating point r of final_stage_drive.at_power()."""
     v_pa = r["p_drain"] / (r["eta_d"] * r["i_dc"])
     final = v_pa * r["i_dc"] * 1e3 / eta_vrm
     over = overhead_at_drive_mw(r["p_drive"] * 1e3)
@@ -69,16 +69,10 @@ def system(r, eta_vrm):
 
 
 if __name__ == "__main__":
-    from scipy.optimize import brentq
-    from final_stage_drive import solve, CORNERS, I_DQ
+    from final_stage_drive import at_power, CORNERS, I_DQ
     P = P_ANT_MIN
     def point(v_pa, t_board, idq=None, dev=None, cs=1.0, **kw):
-        idq = I_DQ if idq is None else idq
-        dev = dev or {}
-        f = lambda a: solve(v_pa, a, idq, t_board, dev, cs, **kw)["p_ant"] - P
-        if f(3.4) < 0:
-            return None
-        return solve(v_pa, brentq(f, 0.4, 3.4, xtol=1e-3), idq, t_board, dev, cs, **kw)
+        return at_power(P, v_pa, I_DQ if idq is None else idq, t_board, dev or {}, cs, **kw)
     print(f"P_ant = {P*1e3:.0f} mW (+28.0 dBm), output loss {LOSS_DB} dB -> {P_C*1e3:.0f} mW at the drain")
     print("2.8 V loads [mW]:", {k: round(v, 1) for k, v in LOADS_2V8_MW.items()})
     print("3.0 V loads without the driver [mW]:", {k: round(v, 1) for k, v in LOADS_3V0_MW.items()})

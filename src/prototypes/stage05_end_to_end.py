@@ -1,6 +1,6 @@
 """Stage 05 end to end: the EPC2038 (datasheet curves) working into the output network as solved in 3D, all harmonics together.
 
-The harmonic balance is drain_hb.py (k = 1 ... 7, self-heating, gate swing for +28.0 dBm at the load, drive as in final_stage_drive.py). The network is
+The harmonic balance is drain_hb.py (k = 1 ... 7, self-heating, gate swing for +28.0 dBm at the load, drive from R_G, the source inductance and the bias feed). The network is
 not idealised here: at f0 to 7f0 the drain sees the complex impedance of the field solution at the intrinsic drain (C_OUT and the die inductance
 included), and the power at the load follows from the drain current of each harmonic and the solved transfer. So the loss, the detuning and the
 harmonic currents are results, not assumptions. The drive is computed at the channel's own frequency.
@@ -10,7 +10,6 @@ Run: timeout 45 python3 stage05_end_to_end.py
 """
 import json, os
 import numpy as np
-import final_stage_drive as fd
 import drain_hb as hb
 from epc2038_sizing import V_PA_NOM, V_PA_MIN
 from efficiency_budget import overhead_at_drive_mw
@@ -42,7 +41,7 @@ if __name__ == "__main__":
     print("Network (field solution) at the intrinsic drain: " + ", ".join(f"{k}f {z.real:.1f}{z.imag:+.1f}j" for k, z in zip(KS, Z)) + " ohm")
     print("\ncase                                         gate swing  drain eff  DC to load  I_DC    V_DS peak  T_J    drive     harmonics at the load 2f..7f (dBc)")
     out, vrm = [], hb.ETA_VRM
-    for name, (dev, cs) in fd.CORNERS.items():
+    for name, (dev, cs) in hb.CORNERS.items():
         for v, t in ((V_PA_NOM, 25.0), (V_PA_MIN, 60.0)) if not out else ((V_PA_NOM, 25.0),):
             r = at_power(v, t, dev, cs)
             tag = f"{name[:30]:30s} {v:.2f} V {t:3.0f} C"
@@ -51,7 +50,7 @@ if __name__ == "__main__":
             out.append(dict(case=name, v_pa=v, t_board=t, **r))
     edges = []
     for ch in CHANNELS[1:]:
-        dev, cs = next(iter(fd.CORNERS.values()))
+        dev, cs = next(iter(hb.CORNERS.values()))
         q = at_power(V_PA_NOM, 25.0, dev, cs, ch)
         print(f"typical part, channel {ch*1e3:.0f} MHz  {V_PA_NOM:.2f} V  25 C  +/-{q['amp']:.2f} V   {q['eta_d']*100:5.1f} %    {q['eta_load']*100:5.1f} %  {q['i_dc']*1e3:5.1f} mA  {q['vds_pk']:5.1f} V  {q['tj']:4.0f} C  {q['drive']*1e3:5.1f} mW   "
               + " ".join(f"{h:6.1f}" for h in q["hd"]))
