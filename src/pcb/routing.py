@@ -40,14 +40,14 @@ DETOUR = (2.5, 12.0)     # a connection longer than 2.5 x its straight distance 
 FINE = {"U6", "U1"}
 UNDER_BODY = {"U6": {"+2V8_DIG", "VDD11", "GND"}, "U1": {"+2V8_SYN", "GND"},
               # the passage under the mixer body, between its pad rows: the PLL lines, the MCU's reference and the IF
-              "MX1": {"PLL_CLK", "PLL_DATA", "PLL_LE", "MUXOUT", "REF_MCU", "IF"},
+              "MX1": {"PLL_CLK", "PLL_DATA", "PLL_LE", "MUXOUT", "REF_MCU", "IF", "+3V3_RF"},
               # nothing between the pad rows of the SAV-541+ (its two source pads are one lead inside)
               "Q1": set(), "Q2": set(), "Q3": set(), "Q4": set()}   # nets allowed under these ICs
 # nets that cross the LO line between the pads of a bridge part (design.py), and the order in which the rail's
 # pads join its tree (buck output first, then the power region, then the regions reached through a bridge or the
 # corridor)
 BRIDGES = {"C218": {"+5V0_VP", "+3V3_RF"}, "RJ1": {"+3V3_RF", "+5V0_VP"}, "L701": {"+2V8_DIG"},
-           "C208": {"+2V8_VCO"}, "C213": {"+2V8_VCO"}}
+           "C208": {"+2V8_VCO"}, "C213": {"+2V8_VCO"}, "R105": {"+2V8_SYN"}}
 TREE_ORDER = {"+2V8_VCO": ["U3.5", "C220.1", "R210.1", "R208.1", "R205.1", "R201.1"],
               "+3V3_RF": ["L604.2", "C618.1", "U5.1", "U5.3", "C621.1", "U14.5", "C611.1", "PA1.4", "U10.5", "C301.1",
                           "C302.1", "U3.1", "U3.3", "C219.1", "L203.2", "C215.1", "C216.1", "U4.1", "U4.3", "C619.1"],
@@ -914,6 +914,47 @@ def trunks(R):
     xa_, ya_ = pad_xy(f, "U12", "1")
     xr_, yr_ = pad_xy(f, "R616", "1")
     line("VG_BUF", [(xa_, ya_), (xa_ - 1.1, ya_), (xa_ - 1.1, yr_), (xr_, yr_)])
+    # +3.3 V RF to the IF stage (03): from the PLL's LDO input down the west side, east along the bottom, through the
+    # mixer body between its pad rows (south of the PLL lines, north of the IF line) and over the ground pads of the IF
+    # shunts C11/L11 to C301. Fed this way the rail does not run between the MCU and the PLL.
+    xu, yu = pad_xy(f, "U4", "3")
+    xc3, yc3 = pad_xy(f, "C301", "1")
+    yband, yif = 35.0, 34.1
+    xr = max(pcbnew.ToMM(p_.GetBoundingBox().GetRight()) - OX for p_ in f["MX1"].Pads())
+    xl = min(pcbnew.ToMM(p_.GetBoundingBox().GetLeft()) - OX for p_ in f["MX1"].Pads())
+    ylow = 36.3                                      # west of the mixer, below the PLL lines
+    line("+3V3_RF", [(xu, yu), (xu, ylow - 0.35), (xu + 0.35, ylow), (xl - 0.4, ylow), (xl - 0.4, yband),
+                     (xr + 1.7, yband), (xr + 1.7 + (yband - yif), yif), (xc3 - (yif - yc3), yif), (xc3, yc3)], 0.35)
+    # the MCU-PLL lines, drawn in their fixed order (U6 pins 2-5 = U1 pins 13, 12, 11 and R105): west of the MCU's
+    # west caps, east to clear the mixer's top pads, down into the mixer body, west under C103/C104 and up into U1;
+    # REF_MCU runs on to R105 below the +2V8_SYN loop. Each corner keeps the order (inner line turns first).
+    xs = [xl - 0.8 - 0.4 * (k + 1) for k in range(4)]          # west of the mixer: REF, CLK, DATA, LE
+    for k, (net, pin, upin) in enumerate([("REF_MCU", "5", None), ("PLL_CLK", "4", "11"), ("PLL_DATA", "3", "12"),
+                                          ("PLL_LE", "2", "13")]):
+        x6, y6 = pad_xy(f, "U6", pin)
+        xa_ = 43.6 - 0.4 * k                         # first column, west of C710/C704
+        ya_ = 24.0 + 0.4 * k                         # run east
+        xb_ = xr + 1.6 - 0.4 * k                     # second column, east of the mixer
+        yb_ = 34.05 - 0.4 * k                        # in the mixer body
+        yc_ = yb_ + 0.85                             # west of the mixer, under C104
+        pts = [(x6, y6), (xa_, y6), (xa_, ya_), (xb_, ya_), (xb_, yb_), (xs[k], yb_), (xs[k], yc_)]
+        if upin:
+            xp_, yp_ = pad_xy(f, "U1", upin)
+            pts += [(xp_, yc_), (xp_, yp_)]
+        else:
+            xp_, yp_ = pad_xy(f, "R105", "2")
+            pts += [(xp_, yc_), (xp_, yp_)]
+        line(net, pts)
+    # +2.8 V SYN round the PLL: pin 15 to pin 10 under the body; from C108 down the west of Y1, through the gap of R105
+    # (the MCU's reference resistor) and under pins 9/10 into pin 10. Pins 11-14 stay open to the south and R105's
+    # REF_MCU pad lies outside the rail.
+    x15, y15 = pad_xy(f, "U1", "15")
+    x10, y10 = pad_xy(f, "U1", "10")
+    xc8, yc8 = pad_xy(f, "C108", "1")
+    xr5, yr5 = B(f["R105"].GetPosition())
+    line("+2V8_SYN", [(x15, y15), (x15, y15 - 1.3), (x10, y15 - 1.3), (x10, y10)], 0.2)
+    line("+2V8_SYN", [(xc8, yc8), (xc8 + 0.51, yc8 + 0.51), (xc8 + 0.51, yr5 - 0.8), (xc8 + 1.31, yr5),
+                      (x10, yr5), (x10, y10)], 0.2)
     # VTUNE: from the loop filter's last resistor along the bottom of the VCO can to the varactor feed R204
     xa, ya = pad_xy(f, "R108", "2")
     xb, yb = pad_xy(f, "R204", "1")
@@ -1239,8 +1280,9 @@ def run(b, nets, fps, fill=True):
         order.append((span, net))
     order.sort()
     rails = ["+3V3_RF", "+5V0_VP", "+5V0_VPB", "V_CELL", "V_PA_RAW", "V_PA_F", "V_PA", "+2V8_DIG", "+2V8_SYN", "+2V8_VCO"]
-    seq = [n for sp, n in order if sp < 4.0 and n not in rails] + \
-          [n for sp, n in order if sp >= 4.0 and n not in rails] + [n for n in rails if n in allnets]
+    pll = ["REF_MCU", "PLL_CLK", "PLL_DATA", "PLL_LE"]      # outer to inner line of the MCU-PLL run (fixed order)
+    seq = pll + [n for sp, n in order if sp < 4.0 and n not in rails + pll] + \
+          [n for sp, n in order if sp >= 4.0 and n not in rails + pll] + [n for n in rails if n in allnets]
     route_all(R, seq)
     prune_trunk(R)
     nc = can(R)
