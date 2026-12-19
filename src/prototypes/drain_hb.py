@@ -16,7 +16,7 @@ the solution with respect to the network, the supply and the target power follow
 exact and cheap, no differentiation through the iterations, no finite differences.
 Drive (what the driver delivers): P_RG = (w Q1)^2 R_G / 2, P_LS = w L_S |I_1| w Q1 / 2, P_BIAS = A^2 / (2 R_BIAS),
 times the input match loss; Q1 the fundamental of the gate charge.
-Power from the cell: P_DC / eta_VRM (3.7 V cell) plus the driver for that drive and the rest of the transmitter (efficiency_budget.py).
+Power from the cell: P_DC / eta_VRM (3.7 V cell) plus the driver at its quiescent current and the rest of the transmitter (efficiency_budget.overhead_mw).
 Used by final_stage_drive.py (idealised network), output_network_printed.py (design objective), stage05_end_to_end.py (field-solved network) and
 src/em/stage05/ngsolve/lengths.py (field step). Test: timeout 45 python3 test_drain_hb.py
 """
@@ -26,7 +26,7 @@ import jax.numpy as jnp
 from scipy.optimize import brentq
 import epc2038_iv as iv
 from epc2038_sizing import P_ANT_MIN, V_PA_NOM, RON_TYP, RON_MAX
-from efficiency_budget import ETA_VRM_READ, overhead_at_drive_mw
+from efficiency_budget import ETA_VRM_READ, I_DRV_MA, overhead_mw
 
 jax.config.update("jax_enable_x64", True)
 # Gate, drive and heat: datasheet values (EPC2038, rev. July 2023) and the assumptions that are NOT datasheet data (source inductance, match loss,
@@ -154,17 +154,18 @@ def _point(z, pl, p, u0):
                 p_load=pk[0], eta_load=pk[0] / p_dc, drive=drive, hd=10 * jnp.log10(pk[1:] / pk[0]), ratio=jnp.abs(c) / jnp.abs(c[0]),
                 vds_pk=vds.max(), vds_min=vds.min(), i_pk=i.max(), vgs_pk=vgs.max(), u=u, vb=p["vb"], p_rg=p_rg, p_ls=p_ls, p_bias=p_bias, q1=q1,
                 v3_over_v1=jnp.abs((zr[2] + 1j * zi[2]) * c[2]) / jnp.abs((zr[0] + 1j * zi[0]) * c[0]),
-                residual=jnp.abs(_residual(u, zr, zi, pl, p)[:14]).max(), cell_mw=p_dc * 1e3 / ETA_VRM + overhead_at_drive_mw(drive * 1e3))
+                residual=jnp.abs(_residual(u, zr, zi, pl, p)[:14]).max(), cell_mw=p_dc * 1e3 / ETA_VRM + overhead_mw(p["i_drv"]))
 
 
-def params(f0=F0, v_pa=V_PA_NOM, t_board=T_BOARD, dev=None, c_scale=1.0, p_load=P_ANT_MIN, vgs_peak=None, idq=I_DQ, l_s=L_S, r_bias=R_BIAS):
+def params(f0=F0, v_pa=V_PA_NOM, t_board=T_BOARD, dev=None, c_scale=1.0, p_load=P_ANT_MIN, vgs_peak=None, idq=I_DQ, l_s=L_S, r_bias=R_BIAS, i_drv=I_DRV_MA):
     """Parameters of one operating point: channel frequency, supply, board temperature, process corner (CORNERS), quiescent current, source inductance,
-    bias feed, and either the power at the load (the gate swing is solved for it) or the peak gate voltage (the gate swing is fixed, the power at the
+    bias feed, the driver's quiescent current [mA] (its DC power is in the power from the cell), and either the power at the load (the gate swing is
+    solved for it) or the peak gate voltage (the gate swing is fixed, the power at the
     load is a result)."""
     dev = dev or {}
     ron, gm = dev.get("ron_scale", 1.0), dev.get("gm_scale", 1.0)
     vb = bias(ron, gm, idq)
-    return {k: jnp.asarray(float(v)) for k, v in dict(f0=f0, v_pa=v_pa, t_board=t_board, ron=ron, gm=gm, c_scale=c_scale, p_load=p_load, vb=vb, l_s=l_s, r_bias=r_bias,
+    return {k: jnp.asarray(float(v)) for k, v in dict(f0=f0, v_pa=v_pa, t_board=t_board, ron=ron, gm=gm, c_scale=c_scale, p_load=p_load, vb=vb, l_s=l_s, r_bias=r_bias, i_drv=i_drv,
                                                        amp_fix=0.0 if vgs_peak is None else vgs_peak - vb).items()}
 
 

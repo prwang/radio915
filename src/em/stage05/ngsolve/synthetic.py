@@ -12,7 +12,8 @@ Source inductance: P1 and G are referenced to a node 'src' that reaches ground t
 circuit model's and the gate loop has no reactance of the source path, as input_stage.py's gate model; with l_c = L_S - L_S_DIE the resistance the
 drain current makes in the gate loop (L_S_DIE in the die, l_c in the synthetic) is input_stage.py's r_ls.
 Unknowns p [mm], lengths.py's order: the five tuning lengths (line lengths of the model), the three loop heights (a loop's line grows by twice the
-height), the height of L_D (its line grows by the change) and the length of the gate trace.
+height), the height of L_D (its line grows by the change), the length of the gate trace, and the T1 fold (no change in the circuit model: T1 keeps
+its length; the closer legs' coupling is in the calibration of T1 on its field solution, output_network_printed.calibrate, not in the synthetic).
 The capacitor sites of the input stage have no entry in src/em/cap0402/sheet.json until cap0402_sheet.py has been run for them; here they take CBY's
 (the same 0402 body, the same sheet width), for the tests only: the tests check the algebra, not the part models.
 """
@@ -44,7 +45,7 @@ def synthetic(p, f, l_c=L_C, r_bias=None):
     """21-port impedance matrix of the circuit models at f [Hz] for the unknowns p [mm] (lengths.py's order), ports in network.PORTS order. r_bias: None,
     or the termination that R_BIAS is attached as (the input stage's check attaches 470 ohm itself, so that the whole bias feed is in the termination
     whose power is counted, as input_stage.py counts it)."""
-    ch, lh, l1, c2, l2, c3, l3, cb, lf, ls2, ls3, c4, l4, wf, w2, w3, w1 = X
+    ch, lh, l1, c2, l2, c3, l3, cb, lf, ls2, ls3, c4, l4, wf, w2, w3, w1, d1 = X[:net.IDRV]
     w, cs = 2 * jnp.pi * f, FC[8]
     y = jnp.zeros((len(NODES), len(NODES)), complex)
 

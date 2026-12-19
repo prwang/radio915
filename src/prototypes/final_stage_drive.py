@@ -84,7 +84,7 @@ if __name__ == "__main__":
             flag = "  > 6 V gate rating" if r["vgs_pk"] > V_GS_LIMIT else ""
             print(f"   {tag}" + line(r) + flag)
             rows.append((name, v_pa, tb, p_dbm, r))
-    print("\n3. What moves the gain (typical part, 8.28 V, board 25 C, +28.0 dBm at the antenna)")
+    print(f"\n3. What moves the gain (typical part, {V_PA_NOM:.2f} V, board 25 C, +28.0 dBm at the antenna)")
     base = at_power(0.631, V_PA_NOM, IDQ, 25.0, {})
     print(f"   reference                                   {base['p_drive']*1e3:5.1f} mW  {base['gain_db']:4.1f} dB")
     for label, kw in (("source inductance 0.15 nH", dict(l_s=0.15e-9)), ("source inductance 0.35 nH", dict(l_s=0.35e-9)),

@@ -5,10 +5,11 @@ nonlinear model are used: the passives follow from the load line, the output cap
 bound on the die and bump parasitics taken from the 0.9 mm footprint.
   * Class F with 3rd-harmonic peaking (Raab): V1 = (2/sqrt(3)) (V_PA - Vk); half-sine current,
     I1 = (pi/2) I_dc, I_pk = pi I_dc; knee Vk = RDS(on) x I_pk.
-  * The load is sized for +28.0 dBm at V_PA_SIZING (just below the lowest VRM voltage) with the
-    MAXIMUM RDS(on), so the specification holds for every part; a typical part gives more.
-  * VRM: TI TPS63070, set-point 0.8 V x (1 + 187k / 20.0k) = 8.28 V; window from the feedback accuracy
-    (+/-1 % forced PWM, -1/+3 % power save) and 1 % resistors. Its output range ends at 9 V.
+  * The load is sized for +28.0 dBm at V_PA_SIZING (the lowest VRM voltage, rounded down to 10 mV) with
+    the MAXIMUM RDS(on), so the specification holds for every part; a typical part gives more.
+  * VRM: TI TPS63070 in forced PWM (PS/SYNC low) whenever it feeds the final, set-point
+    0.8 V x (1 + 100k / 10.2k) = 8.643 V with 0.1 % thin-film resistors (Panasonic ERA-2AEB); window from the feedback
+    accuracy in forced PWM (+/-1 %, SLVSC58B) and the divider tolerance. Its output range ends at 9 V.
 Datasheet: RDS(on) 2.1 ohm typ / 3.3 max (VGS 5 V, 0.05 A, 25 degC); ID 0.5 A continuous and pulsed;
 VDS 100 V; VGS 6 V max; VGS(th) 1.7 V typ; COSS 1.6 pF at 50 V, COSS(TR) 2.7 pF (0-50 V);
 CISS 7-8.4 pF; RG 4.8 ohm; RthJA 100 K/W, RthJB 91 K/W.
@@ -19,9 +20,9 @@ import numpy as np
 
 P_ANT_MIN, LOSS_DB = 0.631, 0.25        # +28.0 dBm at the antenna; output network + pads
 P_C = P_ANT_MIN * 10 ** (LOSS_DB / 10)
-V_FB, R1, R2, R_TOL = 0.8, 187e3, 20.0e3, 0.01
+V_FB, FB_TOL = 0.8, 0.01                  # TPS63070 feedback reference and its accuracy in forced PWM (SLVSC58B: +/-1 % with PS/SYNC = GND)
+R1, R2, R_TOL = 100e3, 10.2e3, 0.001      # feedback divider, 0.1 % thin film in 0402 (ERA-2AEB104X, ERA-2AEB1022X; findchips lists no 0402 0.1 % part above 100k)
 V_PA_NOM = V_FB * (1 + R1 / R2)
-V_PA_SIZING = 8.04
 RON_TYP, RON_MAX, ID_MAX, VDS_MAX, V_VRM_MAX = 2.1, 3.3, 0.5, 100.0, 9.0
 # Output capacitance for a drain swing of 0.7 ... 16 V, bounded from datasheet numbers alone:
 #   COSS falls with voltage, so the charge-equivalent value over 0-16 V is at least the 0-50 V value (2.7 pF),
@@ -35,13 +36,9 @@ L_PKG = L_DIE + L_BOARD                 # series inductance between the intrinsi
 GAMMA_V = 2 / np.sqrt(3)
 
 
-def vpa_window(fb_tol):
-    k = 2 * R_TOL * (1 - V_FB / V_PA_NOM)
-    return V_PA_NOM * (1 + fb_tol[0] - k), V_PA_NOM * (1 + fb_tol[1] + k)
-
-
-V_PA_MIN, V_PA_MAX_PWM = vpa_window((-0.01, 0.01))
-V_PA_MAX = vpa_window((-0.01, 0.03))[1]
+DIV_TOL = 2 * R_TOL * (1 - V_FB / V_PA_NOM)            # relative error of V_PA from the two resistors at their opposite tolerance ends
+V_PA_MIN, V_PA_MAX = V_PA_NOM * (1 - FB_TOL - DIV_TOL), V_PA_NOM * (1 + FB_TOL + DIV_TOL)
+V_PA_SIZING = np.floor(V_PA_MIN * 100) / 100             # the load is sized at the lowest V_PA, rounded down to 10 mV
 
 
 def size_load(v_pa, ron, p_c=P_C):
@@ -70,8 +67,9 @@ VK = point(V_PA_NOM, RON_TYP, R_L)["vk"]
 
 if __name__ == "__main__":
     print(f"EPC2038 class F final. Load sized at V_PA = {V_PA_SIZING} V with RDS(on) max {RON_MAX} ohm: R_L = {R_L:.1f} ohm")
-    print(f"VRM: R1 = {R1/1e3:.0f} k, R2 = {R2/1e3:.1f} k -> {V_PA_NOM:.2f} V; window {V_PA_MIN:.2f} ... {V_PA_MAX_PWM:.2f} V forced PWM, "
-          f"... {V_PA_MAX:.2f} V power save (TPS63070 output range ends at {V_VRM_MAX} V)")
+    print(f"VRM (forced PWM): R1 = {R1/1e3:.0f} k, R2 = {R2/1e3:.1f} k ({R_TOL*100:.1f} %) -> {V_PA_NOM:.3f} V; window +/-{(FB_TOL+DIV_TOL)*100:.2f} % "
+          f"(reference {FB_TOL*100:.0f} %, divider {DIV_TOL*100:.2f} %): {V_PA_MIN:.3f} ... {V_PA_MAX:.3f} V, {(V_VRM_MAX-V_PA_MAX)*1e3:.0f} mV below the "
+          f"{V_VRM_MAX} V end of the TPS63070's output range")
     print("  V_PA   RDS(on)   P_ant[dBm]  I_dc[mA]  I_pk[mA]  knee[V]  Vds_pk[V]  ideal drain eff[%]")
     for v in (V_PA_SIZING, V_PA_MIN, V_PA_NOM, V_PA_MAX):
         for ron, tag in ((RON_MAX, "max"), (RON_TYP, "typ")):

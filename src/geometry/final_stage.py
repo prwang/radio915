@@ -11,8 +11,9 @@ Ports, all from the descriptors of the layout programs (output_network_printed.p
   RF_OUT  GRF2013 pin 4 to its paddle: the driver's output
   CH C2 C3 C4 CB CBY C_BLK C_BYP C_DEC C_IN   the gap under each capacitor;   R_BIAS R_EN   the gap under each resistor
   VPA VDD VG SAW TRIM   vertical sheets on the edge of the board region at the end of each DC feed, ground plane (-) to the feed (+): V_PA (up),
-          +3.0 V RF (left), VG_FINAL, from SAW, DRV_TRIM (down; DRV_TRIM continues from the far land of R_EN as a 0.2 mm trace, the width of VENABLE's)
-Every port stays open in the field solution; parts and terminations are attached afterwards (src/em/stage05/ngsolve/network.py).
+          +3.3 V RF (left), VG_FINAL, from SAW, DRV_TRIM (down; DRV_TRIM continues from the far land of R_EN as a 0.2 mm trace, the width of VENABLE's)
+Every port stays open in the field solution; parts and terminations are attached afterwards (src/em/stage05/ngsolve/network.py), the capacitor values
+from field_parts() (data/final_stage_field_parts.json, chosen by the field step src/em/stage05/ngsolve/lengths.py).
 Units mm; origin at the die centre, +x toward the antenna; z = 0 is the top of the laminate. The board region covers both stages (copper without the
 continued feeds) with the margins of params/stage05.yaml on -x and +-y; on +x it ends at the end of the 50 ohm line, with air beyond.
 """
@@ -30,10 +31,10 @@ H_SUB, ER, TAND, B = 0.762, 2.65, 0.003, 0.45 / math.sqrt(2)          # PRD 00 s
 sys.path.insert(0, os.path.join(ROOT, "prototypes"))
 import output_network_printed as net                                  # noqa: E402
 import input_stage as inp                                              # noqa: E402
-S05_NAMES = ("lH_mm", "l1_mm", "l2_mm", "l3_mm", "l4_mm", "hF_mm", "h2_mm", "h3_mm")       # field trim of stage 05 (output_network_printed.drawn)
+S05_NAMES = ("lH_mm", "l1_mm", "l2_mm", "l3_mm", "l4_mm", "hF_mm", "h2_mm", "h3_mm", "d1_mm")   # field trim of stage 05 (output_network_printed.drawn)
 INP_NAMES = ("hD_mm", "lg_mm")                                                              # field trim of the input stage (input_stage.drawn_b)
 # DC feeds that leave the footprint: port, shape (of the input stage, or of stage 05 for V_PA), side of the board region it runs to, width [mm] (None: as drawn)
-FEEDS = [("VPA", "V_PA feed", "+y", None), ("VDD", "+3.0 V RF feed", "-x", None), ("VG", "VG_FINAL feed", "-y", None),
+FEEDS = [("VPA", "V_PA feed", "+y", None), ("VDD", "+3.3 V RF feed", "-x", None), ("VG", "VG_FINAL feed", "-y", None),
          ("SAW", "from SAW", "-y", None), ("TRIM", "R_EN land TRIM", "-y", 0.2)]
 PART_PORTS = ["CH", "C2", "C3", "C4", "CB", "CBY", "C_BLK", "C_BYP", "C_DEC", "C_IN", "R_BIAS", "R_EN"]
 PORTS = ["P1", "P2", "G", "RF_OUT"] + PART_PORTS + [f[0] for f in FEEDS]
@@ -48,6 +49,15 @@ def trim():
     """The stored field trims [mm]: stage 05 (data/stage05_field_trim.json) and input stage (data/input_stage_field_trim.json), one dict."""
     d = os.path.join(ROOT, "prototypes/data")
     return {**json.load(open(os.path.join(d, "stage05_field_trim.json"))), **json.load(open(inp.TRIM_B))}
+
+
+FIELD_PARTS = os.path.join(ROOT, "prototypes/data/final_stage_field_parts.json")
+
+
+def field_parts():
+    """The capacitor values [pF] of the field model at the stored design (data/final_stage_field_parts.json, written by the field step lengths.py):
+    CH C2 C3 C4 CB of stage 05, C_BLK C_BYP of the input stage."""
+    return json.load(open(FIELD_PARTS))
 
 
 def sheet(poly, u):

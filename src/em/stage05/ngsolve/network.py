@@ -4,12 +4,18 @@ lengths.py and calibrate.py.
 Attached at the ports, which are all open in the field solution:
   capacitors  CH C2 C3 C4 CB CBY C_BLK C_BYP C_DEC C_IN: Murata's measured impedance (src/circuit/murata_caps.py) with its inductance lowered so that it is
               series_nh of src/em/cap0402/sheet.json at 1.83 GHz (that value makes the flat sheet on our laminate equal to the capacitor body fitted on
-              Murata's fixture). A value without Murata data (CBY 100 pF, C_BLK 56 pF, C_BYP 68 pF, C_IN 100 pF, C_DEC 100 nF) takes the resistance and
-              inductance of the 47 pF part with its own capacitance; for the 100 nF X7R part that is an estimate.
+              Murata's fixture). Values: CH C2 C3 C4 CB C_BLK C_BYP from final_stage.field_parts() (the field step's choice), CBY, C_DEC, C_IN fixed.
+              z_cap is a function of the value, differentiable in JAX (the field step's capacitor unknowns): a site of the fitted range (1.2 ... 5.1 pF,
+              the values of src/em/cap0402/fit.json: CH C2 C3 C4) interpolates the measured resistance, inductance and measured-to-nominal capacitance
+              linearly in the value between the two fitted neighbours, so that at a fitted value it is Murata's data exactly; the other sites (CB, CBY,
+              C_BLK, C_BYP, C_IN, C_DEC) take the 47 pF part: its resistance and inductance, and its measured capacitance scaled to their value
+              (46.96 pF measured for 47 pF; for the 100 nF X7R part an estimate). The amount taken off Murata's inductance, murata_nh - series_nh of sheet.json, is held at the site's value
+              when the value moves: on the 0.4 x 0.4 mm sheets of CH, C2, C3 it is 0.1975, 0.1980 and 0.1976 nH for 3.0, 1.8 and 2.4 pF (the body is
+              lifted by the same board difference whatever its fitted width); a new value is solved again by cap0402_sheet.py before its field run.
   resistors   R_BIAS 470 ohm, R_EN (value open, 04-DAT-1; start value in params/stage05.yaml): 0402 with L_RES in series over the sheet and C_RES across
               (estimates, not vendor data: about the series inductance the capacitor sites of the same body get over their sheets, and a typical
               terminal capacitance).
-  feeds       VPA, VDD (+3.0 V RF), VG (VG_FINAL), TRIM (DRV_TRIM): the characteristic impedance of the feed trace on the laminate, so that where the model
+  feeds       VPA, VDD (+3.3 V RF), VG (VG_FINAL), TRIM (DRV_TRIM): the characteristic impedance of the feed trace on the laminate, so that where the model
               ends nothing is reflected (the feed continues on the board to a supply decoupled far away). SAW: 50 ohm, the SAW filter's port.
   P2          50 ohm, the antenna side.  RF_OUT  50 ohm: the reference of the GRF2013's data (gain, OP1dB, S-parameters measured into 50 ohm).
   G           the die's gate as the drain sees it: R_G and the die part of the source inductance to the intrinsic gate, whose voltage the drive holds
@@ -22,8 +28,8 @@ inductance L_DIE (die metal and bumps: the port sheets lie in the plane of the l
 drain branch carries L_DIE - L_S_DIE and its common source branch L_S_DIE, so the drain loop keeps L_DIE (quantities_j, as before) and the gate loop
 gets L_S_DIE with the drain current through it. In input_stage.py the whole L_S acts as the resistance r_ls; here that resistance comes from L_S_DIE and
 from the field's mutual term, and the reactance of the source path, which input_stage.py leaves out, is counted in the gate loop.
-The drive condition of the field step (lengths.py) keeps drain_hb's own drive model (whole L_S, the assumed 0.3 dB match loss, the 470 ohm feed): it is
-the design program's condition; the input stage is judged on the field by input_j.
+drain_hb's own drive figure (whole L_S, the assumed 0.3 dB match loss, the 470 ohm feed) is reported only; the drive that is judged is the field's:
+input_j's drive margin against the GRF2013's OP1dB at 3.3 V; battery_to_rf reports the drive input_j gives beside SYS-3.
 
 Quantities:
   stage 05     two_port: ABCD from P1 to P2 with every other port terminated as above (G by z_gate, RF_OUT by 50 ohm); then quantities_j, metrics,
@@ -33,6 +39,7 @@ Quantities:
                |Gamma| against 50 ohm at RF_OUT; match loss = P_in / (P_gate + P_R_BIAS), P_gate the power into the gate's effective load
                Z_die + beta Z(G, P1) (R_G and the resistance of the source inductance, as input_stage.py counts them); drive = P_in for the gate current
                w q1 of the case; margin = input_stage.op1 at the case's quiescent current minus the drive [dB].
+  efficiency   battery_to_rf: SYS-3 of a drain_hb operating point (the driver at the design's quiescent current), and the drive input_j gives for it.
   stability    stability_j: the die's small-signal model at a bias point (g_m, g_ds; C_GS, C_GD, C_DS from the datasheet at V_PA; R_G, L_S_DIE,
                L_DIE - L_S_DIE) placed at G and P1; the two-port from RF_OUT to P2 with every other port terminated; Rollett's K and Edwards-Sinsky mu
                (mu > 1: unconditionally stable for any passive source at RF_OUT and load at P2), and its input reflection S11. Judged in the stage's own
@@ -41,7 +48,7 @@ Quantities:
                The ports' view does not show a loop closed inside the final alone (gate network, die and drain network) whose mode does not reach
                RF_OUT or P2; that needs a check of the determinant of the whole network (normalised determinant function), not made here.
 """
-import json, math, os, sys
+import functools, json, math, os, sys
 import numpy as np
 import jax
 import jax.numpy as jnp
@@ -49,10 +56,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "../../../geometry"))
 import final_stage as g
 os.chdir(os.path.join(g.ROOT, "prototypes")); sys.path.insert(0, ".")
+os.makedirs("results/.jax_cache", exist_ok=True)                    # the design programs' compile cache (a relative path, written from here on): the
+#                                                                    field step's compiled model is kept on disk (src/CLAUDE.md rule 1)
 jax.config.update("jax_enable_x64", True)
 import output_network_printed as net
 import input_stage as inp
 import drain_hb as hb
+import efficiency_budget as eb
 import epc2038_iv as iv
 from epc2038_sizing import R_L, C_OUT, L_DIE, L_BOARD, V_PA_NOM
 PORTS = g.PORTS                                                      # P1, P2, G, RF_OUT, the parts, the feeds
@@ -60,30 +70,48 @@ IP = {n: i for i, n in enumerate(PORTS)}
 RES = json.load(open(os.path.join(g.ROOT, g.PAR["network"])))
 VAL = RES["values"]
 INP = json.load(open("results/input_stage.json"))["B"]["values"]
-SITES = dict(CH=VAL["CH_pF"], C2=VAL["C2_pF"], C3=VAL["C3_pF"], C4=VAL["C4_pF"], CB=VAL["CB_pF"], CBY=g.PAR["bypass_pF"],
-             C_BLK=INP["Cblk_pF"], C_BYP=INP["Cbyp_pF"], C_DEC=inp.C_DEC_PF, C_IN=g.PAR["c_in_pF"])
+SITES = dict(**g.field_parts(), CBY=g.PAR["bypass_pF"], C_DEC=inp.C_DEC_PF, C_IN=g.PAR["c_in_pF"])
 RESISTORS = dict(R_BIAS=inp.R_BIAS, R_EN=g.PAR["r_en_ohm"])
 L_RES, C_RES = 0.15e-9, 0.05e-12                                     # 0402 resistor: series inductance over its sheet, capacitance across (estimates)
 FEED_W = {n: f[2] for n, f in g.layout()["feeds"].items()}           # width of each continued feed [mm]
 MUR = json.load(open("data/murata_gjm1555.json"))["parts"]
 SHEET = json.load(open(os.path.join(g.ROOT, "em/cap0402/sheet.json")))["sites"]
+FITTED = sorted(float(k) for k in json.load(open(os.path.join(g.ROOT, "em/cap0402/fit.json")))["parts"] if k != "47")    # pF: 1.2 ... 5.1, the stock of
+#                                                                    stage 05's small capacitors (output_network_printed.E24S, Murata data, in stock)
 F0, Z2_LIMIT = net.F0, net.Z2_MAX * R_L
 CHANNELS = net.CHANNELS                                              # 915, 902, 928 MHz: the harmonics are judged on all three
 L_S_DIE = L_DIE / 2                                                  # die part of the common source inductance (see the docstring)
 C_IN_GATE = inp.GATE["c_in"]                                         # gate capacitance of the design point (results/final_stage_drive.json)
 
 
-def z_cap(n, f):
-    """Impedance attached to capacitor site n at f [Hz]. The site's series inductance comes from src/em/cap0402/sheet.json: a site without it stops the run."""
+@functools.lru_cache(None)
+def murata_at(f):
+    """Murata's parts at f [Hz]: for each fitted value (FITTED) and the 47 pF part, resistance [ohm], inductance [H] (the measured reactance less that of
+    the measured capacitance, interpolated in frequency: resistance and inductance, not the reactance itself) and measured over nominal capacitance."""
+    out = []
+    for v in FITTED + [47.0]:
+        m = MUR[f"{v:g}"]
+        fr = np.array(m["f_hz"]); wr = 2 * math.pi * fr
+        ind = (np.array(m["x_ohm"]) + 1 / (wr * m["c_pf"] * 1e-12)) / wr
+        out.append((np.interp(f, fr, m["r_ohm"]), np.interp(f, fr, ind), m["c_pf"] / v))
+    return tuple(np.array(q) for q in zip(*out))
+
+
+def z_cap(n, f, c=None):
+    """Impedance attached to capacitor site n at f [Hz] for the value c [pF] (SITES[n] if None; a JAX value is differentiated). The site's series
+    inductance comes from src/em/cap0402/sheet.json: a site without it stops the run. The model (fitted range or 47 pF body) is the site's, from SITES[n]."""
     if n not in SHEET:
         sys.exit(f"src/em/cap0402/sheet.json has no series inductance for the capacitor site {n}: run src/em/cap0402_sheet.py first")
-    c, w = SITES[n], 2 * math.pi * f
-    m = MUR[f"{c:g}" if f"{c:g}" in MUR else "47"]
-    fr = np.array(m["f_hz"]); wr = 2 * math.pi * fr                    # interpolate resistance and inductance, not the reactance itself
-    ind = (np.array(m["x_ohm"]) + 1 / (wr * m["c_pf"] * 1e-12)) / wr
-    cap = m["c_pf"] if f"{c:g}" in MUR else c
+    c = SITES[n] if c is None else c
+    r, ind, ratio = murata_at(float(f))
+    if SITES[n] <= FITTED[-1]:
+        val = jnp.asarray(FITTED)
+        r, ind, cap = jnp.interp(c, val, r[:-1]), jnp.interp(c, val, ind[:-1]), c * jnp.interp(c, val, ratio[:-1])
+    else:
+        r, ind, cap = r[-1], ind[-1], c * ratio[-1]
+    w = 2 * math.pi * f
     off = (SHEET[n]["murata_nh"] - SHEET[n]["series_nh"]) * 1e-9
-    return np.interp(f, fr, m["r_ohm"]) + 1j * (w * (np.interp(f, fr, ind) - off) - 1 / (w * cap * 1e-12))
+    return r + 1j * (w * (ind - off) - 1 / (w * cap * 1e-12))
 
 
 def z_res(n, f):
@@ -117,7 +145,7 @@ def z_term(n, f):
 
 def terms(f):
     """The terminations of PORTS[2:] at f [Hz]."""
-    return np.array([z_term(n, f) for n in PORTS[2:]])
+    return np.array([complex(z_term(n, f)) for n in PORTS[2:]])
 
 
 def two_port(z, f, zc=None):
@@ -213,14 +241,25 @@ def input_j(z, f, zc, c_in, q1, i1):
     return jnp.abs((zin - 50) / (zin + 50)), zin, 10 * jnp.log10(p_in / (p_gate + p_rb)), p_in * (w * q1) ** 2 / ig ** 2, ig
 
 
+def battery_to_rf(z, f, zc, p_dc, p_load, q1, amp, p_ls):
+    """Battery-to-RF efficiency (PRD 00, SYS-3) of a drain_hb operating point at f [Hz] (its DC power, load power, gate charge q1, gate swing amp and
+    P_LS): load power over the drain's DC power through the VRM read at 3.7 V plus the overhead of efficiency_budget.py with the GRF2013 at the design's
+    quiescent current (class A: its DC power does not follow the drive); and the drive the field's input network takes for that gate charge and drain
+    current (input_j) [W], reported. JAX."""
+    w = 2 * jnp.pi * f
+    drive = input_j(z, f, zc, q1 / amp, q1, 2 * p_ls / (w * w * hb.L_S * q1))[3]
+    return p_load / (p_dc / hb.ETA_VRM + eb.overhead_mw(eb.I_DRV_MA) * 1e-3), drive
+
+
 def input_rows(z_at, zc_at):
-    """Acceptance rows of the input stage; z_at(f), zc_at(f) give the 21-port and its terminations. |Gamma| and match loss on the three channels with the
-    design point's case (as input_stage.py), the drive margin at F0 for the first and the last case (input_stage.I_DRV_MA). name -> (value, limit, kind)."""
+    """Acceptance rows of the input stage; z_at(f), zc_at(f) give the 21-port and its terminations. |Gamma| (a condition: the GRF2013's data are into
+    50 ohm, no load pull) and match loss (information) on the three channels with the design point's case (as input_stage.py), the drive margin at F0
+    for the first and the last case (input_stage.I_DRV_MA). name -> (value, limit, kind)."""
     rows = {}
     for c in CHANNELS:
         gm, zin, loss, _, _ = input_j(z_at(c), c, zc_at(c), **CASES[0][1])
         rows[f"|Gamma| at RF_OUT, {c / 1e6:.0f} MHz"] = (float(gm), inp.GAMMA_MAX, "max")
-        rows[f"match loss, {c / 1e6:.0f} MHz"] = (float(loss), inp.LOSS_LIMIT_DB, "max")
+        rows[f"match loss, {c / 1e6:.0f} MHz"] = (float(loss), inp.LOSS_LIMIT_DB, "info")
     for (label, cs), i_ma in zip((CASES[0], CASES[-1]), inp.I_DRV_MA):
         drive = float(input_j(z_at(F0), F0, zc_at(F0), **cs)[3])
         rows[f"drive margin, {label} ({i_ma:.0f} mA)"] = (inp.op1(i_ma) - 10 * math.log10(drive * 1e3), 0.0, "min")
