@@ -2,7 +2,7 @@
 
 Its unknowns are those of lengths.py: the five tuning lengths, the three loop heights, the height of L_D, the length of the gate trace, the T1 fold, and the
 capacitors CH C2 C3 C4 CB C_BLK C_BYP. As lengths.py does with a field solution:
-  0. the motion of each length (lengths.motion) against the layout: every corner of the copper of the start point, moved by 0.05 mm of one length
+  0. the motion of each length (field.motion) against the layout: every corner of the copper of the start point, moved by 0.05 mm of one length
      (0.1 mm of the L_D height), lies on the outline of the copper of final_stage.layout at that change (the gate trace: the die and stage 05 move to +x,
      the layout moves the input stage to -x, the same relative change); corners near the edges of the board region are left out (the region follows the
      copper, the motion keeps its outer faces);
@@ -32,6 +32,7 @@ import jax.numpy as jnp
 from shapely.geometry import Point
 import synthetic as S
 import lengths as L
+import field
 
 nw, g, net = L.nw, L.g, L.net
 OFFSET = np.array([0.25, 0.0, 0.0, 0.0, -0.4, 0.0, 0.15, 0.0, 0.0, 0.0, 0.0])   # mm: lH, l1, l2, l3, l4, LF, L2, L3 heights, L_D height, gate trace, T1 fold
@@ -46,7 +47,7 @@ def motion_check():
     keep = (pts[:, 0] > rg["x0"] + 0.5) & (pts[:, 1] > rg["y0"] + 0.5) & (pts[:, 1] < rg["y1"] - 0.5)
     pts = pts[keep]
     p3 = np.c_[pts, np.full(len(pts), 0.02)]
-    vel = L.motion(p3, lay0, rg)
+    vel = field.motion(p3, lay0)
     out = {}
     for i, (nm, comp) in enumerate(vel.items()):
         d = 0.1 if nm == "hD_mm" else 0.05

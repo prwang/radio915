@@ -10,9 +10,10 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import Polygon as Poly, Circle, Rectangle
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import em
-g = em.g
-m, lay, info = em.start_model()
+import field
+g = field.g
+lay = g.layout()
+m, info = field.start_model(lay), lay["region"]
 out = os.path.join(HERE, "results")
 P1C, GC, P2C, CAPC, RC, FC, CU = "#d6002a", "#0a8a3a", "#7a1fa2", "#1f6fb5", "#333333", "#e08a00", "#c9853a"
 COL = {"P1": P1C, "G": GC, "P2": P2C, "RF_OUT": P2C, "R_BIAS": RC, "R_EN": RC, **{n: FC for n in ("VPA", "VDD", "VG", "SAW", "TRIM")}}

@@ -7,12 +7,13 @@ resistances in both models, so that nothing resonates and only the copper is com
 resistances 20 ohm, then each one at 2 and at 200 ohm, which tells the branches apart. Then a small trim at the design itself, with its
 capacitors, puts the sharp resonances at 2f and 3f in place and sets the loss factor. The table compares both models at the design.
 The design and the calibration depend on each other: run output_network_printed.py and this program in turn until the calibration stops moving.
-Run: python3 calibrate.py    (FEM: outside the 45 s limit of src/CLAUDE.md rule 1)    Writes src/prototypes/data/stage05_field_calibration.json, results/calibration.txt
+Post-processing: reads the stored field result of the stored design (field.load; f0 to 7f0 of 915 MHz are in its sweep), no field solution.
+Run: timeout 45 nice -n 19 ~/opt/ngsolve-venv/bin/python calibrate.py    Writes src/prototypes/data/stage05_field_calibration.json, results/calibration.txt
 """
 import json, math, os
 import numpy as np
 from scipy.optimize import least_squares
-import em, fem, runs
+import field
 import network as nw
 from network import HERE
 net, RES, VAL = nw.net, nw.RES, nw.VAL
@@ -102,9 +103,6 @@ def store(cal, field, circ, rms, where):
 
 
 if __name__ == "__main__":
-    run = runs.Run("calibrate")
-    m, lay, _ = em.start_model()
-    em.adapt(m, lay, run)
-    s = fem.stored_solve(run, "calibration", m, (FREQ / 1e9).tolist(), None, em.model_code(), order=em.ORDER)
-    run.finish()
-    store(*fit(s["z"]), f"adapted mesh, {m.mesh.ne} tetrahedra, {s['ndof']} unknowns")
+    r = field.load()
+    f = np.asarray(r["f_sweep"]) * 1e9
+    store(*fit(np.asarray(r["z_sweep"])[[int(np.argmin(np.abs(f - q))) for q in FREQ]]), f"field result, {r['tets']} tetrahedra, {r['ndof']} unknowns")

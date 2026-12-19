@@ -1,4 +1,4 @@
-"""Where the assembly and the error indicators of one refinement pass spend their time, on the converged stage 05 mesh (cache/converged.vol):
+"""Where the assembly and the error indicators of one refinement pass spend their time, on the adapted mesh of the stored field result (field.py):
 wall and CPU time of each kind of operation (CPU over wall: the cores that work). Run: python3 pass_profile.py    (FEM, outside the 45 s limit)
 Writes results/pass_profile.txt"""
 import os, resource, sys, time
@@ -7,7 +7,7 @@ sys.path[:0] = [HERE, os.path.join(HERE, "../..")]
 import numpy as np
 import ngsolve as ng
 import fem
-import em
+import field
 S, PHASE = {}, ["set-up"]
 
 
@@ -35,11 +35,12 @@ for owner, name, label in ((ng.BilinearForm, "Assemble", "BilinearForm.Assemble"
                            (np, "searchsorted", "numpy searchsorted"), (ng, "Integrate", "Integrate"), (ng.GridFunction, "Set", "GridFunction.Set"),
                            (fem, "thickness", "thickness (Python loop over elements)")):
     wrap(owner, name, label)
-m, lay, _ = em.start_model()
-m.mesh = ng.Mesh(os.path.join(HERE, "cache/converged.vol"))
+lay = field.g.layout()
+m = field.start_model(lay)
+m.mesh = field.load(lay)["mesh"]
 fem.assemble = phase("assembly", fem.assemble)
-sol = fem.solve(m, em.F_ADAPT, order=em.ORDER)
-err, tensor = phase("indicators", fem.indicators)(sol, em.goals(sol))
+sol = fem.solve(m, field.F_ADAPT, order=field.ORDER)
+err, tensor = phase("indicators", fem.indicators)(sol, field.goals(sol, field.feed_z0(lay)))
 out = [f"{m.mesh.ne} tetrahedra, {sol.fes.ndof} unknowns; seconds of wall time, CPU time and the cores that work (CPU / wall)"]
 for ph in ("assembly", "indicators"):
     w, c, _ = S[(ph, "WHOLE")]
