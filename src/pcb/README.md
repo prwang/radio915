@@ -144,7 +144,7 @@ PG line at U5/U11, V_PA through RJ5, VG_BUF.
 |---|---|---|
 | PA_EN | 13 (PA3) | GPIO output, south side towards U11 |
 | VRM_PG | 29 (PA8) | GPIO input; lowest of the VRM lines: PG goes east (RJ2) and south (U11) |
-| VRM_TRIM | 31 (PA10) | PWM: TIM1_CH3 taken from the STM32U5 alternate-function table as remembered, **to be checked in DS14216** |
+| VRM_TRIM | 31 (PA10) | PWM on TIM1_CH3 (ST STM32_open_pin_data, `mcu/STM32U545CETxQ.xml`: PA10 = pin 31 with TIM1_CH3; the KiCad symbol lists the same) |
 | pin 32 (PA11) | free | |
 | J5 pads | 1 +2V8_DIG, 2 GND, 3 VID_READY, 4 UART_RX, 5 UART_TX, 6 VID_MOSI, 7 VID_MISO, 8 VID_CLK, 9 VID_CS, 10 SWCLK, 11 SWDIO | in the order of the MCU pins (no crossing in the fan-out) |
 
@@ -169,7 +169,7 @@ library `tx915.pretty`, made by `gen_footprints.py`:
 
 | Footprint | Part | Source |
 |---|---|---|
-| SOT-343_SAV541 | SAV-541+ (Q1-Q4) | KiCad SOT-343 (SC-70-4) with a jumper pad group on pads 2 and 4: both are the source lead, joined inside the package (to be confirmed on the Mini-Circuits case drawing); the router and DRC treat the two pads as one |
+| SOT-343_SAV541 | SAV-541+ (Q1-Q4) | KiCad SOT-343 (SC-70-4) with a jumper pad group on pads 2 and 4: both are the source lead, joined inside the package (Mini-Circuits SAV-541+ datasheet: "Source, pins 2&4"); the router and DRC treat the two pads as one |
 | VCO_TANK_LOOP | printed tank L1 (6.99 nH) | `src/prototypes/results/vco_tank.json`, `meander_inductor.loop_pts`; net tie |
 | MiniCircuits_DZ885 | MCA1-24LH+ | Mini-Circuits case DZ885-2 (datasheet M151777 rev. B, suggested layout PL-288) |
 | RFM_SM2016-4 | SF2098H | RFM SM2016-4 pad figure; the pad size labels read from the drawing, to be confirmed |
@@ -182,7 +182,8 @@ library `tx915.pretty`, made by `gen_footprints.py`:
 `report.py` counts copper clusters per net and stage: a stage whose pads of one net lie in k clusters has k - 1 open
 connections inside the stage. **Inside every stage: 0.** In stage 02 this counts pads 2 and 4 of each SAV-541+
 (Q1-Q4) as one source lead (footprint jumper group): no track joins them on Q1-Q4, so up to four stage-02 connections
-rest on that assumption, which is still to be confirmed on the Mini-Circuits case drawing. Between stages (DRC ratsnest pairs, "tr" = a track of the
+rest on it. Mini-Circuits' SAV-541+ datasheet (pin description, case MMM1362) gives pins 2 and 4 as one function,
+"Source terminal", with one source in the simplified schematic. Between stages (DRC ratsnest pairs, "tr" = a track of the
 net):
 
 | Stages | Open connections |
