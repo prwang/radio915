@@ -186,11 +186,17 @@ OUTLINE, OUTLINE_DESIGN = 15.0, 14.9                   # both stages together in
 EPS_OUTLINE = 0.002                                    # [dB per mm] weight of the outline (width + height) in the objective: packs the free placement
 
 
+def ld_tap(w_mm):
+    """Copper [mm] from the C_BLK land (node D) to the start of the L_D bar: L_D leaves 6 mil before the land, clear of the C_BLK body.
+    It carries the current of L_D, so the solved conductor includes it."""
+    return MIN + w_mm / 2
+
+
 def ld_height(l_nh, w_mm, a_mm, e_mm, cal):
-    """Height of L_D [mm] (axis to the centre line of its top bar) for inductance l_nh, width w_mm and bars a_mm, e_mm: the drawn path
-    (ld_path) is a + p + e + LEAD_C long."""
+    """Height of L_D [mm] (axis to the centre line of its top bar) for inductance l_nh, width w_mm and bars a_mm, e_mm: the solved path
+    (ld_path from the C_BLK land) is tap + a + p + e + LEAD_C long."""
     lp = per_length(w_mm * 1e-3)[0]
-    return l_nh * 1e-9 / (cal[0] * lp) * 1e3 - a_mm - e_mm - LEAD_C
+    return l_nh * 1e-9 / (cal[0] * lp) * 1e3 - ld_tap(w_mm) - a_mm - e_mm - LEAD_C
 
 
 def cold_end(c_pf, f):
@@ -327,14 +333,19 @@ def ld_path(p, a, e, lead, xs=0.0):
 
 
 def solve_ld(l_nh, w_mm, a_mm, e_mm):
-    key = f"LD C {l_nh:.4f} {w_mm:.4f} {a_mm:.3f} {e_mm:.3f} lead {LEAD_C}"
+    key = f"LD C tap {l_nh:.4f} {w_mm:.4f} {a_mm:.3f} {e_mm:.3f} lead {LEAD_C}"
     c = field_cache()
     if key in c:
         return c[key]
-    w = w_mm * 1e-3
-    r = mi.solve_size(lambda p: (ld_path(p, a_mm * 1e-3, e_mm * 1e-3, LEAD_C * 1e-3), w), l_nh * 1e-9, 0.3e-3, 9e-3)
-    if r is None:
-        sys.exit(f"L_D of {l_nh:.2f} nH cannot be drawn with a {w_mm:.3f} mm trace and bars {a_mm:.3f}, {e_mm:.3f} mm")
+    w, a = w_mm * 1e-3, (a_mm + ld_tap(w_mm)) * 1e-3           # the conductor starts at the C_BLK land: tap and bottom bar
+    target = l_nh
+    for _ in range(3):                                          # solve_size stops within about 1 %: correct its target until L is within 0.2 %
+        r = mi.solve_size(lambda p: (ld_path(p, a, e_mm * 1e-3, LEAD_C * 1e-3), w), target * 1e-9, 0.3e-3, 9e-3)
+        if r is None:
+            sys.exit(f"L_D of {l_nh:.2f} nH cannot be drawn with a {w_mm:.3f} mm trace and bars {a_mm:.3f}, {e_mm:.3f} mm")
+        if abs(r["L"] * 1e9 / l_nh - 1) < 0.002:
+            break
+        target *= l_nh / (r["L"] * 1e9)
     out = dict(p=float(r["p"]), L=float(r["L"]), R=float(r["R"]), Q=float(r["Q"]), C=float(r["C"]), length=float(r["length"]), a=a_mm, e=e_mm)
     c[key] = out
     json.dump(c, open(CACHE, "w"))
@@ -478,18 +489,18 @@ TOUCH = {frozenset(p) for p in [("D", "C_BLK"), ("G", "C_BLK"), ("G", "R_BIAS"),
                                  ("EN", "R_EN"), ("TRIM", "R_EN")]}
 
 
-def ports_b(s):
+def ports_b(s, q):
     """Port sheets of a field model of the input stage, from the shapes of build_b: name -> list of (polygon, unit vector from - to +); the
     centres of its ground vias; the board edge its RF line ends on (none: the SAW and the feeds continue on the board).
       RF_OUT  GRF2013 pin 4 to its paddle (ground);  gate  gate bump to the two source bumps (one sheet along each die edge, in parallel);
-      C_BLK, C_BYP, C_DEC, C_IN, R_BIAS, R_EN  the gap between the two lands (or land and island) under each part."""
+      C_BLK, C_BYP, C_DEC, C_IN, R_BIAS, R_EN  the gap between the two lands (or land and island) under each part.
+    q: positions from place()."""
     import yaml
     bump = yaml.safe_load(open(os.path.join(HERE, "..", "params", "stage05.yaml")))["bump_pad_mm"]
     b = lambda n: s[n][0].bounds
     out = {}
-    p4, pad = b("U8 pin 4 RF_OUT"), b("U8 paddle and pins 2, 5, 6")
-    xu, yu = (pad[0] + pad[2]) / 2, (pad[1] + pad[3]) / 2
-    out["RF_OUT"] = [(box(p4[0], yu + 0.30, p4[2], p4[1]), (0.0, 1.0))]
+    p4, xu, yu = b("U8 pin 4 RF_OUT"), q["xu"], q["yu"]
+    out["RF_OUT"] = [(box(p4[0], yu + 0.30, min(p4[2], xu + 0.55), p4[1]), (0.0, 1.0))]      # pin 4 down to the paddle (x to xu + 0.55)
     r, qq = bump / math.sqrt(2), 1 / math.sqrt(2)
     out["gate"] = [(Polygon([(-(B45 - r), 0), (-B45, sy * r), (-r, sy * B45), (0, sy * (B45 - r))]), (-qq, -sy * qq)) for sy in (1, -1)]
     g, d = b("C_BLK land G"), b("C_BLK land D")
@@ -587,7 +598,7 @@ def draw(mine, theirs, paths05, js05, ld_pts, v, sol, cbox, bad, fname):
     ax.add_patch(P(np.array(DIE.exterior.coords), fc="#f2f2f2", ec="k", lw=0.6, alpha=0.9, zorder=4))
     for bx, by in ((-B45, 0), (B45, 0), (0, B45), (0, -B45)):
         ax.add_patch(Circle((bx, by), 0.1, fc="#bbb", ec="k", lw=0.4, zorder=5))
-    _, vias, _ = ports_b(mine)
+    _, vias, _ = ports_b(mine, place([v[n] for n in NB], sol["a"], sol["e"], sol["p"] * 1e3))
     import output_network_printed as onp
     st = {n[len("stage 05 "):]: g for n, (g, net) in theirs.items()}
     vias += [(vx, vy) for vy in (onp.VIA_Y, -onp.VIA_Y, -onp.VIA_Y2) for vx in (-0.45, 0.05)]
@@ -781,7 +792,7 @@ if __name__ == "__main__":
     print("   (with C_ISS x1.2 the drive power itself also rises: final_stage_drive.py gives 33.7 mW instead of 25.7 mW)")
     print("   B with C_ISS x1.2, C_BLK changed alone (bench trim; E24, everything else as designed): |Gamma| at 902 / 915 / 928 MHz")
     trim = {}
-    for c in (27.0, 30.0, 33.0, 36.0, 39.0, 47.0, 62.0):
+    for c in sorted({27.0, 30.0, 33.0, 36.0, 39.0, 47.0, float(xb[5])}):
         xt = xb.copy()
         xt[5] = c
         g3 = np.abs(evaluate("B", xt, cal_b, np.asarray(BAND), 1.2)[0])
@@ -823,7 +834,7 @@ if __name__ == "__main__":
     outline = unary_union([gg for n, (gg, net) in mine.items() if n not in OUTSIDE] + [DIE]).bounds
     allb = combined_box(mine, theirs)
     fits = allb[2] - allb[0] <= OUTLINE + 1e-6 and allb[3] - allb[1] <= OUTLINE + 1e-6
-    ports, vias, edge = ports_b(mine)
+    ports, vias, edge = ports_b(mine, place(xb, sol["a"], sol["e"], sol["p"] * 1e3))
     print(f"\n6. Layout of B (die at the origin, gate bump at ({-B45:.3f}, 0)): clearance check at {MIN} mm against {len(mine)} new shapes and "
           f"{len(theirs)} shapes of the stage-05 network: " + ("no violation" if not bad else "CLEARANCE VIOLATION: " + "; ".join(f"{a} -- {b} {d:.3f} mm" for a, b, d in bad)))
     print(f"   input stage (GRF2013, C_IN, R_EN, L_D, bypasses, C_BLK, R_BIAS, gate trace, die; not the feeds that leave it): "

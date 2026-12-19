@@ -480,11 +480,12 @@ def t1_path(l1, w1, xa):
 VPA_W, VPA_CLEAR = 0.30, 0.43                                     # V_PA feed width; clear gap from the LF loop's left side to its riser
 
 
-def vpa_feed(p_lf, wf):
-    """V_PA feed: from the island left at y 2.0 ... 2.3, then up beside the LF loop to the top of the loop, where it leaves the stage upward.
-    The riser keeps VPA_CLEAR from the loop's left side: outside the 0.4 mm band beside the loop that the loop-height field of
-    src/em/stage05/ngsolve/lengths.py moves. The left of the stage is left free for the input stage (input_stage.py)."""
-    xl, top = min(px for px, py in p_lf) - wf / 2, max(py for px, py in p_lf) + wf / 2
+def vpa_feed(p_lf, wf, side):
+    """V_PA feed: from the island left at y 2.0 ... 2.3, then up beside the LF loop to the top of the square loop of the network design (side
+    'side'), where it leaves the stage upward; a field trim of the loop height does not move it. The riser keeps VPA_CLEAR from the loop's
+    left side: outside the 0.4 mm band beside the loop that the loop-height field of src/em/stage05/ngsolve/lengths.py moves. The left of
+    the stage is left free for the input stage (input_stage.py)."""
+    xl, top = min(px for px, py in p_lf) - wf / 2, 2.55 + 0.225 + wf + side
     xv = xl - VPA_CLEAR - VPA_W
     return unary_union([box(xv, 2.0, -0.7, 2.3), box(xv, 2.0, xv + VPA_W, top)])
 
@@ -517,7 +518,7 @@ def build(x, geo, xa=None):
          "drain pad": box(0.6, -0.5, 1.6, 0.5), "T1": unary_union(seg_boxes(p_t1, w1)), "node A": box(xa - 0.4, -0.6, xa + 0.5, 0.6),
          "CB capacitor": box(cb_x, -0.25, cb_x + CAP, 0.25), "node B": box(xb, -0.6, xb + 1.2, 0.6), "node C": box(xc, -0.6, x50, 0.6),
          "50 ohm line": box(x50, -1.04, x50 + 2.0, 1.04),
-         "V_PA island": box(-0.7, 1.75, 0.43, 2.55), "V_PA bypass capacitor": box(-0.45, 1.2, 0.05, 2.2), "V_PA feed": vpa_feed(p_lf, WIDTH["LF"]),
+         "V_PA island": box(-0.7, 1.75, 0.43, 2.55), "V_PA bypass capacitor": box(-0.45, 1.2, 0.05, 2.2), "V_PA feed": vpa_feed(p_lf, WIDTH["LF"], geo["LF"][0]),
          "LF": unary_union(seg_boxes(p_lf, WIDTH["LF"])), "L2": unary_union(seg_boxes(p_l2, WIDTH["L2"])), "L3": unary_union(seg_boxes(p_l3, WIDTH["L3"]))}
     for nm, xn, yn, ln, sgn in (("CH", CH_X, -0.5, v["lH_mm"], -1), ("C2", xa, 0.6, v["l2_mm"], 1), ("C3", xb + 0.6, 0.6, v["l3_mm"], 1), ("C4", xc + 0.5, 0.6, v["l4_mm"], 1)):
         s[f"{nm} trace"], s[f"{nm} ground land"], s[f"{nm} capacitor"] = sh(xn, yn, ln, sgn)
@@ -542,7 +543,8 @@ def stage_box(s):
 
 
 def ports(s, paths, bump_pad, via_offset):
-    """Port sheets of the field model, read from the shapes and paths of build(): name -> list of (polygon, unit vector from - to +); the centres of the
+    """Port sheets of the field model, read from the shapes and paths of build(): name -> list of (polygon, unit vector from - to +; in the board
+    plane (x, y), except P2, which stands vertical on the board edge, (0, 0, 1)); the centres of the
     ground vias; the board edge on which the 50 ohm line ends. bump_pad: side of the square land under each bump, via_offset: each via from the
     centre of its ground land [mm] (both from src/params/stage05.yaml).
       P1  drain bump to the two source bumps, one sheet along each die edge, driven in parallel
@@ -552,7 +554,7 @@ def ports(s, paths, bump_pad, via_offset):
     r, q, out = bump_pad / math.sqrt(2), 1 / math.sqrt(2), {}
     out["P1"] = [(Polygon([(B - r, 0), (B, sy * r), (r, sy * B), (0, sy * (B - r))]), (q, -sy * q)) for sy in (1, -1)]
     l50 = s["50 ohm line"].bounds
-    out["P2"] = [(box(l50[2], l50[1], l50[2], l50[3]), (0.0, 1.0))]                 # a vertical sheet on x = l50[2], from the ground plane up to the line
+    out["P2"] = [(box(l50[2], l50[1], l50[2], l50[3]), (0.0, 0.0, 1.0))]            # a vertical sheet in the plane x = l50[2], ground plane (-) up to the line (+): +z
     for nm, node in (("CH", "drain pad"), ("C2", "node A"), ("C3", "node B"), ("C4", "node C")):
         tr, nd = s[f"{nm} trace"].bounds, s[node].bounds
         up = tr[1] > nd[3] - 1e-9

@@ -8,19 +8,19 @@ cold caches and 10 s warm, and ends with `RESULT: PASS`.
 ## 1. Answer
 
 **Recommendation: no 50 Ω plane. Match the GRF2013 output straight to the gate with a merged high-pass L-section (structure B).**
-The driver's bias feed is a printed shunt loop L_D (3.72 nH) from RF_OUT to the +3.0 V RF island. That island is bypassed by C_BYP
+The driver's bias feed is a printed shunt loop L_D (3.76 nH) from RF_OUT to the +3.0 V RF island. That island is bypassed by C_BYP
 68 pF and C_DEC 100 nF. The feed is also the shunt arm of the match. The series arm is the gate's own −j19.8 Ω, trimmed by the DC
-block C_BLK (56 pF) and a 0.58 mm gate trace. The network still presents about 50 Ω to the GRF2013 (|Γ| ≤ 0.10 over 902–928 MHz),
+block C_BLK (56 pF) and a 0.55 mm gate trace. The network still presents about 50 Ω to the GRF2013 (|Γ| ≤ 0.10 over 902–928 MHz),
 which is the load all of Guerrilla RF's data are measured into.
 
 - **Parts.** B removes the 8.2 pF shunt, the 11–14 mm series trace, one of the two 100 pF DC blocks and the 50 Ω line. It also
-  replaces the driver's 33 nH choke, which as a printed part would cover 4.6 × 9.5 mm, with a 3.7 nH loop.
+  replaces the driver's 33 nH choke, which as a printed part would cover 4.6 × 9.5 mm, with a 3.8 nH loop.
 - **Path and loss.** The RF path from the RF_OUT land to the gate bump is 1.8 mm, against 17.2 mm of trace, DC blocks, 50 Ω line
   and series trace for the 50 Ω interface. The match loss (without the 470 Ω feed) is 0.14–0.15 dB, against 0.19 dB with a printed
   choke and 0.22 dB with the maker's chip choke. The loss gain is small; the case for B is path length, area and part count. All
   are below the 0.3 dB that the drive figures of PRD 04/05 assume.
-- **Footprint.** The input stage and the stage-05 output network together measure **14.77 × 11.70 mm** (x −4.10 … 10.67, y −4.16 …
-  7.54 in the stage-05 coordinates), inside the owner's 15 × 15 mm. The input stage keeps to 3.8 mm on the −x side of the die: the
+- **Footprint.** The input stage and the stage-05 output network together measure **14.58 × 11.71 mm** (x −3.91 … 10.67, y −4.17 …
+  7.54 in the stage-05 coordinates), inside the owner's 15 × 15 mm. The input stage keeps to 3.6 mm on the −x side of the die: the
   GRF2013 is turned by 90° below the RF axis with C_IN and R_EN under it, and L_D with its bypasses stands above the axis. No
   clearance violation at 6 mil over both stages (section 5).
 - **Drive.** The driver must deliver 25.2 mW (+14.02 dBm) at the design point, against 25.7 mW assumed. The margin against the
@@ -76,8 +76,8 @@ is set by the voltage swing. The program estimates 3.0 V from this:
 This is an estimate, not data.
 
 **Can the driver's bias feed be printed? Yes, in B, at no extra cost.**
-- **In B** the feed is L_D, a 3.72 nH C-shaped loop of 0.400 mm trace, 8.6 mm long (bars 1.60 and 1.56 mm, 5.01 mm high), Q 181.
-  Its field solution (`meander_inductor.py`) has a stray capacitance of 0.35 pF. It is a match element, so it replaces parts instead of adding one.
+- **In B** the feed is L_D, a 3.76 nH C-shaped loop of 0.400 mm trace, 8.7 mm long from the C_BLK land (bars 1.42 and 1.38 mm,
+  5.08 mm high), Q 181. Its field solution (`meander_inductor.py`) has a stray capacitance of 0.35 pF. It is a match element, so it replaces parts instead of adding one.
 - **For a 50 Ω interface** the feed must be a real choke. PRD 04 as written uses the maker's 0402 multilayer 33 nH, which stage 05's
   printed-inductor rule does not allow beside the final. Guerrilla RF's 33 nH, printed, is a 12-leg serpentine of 0.2 mm trace and
   gap, 4.60 × 9.48 mm (44 mm², more than the whole B footprint), with 116 mm of trace, Q 65 and a 1.83 pF stray capacitance.
@@ -105,7 +105,7 @@ From 50 Ω to 8.06 Ω, Q = √(50/8.06 − 1) = 2.28.
 - The optimiser then works locally, with exact JAX gradients:
   - L_D is calibrated on its field solution, in 3 + 1 passes. The last pass keeps L_D (inductance, width, bars) as drawn and
     solved, so that the drawing is what the model evaluates.
-  - The capacitors are fixed to E24 one at a time (C_BLK 55.9 → 56 pF, C_BYP 68 pF).
+  - The capacitors are fixed to E24 one at a time (C_BLK 52.2 → 56 pF, C_BYP 68 pF).
   - The placement is part of the same optimisation: the GRF2013 position, the bars of L_D (its height follows from its length),
     the offsets of C_IN and R_EN. The gaps between parts that can approach each other and the outline of both stages
     (≤ 14.9 × 14.9 mm) are conditions; 0.002 dB per mm of outline width + height in the objective packs the free placement.
@@ -118,17 +118,17 @@ chosen part). It needs no printed choke; its match loss is 0.212 / 0.219 / 0.228
 
 | | B: merged (recommended) | A: 50 Ω interface, choke printed |
 |---|---|---|
-| Elements between RF_OUT and gate | L_D 3.72 nH printed (shunt, to C_BYP 68 pF ∥ 100 nF), C_BLK 56 pF, 0.58 mm × 0.40 mm gate trace | 33 nH printed choke (to 100 pF ∥ 100 nF), 100 pF, 1 mm of 50 Ω line (2.08 mm wide), 100 pF, shunt 6.8 pF, 13.8 mm × 0.60 mm series trace |
-| Reflection at the GRF2013, 902 / 915 / 928 MHz | 0.051 / 0.072 / 0.100 | 0.100 / 0.052 / 0.061 |
-| Match loss, without the 470 Ω feed | 0.148 / 0.143 / 0.139 dB | 0.187 / 0.193 / 0.201 dB |
-| Loss to the gate resistance, with the feed | 0.638 dB at 915 MHz | 0.687 dB |
-| C_ISS at the datasheet maximum (×1.2): loss, \|Γ\| | 0.495 dB, 0.245 | 0.584 dB, 0.148 |
-| C_ISS ×0.9 | 0.744 dB, 0.058 | 0.771 dB, 0.160 |
-| R_G −30 % / +30 % (assumed: the datasheet gives no spread) | 0.734 dB, 0.093 / 0.573 dB, 0.115 | 0.786 dB, 0.064 / 0.622 dB, 0.111 |
+| Elements between RF_OUT and gate | L_D 3.76 nH printed (shunt, to C_BYP 68 pF ∥ 100 nF), C_BLK 56 pF, 0.55 mm × 0.40 mm gate trace | 33 nH printed choke (to 100 pF ∥ 100 nF), 100 pF, 1 mm of 50 Ω line (2.08 mm wide), 100 pF, shunt 6.8 pF, 13.8 mm × 0.60 mm series trace |
+| Reflection at the GRF2013, 902 / 915 / 928 MHz | 0.046 / 0.071 / 0.100 | 0.100 / 0.052 / 0.061 |
+| Match loss, without the 470 Ω feed | 0.147 / 0.143 / 0.139 dB | 0.187 / 0.193 / 0.201 dB |
+| Loss to the gate resistance, with the feed | 0.637 dB at 915 MHz | 0.687 dB |
+| C_ISS at the datasheet maximum (×1.2): loss, \|Γ\| | 0.495 dB, 0.244 | 0.584 dB, 0.148 |
+| C_ISS ×0.9 | 0.743 dB, 0.053 | 0.771 dB, 0.160 |
+| R_G −30 % / +30 % (assumed: the datasheet gives no spread) | 0.733 dB, 0.099 / 0.573 dB, 0.109 | 0.786 dB, 0.064 / 0.622 dB, 0.111 |
 | Driver harmonics at the gate, relative to f0 (equal available power) | 2f −7.0 dB, 3f −9.5 dB | 2f −26.8 dB, 3f −35.9 dB |
 | GRF2013 stability with this load, 15–70 mA, 10 MHz–10 GHz (any passive source) | max \|Γ_in\| 0.943 (at 10 MHz): stable | max \|Γ_in\| 0.966 (at 10 MHz): stable |
 | RF path, RF_OUT land to gate bump | 1.8 mm | 17.2 mm (A and A0) |
-| Area | 4.73 × 11.62 mm with the GRF2013 and the die; with stage 05, 14.77 × 11.70 mm | the choke alone 4.60 × 9.48 mm (A0: one 0402), plus a 13.8 mm trace |
+| Area | 4.54 × 11.69 mm with the GRF2013 and the die; with stage 05, 14.58 × 11.71 mm | the choke alone 4.60 × 9.48 mm (A0: one 0402), plus a 13.8 mm trace |
 
 B is the better choice on path length, area and part count; the loss gain is small (0.04–0.06 dB). Its bandwidth is slightly better
 than A's: its series arm is nearly zero reactance, so it adds little slope. What A keeps (information only; rule 4):
@@ -137,7 +137,7 @@ than A's: its series arm is nearly zero reactance, so it adds little slope. What
 
    | C_BLK with C_ISS ×1.2, all else as designed | 27 pF | 30 pF | 33 pF | 39 pF | 56 pF (as designed) |
    |---|---|---|---|---|---|
-   | \|Γ\| at 902 / 915 / 928 MHz | 0.034 / 0.060 / 0.092 | 0.068 / 0.097 / 0.127 | 0.098 / 0.127 / 0.156 | 0.144 / 0.172 / 0.199 | 0.245 at 915 MHz |
+   | \|Γ\| at 902 / 915 / 928 MHz | 0.031 / 0.060 / 0.093 | 0.067 / 0.097 / 0.128 | 0.097 / 0.127 / 0.156 | 0.143 / 0.172 / 0.199 | 0.219 / 0.244 / 0.269 |
 
 2. **Harmonic rejection.** B is a high-pass section and passes the driver's 2f and 3f to the gate about 20–26 dB more strongly than A.
    The GRF2013's harmonic levels at 3 V in compression are not published.
@@ -153,20 +153,21 @@ up, right) with its cold end and bypasses at the top. Stage 05's V_PA feed rises
 
 | Item | Place [mm] |
 |---|---|
-| Gate trace, 0.40 mm | C_BLK land to the gate bump, 0.58 mm; the C_BLK body ends at x = −0.90, 0.26 mm from the die body (≥ 0.20 required) |
-| C_BLK 56 pF 0402 | body x −1.90 … −0.90, on the axis; its −x land is node D |
+| Gate trace, 0.40 mm | C_BLK land to the gate bump, 0.55 mm (its lower bound); the C_BLK body ends at x = −0.87, 0.23 mm from the die body (≥ 0.20 required) |
+| C_BLK 56 pF 0402 | body x −1.87 … −0.87, on the axis; its −x land is node D |
 | R_BIAS 470 Ω 0402 | vertical at x = −1.115, body y −1.75 … −0.75; 0.165 mm clear of the −y source pad. VG_FINAL leaves downward |
-| U8 GRF2013, DFN-6 1.5 × 1.5 | turned 90° counter-clockwise, centre (−2.27, −1.55); RF_OUT (pin 4) top right with a 0.30 mm trace up into node D at x −1.77; RF_IN (pin 3) bottom right, VENABLE (pin 1) bottom left; paddle with 3 vias, pins 2, 5, 6 tied to it; body 6 mil clear of the R_BIAS lands |
-| C_IN 100 pF 0402 | vertical under RF_IN, body x −2.12 … −1.62, y −3.75 … −2.75; the SAW line leaves downward |
-| R_EN 0402 | vertical under VENABLE, body x −3.02 … −2.52, y −3.86 … −2.86, to DRV_TRIM |
-| L_D | centre line from x −2.30 on the axis (6 mil before the C_BLK land, joined to it by node-D copper): left to x −3.90, up to y 5.01, right to x −2.34, then 0.45 mm up into the +3.0 V RF island (x −2.79 … −2.14, y 5.26 … 6.11) |
-| C_BYP 68 pF and C_DEC 100 nF, 0402 | vertical above the island (bodies x −2.74 … −2.24 and −3.64 … −3.14, y 5.86 … 6.86), on one ground land (y 6.56 … 7.46) with 3 vias; +3.0 V RF leaves to the left |
-| Stage-05 V_PA feed | from the V_PA island left at y 2.0 … 2.3, then up at x −1.95 … −1.65 to y 6.08 (the top of LF); the island of L_D stays 6 mil left of it |
+| U8 GRF2013, DFN-6 1.5 × 1.5 | turned 90° counter-clockwise, centre (−2.27, −1.56); RF_OUT (pin 4) top right with a 0.31 mm trace up into node D at x −1.77; RF_IN (pin 3) bottom right, VENABLE (pin 1) bottom left; paddle with 3 vias, pins 2, 5, 6 tied to it; body 6 mil clear of the R_BIAS lands |
+| C_IN 100 pF 0402 | vertical under RF_IN, body x −2.12 … −1.62, y −3.76 … −2.76; the SAW line leaves downward |
+| R_EN 0402 | vertical under VENABLE, body x −3.02 … −2.52, y −3.87 … −2.87, to DRV_TRIM |
+| L_D | centre line from x −2.27 on the axis (6 mil before the C_BLK land, joined to it by 0.35 mm of copper that the field solution includes): left to x −3.69, up to y 5.08, right to x −2.31, then 0.45 mm up into the +3.0 V RF island (x −2.76 … −2.11, y 5.33 … 6.18), 6 mil left of the stage-05 V_PA riser |
+| C_BYP 68 pF and C_DEC 100 nF, 0402 | vertical above the island (bodies x −2.71 … −2.21 and −3.61 … −3.11, y 5.93 … 6.93), on one ground land (x −3.91 … −2.21, y 6.63 … 7.53) with 3 vias; +3.0 V RF leaves to the left |
+| Stage-05 V_PA feed | from the V_PA island left at y 2.0 … 2.3, then up at x −1.95 … −1.65 to y 5.99 (the top of the LF loop of the network design; the field trim of its height does not move the feed) |
 
-**Outline.** The input stage alone (without the SAW, +3.0 V RF and VG_FINAL feeds, which leave it) is 4.73 × 11.62 mm, x −4.10 …
-0.64, y −4.16 … 7.46. **Both stages together: 14.77 × 11.70 mm, x −4.10 … 10.67, y −4.16 … 7.54**, with stage 05 counted as
-`output_network_printed.stage_box` counts it (0.3 mm of the 50 Ω line included). The width is set by L_D's left side and the
-50 Ω line, the height by the C4 ground land (top) and R_EN (bottom).
+**Outline.** The input stage alone (without the SAW, +3.0 V RF and VG_FINAL feeds, which leave it) is 4.54 × 11.69 mm, x −3.91 …
+0.64, y −4.17 … 7.53. **Both stages together: 14.58 × 11.71 mm, x −3.91 … 10.67, y −4.17 … 7.54**, with stage 05 counted as
+`output_network_printed.stage_box` counts it (0.3 mm of the 50 Ω line included). The width is set by the bypass ground land and the
+50 Ω line, the height by the C4 ground land (top) and R_EN (bottom). The placement reads stage 05 as drawn at every run (its outline and the
+V_PA riser), so it follows a change of the stage-05 design.
 
 The clearance check runs at 0.1524 mm over 30 new shapes, the segments of L_D, and the 28 shapes of the stage-05 network as drawn
 by `output_network_printed.drawn()`, with no violation. Every capacitor and resistor body is ≥ 0.20 mm from the die body.
@@ -192,7 +193,7 @@ at 40 mA (hot, V_PA low)**. Both are thin.
   tunes at 941 and 1000 MHz.
 
 **Efficiency.** The `efficiency_budget.py` model is used unchanged (driver 34 % assumed, buck 90 %):
-- **Design point.** B's driver DC power is 74.6 mW, against 76.1 mW with the 0.3 dB assumption. Battery-to-RF is 50.15 / 50.95 /
+- **Design point.** B's driver DC power is 74.5 mW, against 76.1 mW with the 0.3 dB assumption. Battery-to-RF is 50.15 / 50.95 /
   51.42 % at a 3.0 / 3.7 / 4.2 V cell, against 50.08 / 50.88 / 51.35 %: +0.07 points.
 - **Hot cases.** 90.2 mW instead of 92.0 mW, and 100.5 mW instead of 102.5 mW: +0.07–0.08 points.
 
@@ -202,7 +203,7 @@ at 40 mA (hot, V_PA low)**. Both are thin.
 |---|---|---|
 | U8 | Guerrilla RF GRF2013, DFN-6 1.5 × 1.5 mm | Driver (stage 04) |
 | Q5 | EPC EPC2038, bumped die 0.9 × 0.9 mm at 45° | Final (stage 05) |
-| L_D | Printed on layer 1, 3.72 nH, 0.400 mm trace, 8.6 mm, C-shaped, 2.0 × 5.9 mm (Q 181) | Driver bias feed and shunt arm of the match |
+| L_D | Printed on layer 1, 3.76 nH, 0.400 mm trace, 8.7 mm, C-shaped, 1.8 × 5.9 mm (Q 181) | Driver bias feed and shunt arm of the match |
 | C_BLK | 56 pF C0G 0402 (E24) | DC block, driver output to gate, and series trim |
 | C_BYP | 68 pF C0G 0402 (E24) | RF ground of the cold end of L_D |
 | C_DEC | 100 nF X7R 0402 | Low-frequency decoupling of +3.0 V RF at the island |

@@ -1,47 +1,47 @@
 EPC2038 class F output network, all inductors printed. R_L = 48.0 ohm, C_OUT = 3.84 pF. 17 variables: 12 printed dimensions (continuous), 5 capacitors (standard values).
 Start point: CH 3, lH 3.22, l1 4.6, C2 1.8, l2 0.48, C3 2.2, l3 1.16, CB 47, LF 4.56, L2 4.12, L3 5.57, C4 2.2, l4 4.86, wF 0.58, w2 0.21, w3 0.24, w1 0.51
-Model compiled in 1.1 s (automatic differentiation: exact gradient of the loss, exact Jacobian of 26 conditions).
+Model compiled in 1.4 s (automatic differentiation: exact gradient of the loss, exact Jacobian of 26 conditions).
 Optimiser budget for the whole run: 45 s.
 
 Iteration 1: calibration of the loops (kL, kR, kC, lead length mm): LF 0.760 0.847 1.000 2.200; L2 0.681 0.922 1.000 2.255; L3 0.732 0.929 1.000 2.270
   continuous optimum (1.0 dB of harmonic margin): loss 0.249 dB
   E24 stage: 0.9 s, 9 optimiser calls
-  optimiser time this iteration 0.9 s; used so far 0.9 s of 45 s in 10 calls
+  optimiser time this iteration 1.1 s; used so far 1.1 s of 45 s in 10 calls
   LF drawn and solved: trace 0.421 mm, loop side 2.05 mm, L 3.92 nH, R 0.132 ohm, Q 170 smooth / 142 rough, stray 0.43 pF
   L2 drawn and solved: trace 0.200 mm, loop side 2.24 mm, L 5.13 nH, R 0.260 ohm, Q 114 smooth / 95 rough, stray 0.36 pF
   L3 drawn and solved: trace 0.201 mm, loop side 2.75 mm, L 6.37 nH, R 0.310 ohm, Q 118 smooth / 99 rough, stray 0.42 pF
   largest change of a calibration factor 21.8 %; conditions with the solved loops: not met
 
 Iteration 2: calibration of the loops (kL, kR, kC, lead length mm): LF 0.734 0.875 1.000 2.200; L2 0.719 0.934 1.000 2.250; L3 0.754 0.943 1.000 2.251
-  optimiser time this iteration 0.0 s; used so far 1.0 s of 45 s in 11 calls
+  optimiser time this iteration 0.0 s; used so far 1.1 s of 45 s in 11 calls
   LF drawn and solved: trace 0.667 mm, loop side 2.64 mm, L 4.13 nH, R 0.110 ohm, Q 217 smooth / 181 rough, stray 0.65 pF
   L2 drawn and solved: trace 0.200 mm, loop side 2.29 mm, L 5.27 nH, R 0.265 ohm, Q 114 smooth / 95 rough, stray 0.37 pF
   L3 drawn and solved: trace 0.266 mm, loop side 2.82 mm, L 5.98 nH, R 0.255 ohm, Q 135 smooth / 112 rough, stray 0.48 pF
   largest change of a calibration factor 5.9 %; conditions with the solved loops: not met
 
 Iteration 3: calibration of the loops (kL, kR, kC, lead length mm): LF 0.749 0.832 1.000 2.200; L2 0.723 0.935 1.000 2.250; L3 0.745 0.926 1.000 2.283
-  optimiser time this iteration 0.0 s; used so far 1.0 s of 45 s in 12 calls
+  optimiser time this iteration 0.0 s; used so far 1.1 s of 45 s in 12 calls
   LF drawn and solved: trace 0.617 mm, loop side 2.56 mm, L 4.15 nH, R 0.114 ohm, Q 210 smooth / 175 rough, stray 0.61 pF
   L2 drawn and solved: trace 0.200 mm, loop side 2.31 mm, L 5.31 nH, R 0.267 ohm, Q 114 smooth / 95 rough, stray 0.37 pF
   L3 drawn and solved: trace 0.259 mm, loop side 2.77 mm, L 5.91 nH, R 0.256 ohm, Q 133 smooth / 111 rough, stray 0.46 pF
   largest change of a calibration factor 1.9 %; conditions with the solved loops: not met
 
 Iteration 4: calibration of the loops (kL, kR, kC, lead length mm): LF 0.748 0.836 1.000 2.200; L2 0.724 0.935 1.000 2.250; L3 0.743 0.927 1.000 2.279
-  optimiser time this iteration 0.0 s; used so far 1.0 s of 45 s in 13 calls
+  optimiser time this iteration 0.0 s; used so far 1.1 s of 45 s in 13 calls
   LF drawn and solved: trace 0.632 mm, loop side 2.60 mm, L 4.17 nH, R 0.113 ohm, Q 212 smooth / 177 rough, stray 0.62 pF
   L2 drawn and solved: trace 0.200 mm, loop side 2.31 mm, L 5.31 nH, R 0.267 ohm, Q 114 smooth / 95 rough, stray 0.37 pF
   L3 drawn and solved: trace 0.262 mm, loop side 2.77 mm, L 5.89 nH, R 0.254 ohm, Q 134 smooth / 111 rough, stray 0.47 pF
   largest change of a calibration factor 0.6 %; conditions with the solved loops: not met
 
 Iteration 5: calibration of the loops (kL, kR, kC, lead length mm): LF 0.749 0.835 1.000 2.200; L2 0.724 0.935 1.000 2.250; L3 0.742 0.926 1.000 2.281
-  optimiser time this iteration 0.0 s; used so far 1.0 s of 45 s in 14 calls
+  optimiser time this iteration 0.0 s; used so far 1.2 s of 45 s in 14 calls
   LF drawn and solved: trace 0.627 mm, loop side 2.59 mm, L 4.17 nH, R 0.113 ohm, Q 212 smooth / 176 rough, stray 0.62 pF
   L2 drawn and solved: trace 0.200 mm, loop side 2.32 mm, L 5.32 nH, R 0.267 ohm, Q 114 smooth / 95 rough, stray 0.37 pF
   L3 drawn and solved: trace 0.261 mm, loop side 2.77 mm, L 5.89 nH, R 0.254 ohm, Q 133 smooth / 111 rough, stray 0.47 pF
   largest change of a calibration factor 0.2 %; conditions with the solved loops: met
   converged: the network holds every condition with the loops as drawn and solved
 
-Optimiser time used: 1.0 s in 14 calls (limit 45 s).
+Optimiser time used: 1.2 s in 14 calls (limit 45 s).
 
 Final design, evaluated with the field-solved loops:
   values
@@ -78,6 +78,6 @@ Tolerance run, 2000 samples: reported for information, not a design constraint (
 Network loss 0.235 dB with rough copper on the loops; the efficiency budget allows 0.25 dB (efficiency_budget.py).
 |Z(3f)| at the die 534 ohm: final_stage_drive.py reads it from results/output_network_printed.json.
 
-Whole run: 14 s.
+Whole run: 43 s.
 
 RESULT: PASS: conditions met, no clearance violation, inside the outline
