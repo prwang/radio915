@@ -73,10 +73,3 @@ result, what is left) in the same commit as its work, and deletes it when the ta
 22. **Part-model layer:** `cap0402/sheet.json` holds one entry per site at its stored part, and `network.z_cap` keeps that offset when a value moves;
    a value change should be a lookup in a table per (sheet, body) (`src/em/cap0402_sheet.py` solves keyed by sheet and body). Until then a changed
    capacitor value needs `cap0402_sheet.py` before `analyse.py`.
-23. **Enable logic moves into the MCU** (owner, 19 December 2026: "MCU control logic or DAC should do the work, most of this logic out"; PRDs 04,
-   06 §3 and 07 §§1–3 already rewritten in `drain-connection`, merge them first). In `src/pcb/design.py` (branch `frontend-layout`) remove U11 (AND
-   gate), U13 and U15 (analog switches), C623, C626, C627 and the nets PA_EN, PA_EN_G, VRM_PG_G; the DACs are the enables: `VG_TRIM` 0 V and
-   `DRV_TRIM` 0 V are off. Gate path: DAC pin with a 100 kΩ pull-down → U12 ×1.25 buffer (R616/R617 kept) → R618 1 kΩ / C625 1 nF filter →
-   `VG_FINAL` with R619 100 kΩ pull-down (was 10 kΩ / 100 nF and 10 kΩ, which halved the bias and made a 1 ms ramp). `DRV_TRIM_G` becomes
-   `DRV_TRIM` straight to R_EN / VENABLE. MUXOUT and VRM_PG go to MCU pins only (MUXOUT on an EXTI-capable pin). Regenerate schematic and board,
-   ERC/DRC 0, parity 0, update `src/pcb/README.md`; then continue item 6 with the freed area and the removed crossings.
