@@ -32,10 +32,11 @@ Build: `./build.sh` (about 3 minutes). It needs `~/opt/ngsolve-venv` for the foo
   Net classes: Default 0.2 mm, PWR 0.4 mm, RF 2.08 mm. Router widths per net in `routing.py`.
 - Drawn RF copper: 2.08 mm (50 ohm) on RF_MIX, the LO drop out of the can and the antenna line; 1.2 mm into C218 and
   between C218 and RJ1; 0.76 mm into the mixer's LO pin; 0.6 mm at the SAW pads and from FL2 to the PA block; 1.0 mm
-  on the antenna line from the PA block's output pad to J1.
+  from the PA block's output pad and into J1, 2.08 mm (50 ohm) down the block's east side.
 - Antenna connector: **U.FL** (Hirose U.FL-R-SMT-1(10)), J1 in the bottom-right corner below the PA block's output; the
-  antenna line runs down the block's east side outside its keep-out, 1.0 mm wide (a 2.08 mm line does not fit between the
-  keep-out and the board edge with the mixer/IF unit where it is).
+  antenna line is a 2.08 mm (50 ohm) microstrip down the block's east side, 0.02 mm outside its keep-out and 0.31 mm from
+  the board edge. For it the mixer/IF unit sits 23.4 mm west and 0.15 mm up of its first-layout place and the PA block
+  centre at x = 43.19 mm (its west courtyard edge 0.01 mm from U10's).
 
 ### Area per stage (bounding box of the courtyards / sum of the courtyards, `report.py`)
 
@@ -114,7 +115,7 @@ the mixer and IF modulator (03, without C301/C302, which carry no internal coppe
 +3.3 V converter U2 with its filter (06) are units. Each takes its footprints and the tracks of its internal nets (all
 pads on the unit) from the last build in which every stage was routed inside, commit 35890e7 (`units/copper_35890e7.json`,
 written by `extract_units.py`), under one rotation and translation: VCO a quarter turn clockwise, PLL a quarter turn
-anticlockwise, mixer/IF 22.7 mm west, MCU and U2 22.6 mm west and 0.2 mm down. `placement.py` takes their positions from
+anticlockwise, mixer/IF 23.4 mm west and 0.15 mm up, MCU and U2 22.6 mm west and 0.2 mm down. `placement.py` takes their positions from
 `units.py`; `routing.lay_units()` lays their copper before anything else (as drawn copper, never ripped) and checks that
 every internal net is one piece with its pads: 46 nets, none broken. The router then routes only the rest.
 
@@ -188,6 +189,15 @@ library `tx915.pretty`, made by `gen_footprints.py`:
 | 07 / tr | VPA_SENSE |
 | inside 06 | +3V3_RF (U4-RJ5), V_PA_RAW, V_PA_F, +5V0_VP, VAUX, VRM_FB |
 | inside tr | +3V3_RF (x2) |
+
+**Why the MCU-PLL lines and the mixer-body lines are still open (topological):** U1's digital pins 11-14 face east;
+between them and the mixer the only way in is the strip between the PLL unit's east parts (C103/C104, x = 15.4 mm) and
+the mixer's west pads (x = 16.68 mm): 1.28 mm. The lines to U1 (PLL_LE, PLL_DATA, PLL_CLK after RJ1, the rest of the way
+blocked by the PLL unit's own VP and +2V8_SYN copper) and the lines leaving the mixer body westwards (REF_MCU, MUXOUT,
+VRM_EN, VRM_TRIM, VRM_PG, IDQ_SENSE, VPA_SENSE) need that strip together: 10 lines, 3.8 mm. The strip cannot grow inside
+52 mm: west of the PLL are the two edge lanes, east of the mixer/IF unit the PA block, whose 50 ohm antenna line now fixes
+its place. Ways out for the owner: the board 2.5 mm wider, the PA keep-out 2.5 mm narrower, or the edge lanes taken off
+the left edge.
 
 What is left (planned, not yet built):
 
