@@ -831,9 +831,9 @@ def rf_lines(R):
     lines += [("SAW_MID", [(xo1, yo1), (xo1 + 0.6, yo1), (xi2 - 0.6, yi2), (xi2, yi2)], 0.6)]
     lines += [("SAW_OUT", [(xo2, yo2), (xo2 + 0.5, yo2), (xpa - 0.5, ypa), (xpa, ypa)], 0.6)]
     # antenna: from the PA block's output pad along its east side (outside the keep-out) down to J1
-    # (1.0 mm: the 2.08 mm line does not fit between the keep-out and the board edge)
-    xc = pl.PA_C[0] + 6.4 + 0.15 + 0.5
-    lines += [("ANT", [(xpo, ypo), (xc, ypo), (xc, yj - 1.3), (xj, yj - 0.2), (xj, yj)], 1.0)]
+    xc = pl.PA_C[0] + 6.4 + 0.02 + W50 / 2           # 50 ohm (2.08 mm) between the keep-out and the board edge
+    lines += [("ANT", [(xpo, ypo), (xc, ypo)], 1.0), ("ANT", [(xc, ypo), (xc, yj - 1.3)], W50),
+              ("ANT", [(xc, yj - 1.3), (xj, yj - 0.2), (xj, yj)], 1.0)]
     # LO line: L204 down out of the can, east along its bottom: C218 (DC block) -> RJ1 -> mixer LO pin 10; 1.2 mm
     # between the bridge parts, whose pad gaps other nets pass through (track ends 0.15 mm outward of the pad centres)
     xl, yl = pad_xy(f, "L204", "2")

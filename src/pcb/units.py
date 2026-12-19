@@ -21,7 +21,7 @@ UNITS = {
     # PLL, loop filter and reference, a quarter turn anticlockwise below the LO line
     "01 PLL": ([r for r in STAGE if STAGE[r] == "01"], (0, 1, -18.0, -1, 0, 68.8, 90)),
     # mixer and IF modulator
-    "03 IF": (["MX1", "C11", "L11", "C10", "L10", "U10"], (1, 0, -22.7, 0, 1, 0.0, 0)),
+    "03 IF": (["MX1", "C11", "L11", "C10", "L10", "U10"], (1, 0, -23.4, 0, 1, -0.15, 0)),
     # MCU with its decoupling, J5 pads and its LDO
     "07 MCU": ([r for r in STAGE if STAGE[r] == "07"] + ["U5", "C621", "C622", "R608"], (1, 0, -22.6, 0, 1, 0.2, 0)),
     # +3.3 V RF converter with its filter
