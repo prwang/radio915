@@ -13,7 +13,7 @@ Sources, all TI datasheet SLVSC58B (June 2016, revised March 2019):
   scope images at 10 us/div (100 px/div; data/tps63070_slvsc58b_fig32.png, fig34.png): burst period 75 / 87 px, burst length 26 / 15 px, ripple
   47.99 / 53.59 mV p-p and mean inductor current 210.1 / 84.51 mA (the scope's own readouts). No figure exists at V_IN 3.0-4.2 V.
 - Figure 13 (efficiency, V_OUT 9 V, PFM/PWM, 25 C, page 21): read from its vector curves on 19 December 2026 (the reader of BACKLOG item 24,
-  src/tools in branch vpa-survey; overlay picture data/tps63070_slvsc58b_fig13_read.png), at 110 mA as Figure 14 was read: 86.6 % at V_IN 3.0 V,
+  src/tools in branch vpa-survey; overlay picture data/tps63070_slvsc58b_fig13_read.png), at 110 mA: 86.6 % at V_IN 3.0 V,
   89.1 % at 4.2 V (efficiency_budget.ETA_VRM_READ).
 Burst model, calibrated on Figures 32 and 34: during a burst the inductor carries I_LB on average (Figure 32: I_LB = I_OUT T / t_on x V_OUT /
 (V_IN eta) = 0.58 A in boost; Figure 34: I_OUT T / t_on = 0.58 A in buck, the same), so the output gets I_BO = I_LB V_IN eta / V_OUT; the
