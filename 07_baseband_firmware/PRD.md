@@ -63,8 +63,8 @@ A missing bit clock shifts the IF by 69° (15 / 78 of a cycle) and every later c
 ```
 Wake:       assert VRM_EN -> wait for VRM_PG (TPS63070 power good, about 1 ms; time out at 5 ms) -> check VPA_SENSE in 8.05..8.68 V
 TX request: program ADF4106 (R=26, P=8, N = LO in MHz: channel - 15 for 903..920 MHz, channel + 15 for 921..927 MHz;
-            function latch with Current Setting 1 = 5 mA, CPI3-CPI1 = 111, fastlock off, the same for every channel, PRD 01 §2;
-            after power-up the data sheet's initialization-latch sequence: initialization, function, R, N latch) -> wait MUXOUT lock (timeout 200 us)
+            function latch with the channel's charge-pump setting, then the N latch; after power-up the data sheet's
+            initialization-latch sequence: initialization, function, R, N latch) -> wait MUXOUT lock (timeout 200 us)
             assert PA_EN (bias ramp ~10 us) -> start the stream from the expanded buffer (preamble first) -> ... payload ...
 TX end:     the stream ends after the last chip -> deassert PA_EN
 Sleep:      deassert VRM_EN (optional between packets; mandatory in sleep). V_PA then decays through its loads: the TPS63070 has no output discharge.
@@ -73,6 +73,17 @@ Faults:     lock lost during TX -> deassert PA_EN within 2 us (hardware gate), a
             VPA_SENSE > 9.0 V, VPA_SENSE < 7.8 V or VRM_PG low during TX -> deassert PA_EN, deassert VRM_EN, log.
             transmission-complete flag before the end of the packet -> deassert PA_EN, drop and count the packet.
 ```
+
+**Charge-pump setting per channel (requirement, PRD 01 §2):** the firmware stores the ADF4106's Current Setting 1 (CPI3–CPI1, function latch DB17–DB15) per channel and writes it in the function latch before the N latch, with fastlock off (F4 = 0, CP gain 0):
+
+| Channels (MHz) | LO (MHz) | CPI3–CPI1 | I_CP |
+|---|---|---|---|
+| 903 | 888 | 111 | 5.0 mA |
+| 904–912 | 889–897 | 110 | 4.375 mA |
+| 913–920 | 898–905 | 101 | 3.75 mA |
+| 921–927 | 936–942 | 101 | 3.75 mA |
+
+The values come from `src/prototypes/results/pll_loop_filter.json` and change when the loop is re-run with the measured Kvco (PRD 01 task 01-SIM-3).
 
 **Core supply while transmitting:** the core runs from the step-down converter. If its ripple shows on the carrier (PRD 06 task 06-SIM-3), firmware switches the core to the linear regulator for the duration of a transmission, at 5.6 mA more.
 

@@ -25,7 +25,10 @@ Stage 1: the smallest C3 that meets these (Kvco and with it the loop's sensitivi
 Stage 2: C3 at the next E24 value up; the loop (L1, width) maximises the smallest margin t plus 0.01 Q (the Q weight of task
 02-OPT), with t >= 0.
 Start point: L1 7.5 nH, 0.30 mm trace, C3 2.2 pF, a hand value that puts 915 MHz near 2 V with the typical varactor.
-Bounds: L1 6.0-8.0 nH, trace 0.20-0.60 mm, C3 2.2-3.9 pF; the loop keeps an opening, side >= 3 widths + 0.5 mm.
+Bounds: L1 6.0-8.0 nH; trace 0.20-0.60 mm (lower bound: a third above the board's minimum trace, 0.1524 mm, so that the etch
+tolerance stays a small part of the width); C3 2.2-3.9 pF; the loop keeps an opening, side >= 3 widths + 0.5 mm.
+The 5 MHz margin and the combined cases without the trim are this program's rule, stricter than 02-1, so that the trim is left
+for the tank parasitic of task 02-EM-1.
 
 Report: windows, tuning voltages and local Kvco (central difference over +/-50 mV) at the LO frequencies; the C4 trim each
 combined case needs; the varactor limits stacked on the L1 / C_par cases (information, not a condition, src/CLAUDE.md rule 4);
@@ -220,6 +223,9 @@ if __name__ == "__main__":
     print(f"Loop L1: open square loop on layer 1, side {sol['a']*1e3:.2f} mm (centre line), trace {sol['w']*1e3:.2f} mm, outline "
           f"{sol['outline'][0]*1e3:.2f} x {sol['outline'][1]*1e3:.2f} mm; R {sol['R']:.3f} ohm, Q {sol['Q']:.0f} smooth, "
           f"{sol['Q']/ROUGH:.0f} with the roughness factor {ROUGH}")
+    if x[1] <= LB[1] + 1e-6:
+        print(f"  the trace width is at its lower bound, {LB[1]:.2f} mm: a narrower trace has less stray capacitance and so more margin, "
+              f"which outweighs Q at the weight 0.01 per MHz")
     print(f"\nWindow over {V_MIN}-{V_MAX} V (margin = distance of the LO band from the window edge; required {MARGIN:.0f} MHz, "
           f"0 MHz for the two combined cases); tuning voltage and local Kvco at 888, 905, 936 and 942 MHz:")
     rows = []

@@ -6,6 +6,7 @@ Iteration 2: C3 relaxed 2.752 pF -> E24 3.0 pF; loop L1 6.992 nH, trace 0.200 mm
 
 Tank: L1 6.99 nH printed (field solution 6.97 nH), C3 3.0 pF, C4 0.2 pF, C1/C2 2.7/3.0 pF; C_par 0.75 pF (0.61 pF transistor and pads + a third of the loop's 0.41 pF stray)
 Loop L1: open square loop on layer 1, side 3.34 mm (centre line), trace 0.20 mm, outline 3.54 x 3.54 mm; R 0.307 ohm, Q 131 smooth, 109 with the roughness factor 1.2
+  the trace width is at its lower bound, 0.20 mm: a narrower trace has less stray capacitance and so more margin, which outweighs Q at the weight 0.01 per MHz
 
 Window over 0.6-3.6 V (margin = distance of the LO band from the window edge; required 5 MHz, 0 MHz for the two combined cases); tuning voltage and local Kvco at 888, 905, 936 and 942 MHz:
   varactor low limit          875.0- 986.8 MHz  margins +13.0 / +44.8 MHz   1.12 V 26.2  1.68 V 37.9  2.40 V 48.3  2.52 V 50.8 MHz/V
