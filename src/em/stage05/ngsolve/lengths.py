@@ -402,7 +402,7 @@ def main():
     vel = velocities(m, lay0, info)
     code = em.model_code() + fem.solver_code() + [fem.shape_gradient, fem.volume_ratio, fem.morph, fem.displacement, velocities, motion, (NAMES, FREQ)]
     base = dict(mesh=fem.mesh_arrays(m.mesh), order=em.ORDER)
-    k = fem.per_step(m, em.ORDER)                                     # frequencies a step holds: inside 2 minutes (src/CLAUDE.md rule 10)
+    k = max(1, fem.per_step(m, em.ORDER) // 2)                        # frequencies a step holds: solution and gradient inside 2 minutes (src/CLAUDE.md rule 10)
     parts_of = lambda: [FREQ[i:i + k] for i in range(0, len(FREQ), k)]
 
     def solution_and_gradient(f):

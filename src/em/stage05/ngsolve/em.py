@@ -22,7 +22,8 @@ F_LOW = [0.1, 0.2, 0.3]                                                # GHz: th
 F_CHECK = 0.4                                                          # GHz: solved, and predicted by that extension: how far it holds
 F_GRID = [round(0.5 * 10 ** (k / 24), 4) for k in range(28)]           # 0.5 to 6.5 GHz, 24 points a decade: the stability check (network.stability_j)
 F_SWEEP = sorted(set(F_LOW + [F_CHECK] + F_GRID) | {round(c * k / 1e9, 6) for c in nw.CHANNELS for k in range(1, 8)})     # f0 to 7f0 of the three channels exactly: the traps are too sharp to interpolate
-MAX_UNKNOWNS = 4.5e6                                                   # the adaption stops above this: about 45 GB in MUMPS (estimate: results/start_mesh.txt)
+MAX_UNKNOWNS = 2.5e6                                                   # no further pass above this: a pass grows the mesh by up to 1.53 times, and MUMPS' own estimate
+                                                                       # reaches fem.MEM_MB (45 GB) near 3.85 M unknowns (results/start_mesh.txt)
 
 
 def start_model(lengths=None):

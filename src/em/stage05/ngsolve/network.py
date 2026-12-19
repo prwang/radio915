@@ -12,7 +12,8 @@ Attached at the ports, which are all open in the field solution:
   feeds       VPA, VDD (+3.0 V RF), VG (VG_FINAL), TRIM (DRV_TRIM): the characteristic impedance of the feed trace on the laminate, so that where the model
               ends nothing is reflected (the feed continues on the board to a supply decoupled far away). SAW: 50 ohm, the SAW filter's port.
   P2          50 ohm, the antenna side.  RF_OUT  50 ohm: the reference of the GRF2013's data (gain, OP1dB, S-parameters measured into 50 ohm).
-  G           the die's gate: R_G, the gate capacitance c_in of the design point (results/final_stage_drive.json), the die part of the source inductance.
+  G           the die's gate as the drain sees it: R_G and the die part of the source inductance to the intrinsic gate, whose voltage the drive holds
+              (drain_hb: v_GS = V_B + A cos wt, no harmonics), so that a current the drain sends round the gate loop meets no gate capacitance.
   P1          the intrinsic drain: the die inductance L_DIE and the output capacitance C_OUT (epc2038_sizing.py).
 Source inductance. drain_hb.L_S = 0.25 nH is an estimate of the whole common source path (bumps, pads, four vias). The field holds its board part: source
 lands, tabs, pads, vias and the ground plane are shared by the loops of G and P1 (both ports are referenced to the source lands), so they appear as the
@@ -25,8 +26,8 @@ The drive condition of the field step (lengths.py) keeps drain_hb's own drive mo
 the design program's condition; the input stage is judged on the field by input_j.
 
 Quantities:
-  stage 05     two_port: ABCD from P1 to P2 with every other port terminated as above (G by the gate's own impedance z_gate, RF_OUT by 50 ohm); then
-               quantities_j, metrics, band_metrics as for the stage alone.
+  stage 05     two_port: ABCD from P1 to P2 with every other port terminated as above (G by z_gate, RF_OUT by 50 ohm); then quantities_j, metrics,
+               band_metrics as for the stage alone.
   input stage  input_j: the GRF2013 output (RF_OUT) driving the network with the die at G. The drain current is the dependent source I_D = beta I_G,
                beta = |I_1| / (j w q1) (the drain current's fundamental in phase with the gate charge q1, from a drive case of final_stage_drive.json).
                |Gamma| against 50 ohm at RF_OUT; match loss = P_in / (P_gate + P_R_BIAS), P_gate the power into the gate's effective load
@@ -96,9 +97,9 @@ def z_feed(n):
 
 
 def z_gate(f):
-    """The die's gate as the termination of G without the drain current: R_G, c_in, L_S_DIE."""
+    """The die's gate as the termination of G in the drain's view: R_G and L_S_DIE to the intrinsic gate, which the drive holds."""
     w = 2 * math.pi * f
-    return hb.R_G + 1 / (1j * w * C_IN_GATE) + 1j * w * L_S_DIE
+    return hb.R_G + 1j * w * L_S_DIE
 
 
 def z_term(n, f):
@@ -334,17 +335,23 @@ TOL_IN, TOL_GD, GD_FLOOR = 0.01, 0.05, 0.05
 
 
 def loaded(z, f):
-    """Goals of the adaption at f [Hz] from the 21-port Z, every port terminated (the die's gate without the drain current at G, 50 ohm at RF_OUT and P2,
-    the parts). Currents into the ports for 1 A at the intrinsic drain (i), at the load (j), at the intrinsic gate (ig) and at RF_OUT (ir); Z at the
-    intrinsic drain, the transfer impedance to the load, Z at the intrinsic gate, at RF_OUT, and the transfer from the intrinsic drain to the
-    intrinsic gate. To first order their errors are i' dZ i, j' dZ i, ig' dZ ig, ir' dZ ir and ig' dZ i."""
+    """Goals of the adaption at f [Hz] from the 21-port Z, every port terminated as in two_port (50 ohm at RF_OUT and P2, the parts) and the sources
+    in parallel with what lies beside them. Currents into the ports for 1 A at the intrinsic drain (i; G held by z_gate, as the drain sees it), at the
+    load (j), at the intrinsic gate (ig; its gate capacitance beside it) and at RF_OUT (ir); Z at the intrinsic drain, the transfer impedance to the
+    load, Z at the intrinsic gate, at RF_OUT, and the transfer from the intrinsic drain to the gate port (the drain current's voltage in the gate loop).
+    To first order their errors are i' dZ i, j' dZ i, ig' dZ ig, ir' dZ ir and ig' dZ i (a column of the inverse of either system, z being symmetric)."""
     w = 2j * math.pi * f
     cd, cg = 1 / (w * C_OUT), 1 / (w * C_IN_GATE)                     # what lies parallel to the sources at the intrinsic drain and gate
-    d = np.diag(np.r_[cd + w * L_DIE, 50.0, cg + hb.R_G + w * L_S_DIE, 50.0, terms(f)[2:]])
-    rhs = np.zeros((len(PORTS), 4), complex)
-    rhs[0, 0], rhs[1, 1], rhs[2, 2], rhs[3, 3] = cd, 50.0, cg, 50.0
-    i, j, ig, ir = np.linalg.solve(z + d, rhs).T
-    return dict(i=i, j=j, ig=ig, ir=ir, zi=cd * (1 - i[0]), t=-50.0 * i[1], zg=cg * (1 - ig[2]), zr=50.0 * (1 - ir[3]), tgd=-cg * i[2])
+    t = terms(f)
+    rhs = np.zeros((len(PORTS), 2), complex)
+    rhs[0, 0], rhs[1, 1] = cd, 50.0
+    i, j = np.linalg.solve(z + np.diag(np.r_[cd + w * L_DIE, 50.0, t]), rhs).T
+    rhs[:] = 0
+    rhs[2, 0], rhs[3, 1] = cg, 50.0
+    a = z + np.diag(np.r_[cd + w * L_DIE, 50.0, cg + t[0], t[1:]])
+    ig, ir = np.linalg.solve(a, rhs).T
+    i2 = np.linalg.solve(a, np.eye(len(PORTS))[0] * cd)                 # the drain source in the gate's system: the transfer to the gate
+    return dict(i=i, j=j, ig=ig, ir=ir, i2=i2, zi=cd * (1 - i[0]), t=-50.0 * i[1], zg=cg * (1 - ig[2]), zr=50.0 * (1 - ir[3]), tgd=-cg * i2[2])
 
 
 def goal_values(q, f):
@@ -363,4 +370,4 @@ def tolerances(f, q):
 
 def goal_pairs(q, f):
     """The current pairs (i, j) of goal_values(q, f), for fem.adapt's goals."""
-    return [(q["i"], q["i"]), (q["i"], q["j"])] + ([(q["ig"], q["ig"]), (q["ir"], q["ir"]), (q["ig"], q["i"])] if round(f / F0) == 1 else [])
+    return [(q["i"], q["i"]), (q["i"], q["j"])] + ([(q["ig"], q["ig"]), (q["ir"], q["ir"]), (q["ig"], q["i2"])] if round(f / F0) == 1 else [])

@@ -113,7 +113,7 @@ say(f"  {'':12s} {'':62s} {'limit':>9s} {'circuit':>11s} {'field':>11s}")
 ok_all = True
 out_rows = []
 for grp, name, lim, kind, c, v in rows:
-    ok = {"max": v <= lim + 0.005 if grp == "stage 05" else v <= lim, "min": v >= lim, "info": True}[kind]
+    ok = {"max": v <= lim + (0.005 if grp == "stage 05" else 1e-6), "min": v >= lim - 1e-6, "info": True}[kind]      # stage-05 rows: 0.005 for the rounding of printed values
     ok_all &= bool(ok)
     say(f"  {grp:12s} {name:62s} {lim:9.3f} {c:11.3f} {v:11.3f}   {'' if kind == 'info' else 'met' if ok else 'MISSED'}")
     out_rows.append(dict(group=grp, row=name, limit=lim, kind=kind, circuit=c, field=v, met=bool(ok)))
