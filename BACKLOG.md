@@ -126,3 +126,12 @@ result, what is left) in the same commit as its work, and deletes it when the ta
    criteria, 07: PS/SYNC tied high in hardware and the VRM_MODE line removed, `efficiency_budget.py` on Figure 13, BOM, READMEs, `run_all.sh`), 06-7
    rewritten to the judged limits; the chain run under `timeout 45`; merge into `drain-connection` after item 25's commits (rule 9: branch and
    worktree retired); add to item 6 that the MCU's VRM_MODE line goes. If a limit bites: say which, by how much, keep forced PWM. Update this item.
+   State (branch `vpa-pfm`, `src/prototypes/vpa_pfm.py`, 5 s, RESULT PASS): no judged limit bites. Bursts from SLVSC58B Figures 32 / 34 (the
+   only PFM ripple figures, V_IN 5 / 12 V; none at 3.0-4.2 V): 0.58 A in a burst, TI's board 10-13 uF effective; this design 12-91 kHz over
+   3.0-4.2 V, 90-110 mA, 14-66 uF. The 1 uH + 22 uF post-filter resonates at 34 kHz, inside that band: up to 185 mV peak at the feed (gain 9.1
+   with 20 mohm DCR) -> -41.6 dBc per sideband (AM 9.0 %/V from drain_hb; its static model gives no AM-to-PM). Error vector 3.6 % (3.4 % with a
+   constant supply; SYS-7 10 %); outside 902-928 MHz -28.2 dB and from 960 MHz -71.3 dBc/MHz unchanged; charge pump -108 dBc; switching inside
+   a burst -139 dBc. Window 8.541-8.918 V (typ. 8.730 V): crest 8.970 V at the converter (9.0 V), output at most +28.96 dBm, PSD +5.9 dBm / 3 kHz.
+   Efficiency (Figure 13, 110 mA) 86.6 / 88.1 / 89.1 % against 85.5 / 86.0 / 86.4 %: battery-to-RF +0.5 / +1.0 / +1.3 points at 3.0 / 3.7 / 4.2 V.
+   06-5 (feed ripple <= 20 mV peak, the proxy of the removed spur figure) is not met at the resonance; 0.21 ohm in series damps the filter to
+   Q = 1 for 2.4 mW: for the owner. The gate-bias buffer on +5.0 V VP needs >= 33 dB of supply rejection (with the LDO) at 12-91 kHz.
