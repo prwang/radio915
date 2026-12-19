@@ -26,10 +26,11 @@ gradient check passed. The step:
    0.3 dB of margin both with the assumed harmonic currents and with the balance's own, the RDS(on)-maximum part at the lowest V_PA and a 60 C board
    inside the 6 V gate rating, battery-to-RF efficiency at least SYS-3 on each channel (with the drive the field's input network takes); and the input
    stage (network.input_j): |Gamma| <= 0.10 at RF_OUT on each channel (the GRF2013's gain, OP1dB and stability are known into 50 ohm only, there is no
-   load pull), drive margin against OP1dB >= 0 at the design point and hot with V_PA low, and the loop of the GRF2013's output and the final's input
+   load pull), drive margin against OP1dB >= 0 at the design point (the drive the field's input network takes at the step's own operating point,
+   915 MHz) and hot with V_PA low (the operating point of results/final_stage_drive.json), and the loop of the GRF2013's output and the final's input
    below 1 at the 21 frequencies (network.stability_j at the bias point; the whole sweep is analyse.py's); with the layout, the width of both stages
    (W_SLOPE). Reported, not conditions: reflection at the die, |Z(2f)|, |Z(3f)| (PRD 05, 05-4, 05-5), the network loss, the drain efficiency's
-   break-even, the input match loss, drain_hb's drive against DRIVE_MAX_MW. SLSQP with the exact gradient and Jacobian (JAX through the
+   break-even, the input match loss, the field's drive and drain_hb's against DRIVE_MAX_MW. SLSQP with the exact gradient and Jacobian (JAX through the
    parts, the 21 x 21 inversion, the circuit, the input stage and the harmonic balance). First with the capacitors continuous, from the stored design, the
    lengths inside the ranges (a length that wants to go further stops at the end of its range; if all lengths together fail the clearance check or
    the outline, the ranges are drawn in and the step made again). If no point meets every condition, the step
@@ -138,13 +139,13 @@ def view(zz, zc):
 
 def input_view(zz, zc):
     """Input stage from the 21-port Z and the terminations at the 21 frequencies: |Gamma| at RF_OUT and match loss at f0 of each channel (design case),
-    the drive [W] at 915 MHz for the design and the hot case, and at every frequency the loop of the GRF2013's output and the final's input,
-    |S22_GRF| |S11| (bias point)."""
+    the drive [W] at 915 MHz of the hot case with V_PA low (its operating point from results/final_stage_drive.json; the design point's drive is the
+    step's own, evaluate()), and at every frequency the loop of the GRF2013's output and the final's input, |S22_GRF| |S11| (bias point)."""
     i0 = jnp.array(I0)
     gam, _, loss, _, _ = jax.vmap(nw.input_j, in_axes=(0, 0, 0, None, None, None))(zz[i0], FJ[i0], zc[i0], CASE_D["c_in"], CASE_D["q1"], CASE_D["i1"])
-    drive = jnp.stack([nw.input_j(zz[0], FJ[0], zc[0], **c)[3] for c in (CASE_D, CASE_H)])
+    hot = nw.input_j(zz[0], FJ[0], zc[0], **CASE_H)[3]
     loop = jnp.abs(jax.vmap(nw.stability_j, in_axes=(0, 0, 0, None, None))(zz, FJ, zc, GM, GDS)[4]) * S22_GRF
-    return gam, loss, drive, loop
+    return gam, loss, hot, loop
 
 
 def evaluate(zz, zc, margin):
@@ -156,9 +157,9 @@ def evaluate(zz, zc, margin):
     current (network.battery_to_rf, which also gives the drive the field's input network takes, reported); and the input stage, where the GRF2013's data are into 50 ohm only (no
     load pull): |Gamma| at RF_OUT at most 0.10 on each channel, the drive margin against its OP1dB at least 0 (field, network.input_j), the loop of the
     driver's output and the final's input below 1. Not conditions, reported only: reflection at the die, |Z(2f)|, |Z(3f)|, the network loss, the
-    drain efficiency's break-even, the input match loss, drain_hb's drive against DRIVE_MAX_MW."""
+    drain efficiency's break-even, the input match loss, the field's drive and drain_hb's against DRIVE_MAX_MW."""
     vi, pl, loss = view(zz, zc)
-    gam, mloss, drive, loop = input_view(zz, zc)
+    gam, mloss, hot, loop = input_view(zz, zc)
     op = jax.vmap(hb._point, in_axes=(0, 0, 0, None))(vi, pl, net._HB_P, hb.U0)
     n = len(net.SIZING_CASES)
     rail = jax.vmap(hb._point, in_axes=(0, 0, 0, None))(jnp.tile(vi, (n, 1)), jnp.tile(pl, (n, 1)), net._RAIL_P, hb.U0)
@@ -167,6 +168,7 @@ def evaluate(zz, zc, margin):
     i0 = jnp.array(I0)
     batt, drv = jax.vmap(nw.battery_to_rf)(zz[i0], FJ[i0], zc[i0], op["p_dc"], op["p_load"], op["q1"], op["amp"], op["p_ls"])
     op = dict(op, drive_field=drv, batt=batt)
+    drive = jnp.stack([drv[0], hot])                                      # the design point's drive: the step's own operating point at 915 MHz, the field's input network
     m = jnp.concatenate([((LIMS - margin - hd) / 3).ravel(), ((LIMS - margin - op["hd"]) / 3).ravel(), 10 * jnp.log10(rail["p_load"] / net.P_ANT_MIN) / 0.3,
                          (batt - eb.SYS3_MIN) / 0.01, (inp.GAMMA_MAX - gam) / 0.1, (OP1 - 10 * jnp.log10(drive * 1e3)) / 0.3, (1 - loop) / 0.2])
     return m, jnp.mean(op["cell_mw"]), op, jnp.maximum(op["residual"].max(), rail["residual"].max())
@@ -381,11 +383,12 @@ def picture(lay0, lay, p, bad, size, fname):
 def efficiency_rows(zs):
     """The objective and the drain for each solved or predicted Z with its capacitor values (zs: name, Z, values): power from the cell (mean of the
     channels); per channel battery-to-RF (the condition), drain efficiency, the drive the field's input network takes, power at the load at 6 V gate in
-    the sizing case; information: drain_hb's drive against DRIVE_MAX_MW and the drain efficiency against its break-even."""
+    the sizing case; information: the field's drive and drain_hb's (0.3 dB match loss assumed) against DRIVE_MAX_MW, the drain efficiency against its
+    break-even."""
     out = []
     say(f"\nEfficiency (drain_hb.py, typical part, {hb.V_PA_NOM:.2f} V, 25 C, +28.0 dBm at the load), channels " + ", ".join(CH) + f"; condition: battery-to-RF at least "
-        f"{eb.SYS3_MIN * 100:.0f} % (SYS-3). Information: drain efficiency break-even {net.ETA_D_MIN*100:.2f} %, drain_hb's drive (0.3 dB match loss assumed) "
-        "against DRIVE_MAX_MW " + ", ".join(f"{float(q)*1e3:.2f}" for q in DRIVE_MAX) + " mW")
+        f"{eb.SYS3_MIN * 100:.0f} % (SYS-3). Information: drain efficiency break-even {net.ETA_D_MIN*100:.2f} %, the field's drive and drain_hb's (0.3 dB match loss "
+        "assumed) against DRIVE_MAX_MW " + ", ".join(f"{float(q)*1e3:.2f}" for q in DRIVE_MAX) + " mW")
     say(f"  {'':34s}  from the cell   battery-to-RF %          drain efficiency %       drive mW (field)       drive mW (drain_hb)    "
         "load power at 6 V gate, sizing case, dB over +28.0 dBm")
     for name, q, cv in zs:
@@ -411,7 +414,9 @@ def input_table(zs):
         f"information: match loss, {inp.LOSS_LIMIT_DB} dB assumed by drain_hb's drive), channels " + ", ".join(CH))
     say(f"  {'':34s}  |Gamma| at RF_OUT        match loss dB           drive margin dB (design, hot)   largest loop")
     for name, q, cv in zs:
-        gam, loss, drive, loop = (np.asarray(v) for v in input_view(jnp.asarray(q), zc_of(jnp.asarray(cv))))
+        gam, loss, hot, loop = (np.asarray(v) for v in input_view(jnp.asarray(q), zc_of(jnp.asarray(cv))))
+        c = conditions(q, cv)
+        drive = [c[2]["drive_field"][0] if c else float("nan"), float(hot)]
         say(f"  {name:34s}  " + " ".join(f"{v:6.3f}" for v in gam) + "    " + " ".join(f"{v:6.3f}" for v in loss) + "    "
             + " ".join(f"{float(o) - 10 * math.log10(d * 1e3):+6.2f}" for o, d in zip(OP1, drive)) + f"            {loop.max():6.3f}")
 

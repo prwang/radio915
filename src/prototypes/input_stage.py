@@ -13,7 +13,8 @@ Study in branch only (INPUT_STAGE.md). Structures compared (a topology choice: t
 All present 50 ohm to the GRF2013 output: Guerrilla RF's gain, OP1dB and stability data are all measured into 50 ohm.
 
 Gate load (from results/final_stage_drive.json, the design point of final_stage_drive.py): fundamental gate charge q1 = c_in x swing,
-gate current w q1, R_eq = 2 (P_RG + P_LS) / (w q1)^2 (R_G plus the part reflected by the source inductance), in series with c_in.
+gate current w q1, R_eq = 2 (P_RG + P_LS) / (w q1)^2 (R_G plus the part reflected by the common source inductance drain_hb.L_S), in series with c_in,
+plus the drain current's further share through the drain-to-gate transfer of the field solution (K_X: a resistance and a reactance in series).
 The 470 ohm bias feed is part of the network here, so its loss is counted once, inside the network loss.
 
 Model (JAX, double precision; gradients and Jacobians by automatic differentiation, no finite differences):
@@ -100,6 +101,15 @@ def gate_of(r):
 
 
 GATE = gate_of(DRV["reference"])
+# The drain current's further share of the gate's load, beyond the common source inductance that r_ls counts (drain_hb.L_S): the drain-to-gate
+# transfer zgd that the field solution of both stages gives with the parts attached (RF_OUT and G open; src/em/stage05/ngsolve/input_diagnosis.py,
+# 915 MHz), less the common source path j w l_c it contains. The drain current I_D = beta I_G (beta = |I_1| / (j w q1)) adds beta (zgd - j w l_c) to the
+# gate's series impedance; as r_ls = |beta| w L_S, that is r_ls K_X with K_X = ((Im zgd - w l_c) - j Re zgd) / (w L_S), the same for every drive case.
+_DG = json.load(open(os.path.join(HERE, "../em/stage05/ngsolve/results/input_diagnosis.json")))
+_D0 = _DG["channels"][f"{F0 / 1e6:.0f}"]
+K_X = complex((_D0["zgd_ohm"][1] - 2 * math.pi * F0 * _D0["l_c_nh"] * 1e-9) - 1j * _D0["zgd_ohm"][0]) / (2 * math.pi * F0 * DRV["l_s_nh"] * 1e-9)
+if abs(DRV["l_s_nh"] - _DG["l_s_nh"]) > 1e-9:
+    raise SystemExit("results/final_stage_drive.json was computed with another source inductance than input_diagnosis.json gives: run final_stage_drive.py")
 
 
 # ---------------------------------------------------------------- drive cases and the driver's compression point
@@ -190,13 +200,13 @@ def solve_net(m, f, g):
     Returns reflection against 50 ohm, input impedance, power into the gate resistance over power into the network, and over the
     power into gate + feed, and the gate voltage per volt at the input."""
     w = 2 * jnp.pi * f
-    zg = g[0] + g[1] + 1 / (1j * w * g[2])
+    zg = g[0] + g[1] * (1 + K_X) + 1 / (1j * w * g[2])
     yl = 1 / zg + 1 / R_BIAS
     vin = m[0, 0] + m[0, 1] * yl                # for 1 V at the gate node
     iin = m[1, 0] + m[1, 1] * yl
     zin = vin / iin
     p_in = 0.5 * jnp.real(vin * jnp.conj(iin))
-    p_g = 0.5 * jnp.abs(1 / zg) ** 2 * (g[0] + g[1])
+    p_g = 0.5 * jnp.abs(1 / zg) ** 2 * jnp.real(zg)
     p_b = 0.5 / R_BIAS
     return (zin - Z_REF) / (zin + Z_REF), zin, p_g / p_in, (p_g + p_b) / p_in, 1 / vin
 

@@ -21,6 +21,8 @@ transmitter (efficiency_budget.overhead_mw).
 Used by final_stage_drive.py (idealised network), output_network_printed.py (design objective), stage05_end_to_end.py (field-solved network) and
 src/em/stage05/ngsolve/lengths.py (field step). Test: timeout 45 python3 test_drain_hb.py
 """
+import json
+import os
 import numpy as np
 import jax
 import jax.numpy as jnp
@@ -30,12 +32,18 @@ from epc2038_sizing import P_ANT_MIN, V_PA_NOM, RON_TYP, RON_MAX
 from efficiency_budget import ETA_VRM_READ, I_DRV_MA, LO_DBM, overhead_mw
 
 jax.config.update("jax_enable_x64", True)
-# Gate, drive and heat: datasheet values (EPC2038, rev. July 2023) and the assumptions that are NOT datasheet data (source inductance, match loss,
-# bias feed, quiescent current, the process corners).
+# Gate, drive and heat: datasheet values (EPC2038, rev. July 2023), the source inductance from the field solution, and the assumptions that are NOT
+# datasheet data (match loss, bias feed, quiescent current, the process corners).
 F0 = 915e6
 R_G = 4.8                     # ohm, datasheet typical
 C_ISS_SCALE_MAX = 8.4 / 7.0   # datasheet C_ISS maximum over typical
-L_S = 0.25e-9                 # H, source bumps, pads and four vias through 0.762 mm (estimate, +/-0.1 nH)
+# H, the common source inductance of the gate and drain loops: the die's part (bumps, die metal; network.L_S_DIE) plus the board's part (source lands, tabs,
+# pads, vias, ground plane) as the field solution of both stages measures it (Z(G, P1) with every other port shorted), read from the result file of
+# src/em/stage05/ngsolve/input_diagnosis.py
+_DIAG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../em/stage05/ngsolve/results/input_diagnosis.json")
+if not os.path.isfile(_DIAG):
+    raise SystemExit(f"{_DIAG} is missing: run input_diagnosis.py on the stored field result first")
+L_S = json.load(open(_DIAG))["l_s_nh"] * 1e-9
 R_BIAS = 470.0                # ohm, gate bias feed (PRD 05 section 4.1)
 IN_MATCH_LOSS_DB = 0.3
 R_TH_JB = 91.0                # K/W, datasheet

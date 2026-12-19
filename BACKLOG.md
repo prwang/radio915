@@ -12,24 +12,27 @@ result, what is left) in the same commit as its work, and deletes it when the ta
 3. **Field steps** of stage 05 and the input stage until every judged row holds in the field: mask, battery-to-RF ≥ 50 % per channel, |Γ| ≤ 0.10 at
    RF_OUT, drive margin, 6 V gate rating, stability, 15 × 15 mm and the layout rules (PRD 05). State: field at geometry d80f09a1 (3.25 M
    unknowns, adaption not converged, gradient check 2.7e-5): 2f −38.4, 3f −58.0 dBc, battery-to-RF 49.8 / 49.1 / 50.1 %, |Γ| 0.36 / 0.32 / 0.39.
-   Step 1 adopted (`lengths.py`, 42 s): predicts every judged row met, |Γ| 0.016 / 0.095 / 0.092, battery-to-RF 52.1 / 51.2 / 52.1 %, 2f −40.3,
-   3f −70.3 dBc; match loss (information) rises to 1.0–1.2 dB; C_BLK 39 pF and C_BYP 33 pF need stock checks. Next: `field.py` at geometry
-   a7f41e9b (about 45–55 min), then `lengths.py` (check of the step) and `analyse.py`.
+   Step re-planned from it under item 25 (calibrated models, design-point drive from the step's own operating point) and stored, geometry
+   afbff976, not solved: predicts every judged row met, |Γ| 0.015 / 0.067 / 0.089, battery-to-RF 52.2 / 51.4 / 52.2 %, 2f −40.3, 3f −70.3,
+   7f −55.3 dBc (0.3 dB margin, binding), drive margin +1.61 / +2.72 dB; C3 2.4, C4 1.8, C_BLK 39, C_BYP 36 pF (stock checks and
+   cap0402_sheet.py for the changed values, item 22). The next solve waits for J1 in the field model (item 25).
 5. **Mesh refinement stops at its unknowns cap** before its two-pass criterion (remaining error 0.8–1.3 tolerances at 3.3–3.6 M unknowns; the
    port-level goals of `field.py` behave the same, 0.95 at 3.34 M). Resolve before acceptance.
-6. **Front-end KiCad layout: blocks moved as rigid routed units, then only the links between them** (branch `frontend-layout`, worktree
-   /home/ubuntu/tx915_frontend, `src/pcb/`). State c5cd99e: owner's narrow floorplan (`src/pcb/floorplan_owner.webp`) placed at 52.0 × 53.0 mm,
-   34 open connections (11 inside stages), 3 DRC clearance errors. Cause (owner, 19 December 2026: "the route of the rotated and moved block, why
-   isn't that preserved? the routing should be easy"): `gen_board.py` / `routing.py` rebuild every track from the placement on each build, so moving
-   a block threw away its finished internal routing. Fix the method: (1) each stage block (01 PLL, 02 VCO with its can, 03 IF modulator and mixer,
-   04 SAWs, 06 converters and bias, 07 MCU) is a rigid unit: its footprints, tracks, vias and keep-outs in a local frame, taken from the last build
-   in which that stage had 0 open connections inside it (git history: before f9e5e4e) or routed once in its own frame; the build places each unit
-   with one rotation and one translation applied to all of it; a test checks that a unit's internal nets stay connected after the transform. (2) The
-   router then routes only the nets between units (and to the PA block's pads), with bridges as before (1206 or 0603/0805 zero-ohm, each stocked with
-   a parts-log row and screenshot, `src/CLAUDE.md` rule 11); L2 without tracks; dangling items are errors. (3) Floorplan as the owner drew it;
-   cell pads at the top right and the edge lanes as built. Open for the owner, do not decide: U9's 20 mm from the PLL and VCO (PRD 01 §3.2, PRD 06
-   §5); report its distance. Round 6 (b6a2a0b): units in place, 0 open inside units, DRC/ERC/parity 0; 33 open between units and in stage 06's bottom band (6 inside 06); the antenna line was narrowed to 1.0 mm, which is not 50 Ω: restore a 50 Ω line (2.08 mm microstrip, or a grounded coplanar line of 50 Ω on this stackup, computed and stated) by moving J1 or the PA block. Owner (19 December 2026): "the PA itself has the J1": J1 is part of the PA block, at its output edge (the field-solved block ends at the load, J1's pad), so no antenna line runs on the front-end board; remove that line, place J1 with the PA block at its output, and use the freed width (the PA block may move back east) for the 10 lines through the strip between the PLL unit and the mixer. Round 8 (19 Dec): J1 inside the PA block at its output (signal pad on the block's output pad, moved to (+5.5, 0); keep-out notch for J1's ground; DRC rule `tx915_frontend.kicad_dru` for J1's courtyard inside the block's), the antenna line removed, the PA block at x = 44.35 (board edge), the mixer/IF unit 1.16 mm east with it: the strip between the PLL unit and the mixer is 2.44 mm (6 lines) for 10 lines needing 3.8 mm; PLL_LE now routed. 32 open (12 inside stage 06's bottom band, 0 inside units), DRC 0, ERC 0, parity 0; U9 0.5 mm from the PLL, 13.7 mm from the can. Owner to choose for the last ~1.4 mm: board wider, PA keep-out narrower, or the edge lanes off the left edge. Next: route every link between units and the bottom band, with the bridges it needs, until no open connection is left or a stated topological reason remains for each. Goal: 0 open inside units, the fewest between units, DRC 0, ERC 0, parity 0. Post the top-copper picture on the
-   desktop (`DISPLAY=:10`, `src/env/post.py`, detached), commit on the branch, update this item.
+6. **Front-end KiCad layout: RF chain on one side, PLL and converter/bias reach the MCU without crossing it** (branch `frontend-layout`, worktree
+   /home/ubuntu/tx915_frontend, `src/pcb/`). State fe58b0c: 52.0 × 53.0 mm, rigid routed units (`units.py`, internal routing kept under rotation
+   and translation, 46 nets checked), J1 inside the PA block, 32 open connections, DRC/ERC/parity 0. Owner (19 December 2026), on the picture of
+   the open connections (`src/pcb/floorplan_owner.webp`, his sketch over it): "the floorplan fails: the big 8 V and PLL blocks against the MCU are
+   crossing the RF chain; do the floorplan with the RF all on one side, to give way for the PLL and the converter/bias to reach the MCU". His
+   sketch: the RF chain down the left side (VCO with its can at the top left, then the mixer and the IF/SAW filter, the PA block with J1 at the
+   bottom left), the PLL in the bottom middle next to it, the 8.6 V converter (U9 and its chain) at the bottom right, the MCU and the +3.3 V
+   converter at the top; the MCU's lines to the PLL, the converter, the bias DACs and the sense lines then run down the middle and right without
+   crossing the RF path. Do: re-floorplan with the rigid units (rotate and move as needed, keep their internal routing), keep the RF path short and
+   continuous along the left (LO from the can to the mixer, mixer to the SAWs to the PA block input; the PLL tap from the LO line to the PLL),
+   then route the links between units and the bottom band; bridges 1206 or 0603/0805 where a crossing remains (stocked, parts-log row, screenshot,
+   `src/CLAUDE.md` rule 11); L2 without tracks; dangling items are errors; DRC 0, ERC 0, parity 0. Board size: as small as this allows, report it.
+   Open for the owner, do not decide: U9 within 20 mm of the PLL and VCO (PRD 01 §3.2, PRD 06 §5); report the distances. Post first the placement
+   picture with the open connections as black straight lines from pad to pad (as `/tmp/.../fe_open.png` was drawn: DRC unconnected items resolved
+   to their pads or track ends, board coordinates, no crop offset), then the routed result the same way; commit on the branch; update this item.
 
 ## Decisions (owner)
 
@@ -52,6 +55,11 @@ result, what is left) in the same commit as its work, and deletes it when the ta
    (not a program of the package) the 928 MHz shortfall is 0.00 dB, still without harmonic margin and with continuous capacitors, so it does not close the design; the owner decides
    whether `drain_hb` takes the computed figure. Decide: how the gain is closed (LO stage part or efficiency, the match-loss figure, the driver, a bound); then the chain again and the
    documents. The copper did not move. The field rows of item 2 were computed with the 247 mW overhead.
+   Item 25 (19 December 2026): drain_hb.L_S is now the field's common source inductance, 0.164 nH (0.075 die + 0.089 board; was 0.25 nH),
+   drive at the design point 21.3 mW instead of 24.3 mW (0.3 dB match loss kept). A scratch run of `output_network_printed.py` with it (not
+   stored, the copper did not move) finds a feasible point: RESULT PASS, 1235.2 mW from the cell, driver 20.0 mA, LO +9.30 dBm, compressed gain
+   at 928 MHz 17.47 dB for 17.47 dB needed (binding), battery-to-RF 51.3 / 50.3 / 51.7 %, 7f at stray ×1.2 −55.0 dBc (binding). The field's
+   own drive is lower still (17.5 mW at d80f09a1, match loss 0.60 dB, through the field's drain-to-gate transfer).
 
 ## Next
 
@@ -106,8 +114,37 @@ result, what is left) in the same commit as its work, and deletes it when the ta
    the match loss stays an information row, the judged limits are unchanged (`src/CLAUDE.md` rule 4). (4) Post the step picture on the desktop
    (`DISPLAY=:10`, `src/env/post.py`, detached), then run `field.py` at the step's geometry (nice 19, one field solve at a time, about 45–55 min,
    in the background), then `lengths.py` (check of the step) and `analyse.py`. (5) Repeat steps while the judged rows are not all met in the field
-   and the steps improve them, at most three field solves, posting each step picture before its solve. Commit each step; update this item and
+   and the steps improve them, at most three field solves, posting each step picture before its solve. Output port (owner, 19 December 2026: one design, "the next field solve has the output port modeled as a U.FL + vias + same-plane ports"): the load port P2 is J1 itself in the field model, the KiCad footprint the layout uses (`Connector_Coaxial:U.FL_Hirose_U.FL-R-SMT-1_Vertical`, KiCad's standard library, pad sizes and positions read from that file) with its ground pads tied to L2 by vias, and the port a same-plane lumped port from the centre pad to its ground pads (the 50 Ω reference of the connector), in place of the present load port; J1 inside the 15 × 15 mm outline, the output trace from the network to J1's centre pad a stated unknown or fixed length; the field key changes with it, so the next solve is at that geometry (post its picture first). Commit each step; update this item and
    items 3 and 4 with the field results; report the acceptance table, Z_in at RF_OUT per step, and what is left.
+   State (19 December 2026). (1) Done: `input_diagnosis.py` writes `results/input_diagnosis.json` (geometry, capacitors, l_c and zgd at 902 / 915
+   / 928 MHz); `drain_hb.L_S` reads L_S = 0.075 + 0.089 = 0.164 nH from it; `input_stage.py`'s gate model adds the field's further drain-to-gate
+   term r_ls K_X (K_X from zgd − jωl_c: −1.44 + j1.80 Ω at the design point); `final_stage_drive.py` rerun (21.3 mW, 15.0 dB at the design
+   point); `lengths.py` judges the design-point drive margin at the step's own operating point (field input network), the hot case stays the
+   operating point of `final_stage_drive.json`; drain_hb's 0.3 dB figure is information only. Item 4's shortfall: see item 4 (closes to 0.00 dB).
+   `input_stage.py` itself is not rerun: it would redesign the copper the field holds. (2) Not done, by measurement: shortening the gate trace
+   binds at −0.002 mm (L_D / +3.3 V island to the stage-05 V_PA feed), then −0.013 (R_BIAS lands to the −y source pad), −0.031 (C_BLK body to the
+   die body, 0.20 mm rule); clearing all three buys 0.03 mm (about 0.02 nH of the 0.31 nH). A scratch step with the gate trace free to −0.25 mm
+   takes −0.146 mm and saves 0.44 mW of 1215 mW, every judged row met either way: the clearance bound does not limit the step, so the layout
+   stays and the d80f09a1 field stays usable. (3) Done: stored design back to d80f09a1 (56 / 68 pF), step re-planned and stored (item 3: geometry
+   afbff976). Z_in at RF_OUT, design case (passive + feedback = Z_in): 915 MHz field 31.6 − j20.6 + (−4.9 + j4.9) = 26.7 − j15.7 Ω (|Γ| 0.359) →
+   step 55.2 + j13.3 + (−6.1 − j14.5) = 49.1 − j1.2 Ω (0.015); 902 MHz 29.4 − j16.3 → 51.9 + j6.6 Ω (0.067); 928 MHz 24.4 − j14.9 → 44.7 − j6.6 Ω
+   (0.089). Carried at 915 MHz (each unknown alone, passive / feedback): L_D height −1.08 mm +11.6 + j6.3 / −4.0 − j2.5 Ω, C_BYP 68→36 pF
+   +8.8 + j5.2 / −3.7 − j2.8, C_BLK 56→39 pF +8.3 − j2.8 / −2.3 + j0.1, the output network's unknowns below 1 Ω each, and together beyond the sum
+   −5.0 + j25.2 / +9.5 − j13.5 (the match is resonant). The 0.51 nH of the ground return at RF_OUT (diagnosis 3) has no unknown: the step
+   compensates it with L_D and the capacitors. Match loss (information) 0.90 / 0.94 / 0.87 dB. (4) Blocked by J1 (below): no solve started;
+   pictures at the step: `results/lengths_step.png`, `results/final_stage_em_3d.png`. J1 inside 15 × 15 mm does not fit at the step: both stages
+   are 14.96 × 11.91 mm (x from −4.51 to 10.45, the outline counts node C + 0.3 mm; the 50 Ω line beyond it is outside both outlines today).
+   J1 (pads x −2.05 … +1.10, y ±2.0 mm about its origin) with its centre pad at node C's end makes both stages about 16.8 mm wide; at the end of a
+   trace of length l, 17.8 + l mm. Below L3 (centre pad up, both stages 13.98 mm high) its feed has 0.35 mm between L3 and the outline edge for
+   about 3.3 mm (about 2.5 nH in series), and J1's upper ground pad blocks that side; the empty region above the output network (x 2.4–8.8,
+   y 2.4–7.0) holds J1 without growth, but its feed would cross the C4 stub. These are estimates, not yet a drawn layout check. Asked the owner
+   which placement (coordinator, 19 December 2026). Left: that
+   decision, J1 in `final_stage.py` (pads, ground vias, same-plane port P2, laminate past J1, field.motion's +x ramps), its picture, the solves
+   (≤ 3), `input_stage.py` with the calibrated gate model (it redesigns the copper the field holds: waits for the field-step design), and with it the
+   figures it produces: INPUT_STAGE.md's drive table, PRD 07's hot margin +1.38 dB, `results/input_stage.json` / `.txt` (PRD 04 / 05 / 06 drive
+   tables and `efficiency_budget.py` are rerun with 0.164 nH), `test_step.py` over 45 s at the stored step (24 s at d80f09a1; at the step its first try fails the layout check and the SLSQP after the
+   ranges are drawn in does not end inside the limit, cause not found). Control of the item-4 scratch run: with L_S 0.25 nH the same copy gives the
+   committed FAIL (928 MHz −0.16 dB).
 26. **V_PA converter in power save (PFM) unless a real limit bites** (owner, 19 December 2026: "if the converter spur doesn't break the frequency
    mask and we can still receive it (MSK is phase modulation, the spur doesn't hurt the receiver's SNR), the −50 dBc should not exist; study what
    actually bites, if nothing, then PFM"). Owner decision: criterion 06-7's "≤ −50 dBc" converter-spur figure is removed; the judged limits are the
