@@ -1,12 +1,13 @@
 """Placement of the TX915 front end: reference -> (x, y, rotation in degrees), board coordinates in mm with the origin at
 the top-left corner of the board outline, y down (KiCad's convention). Floor plan: the owner's narrow board
-(19 December 2026, `floorplan_owner.webp`), 52 x 53 mm:
+(19 December 2026, `floorplan_owner.webp`), 52 x 53 mm. The VCO, PLL, mixer / IF, MCU and U2 blocks are rigid
+units (`units.py`): their positions come from the routed first layout under one rotation and translation each.
 
 - left column: the VCO can (stage 02) turned a quarter clockwise, tank at the top; below it the LO line runs east along
   the can's bottom (C218, the PLL tap R213, RJ1) to the mixer MX1; below the LO line the PLL, loop filter and reference
   (stage 01) with its LDO U4, turned a quarter anticlockwise;
-- top: the MCU U6 with the J5 pads at the top edge, the +3.3 V RF converter U2 at the top right, the cell pads J3 in
-  the top-right corner;
+- top: the MCU U6 with the J5 pads at the top edge, the +3.3 V RF converter U2 at the top right; the cell pads J3 at
+  the right edge below it;
 - middle: mixer, IF modulator U10, SAWs FL1/FL2 on the RF line (y = 39.4 mm), the gate buffer U12 below the MCU;
 - bottom right: the PA block (15 x 15 mm keep-out) with J1 below its output; bottom middle: the V_PA converter U9 and
   its chain (filter, shunt, current sense, VP LDO), the last part of it under the PA block.
@@ -18,135 +19,31 @@ BOARD_W, BOARD_H = 52.0, 53.0
 
 Y_RF = 39.4                      # centre line of the mixer output and the SAWs (the PA block sits 2 mm higher)
 MX = (20.4, 34.2)                # mixer centre: LO pin 10 at (x - 2.54, y - 2.855), RF pin 5 at (x + 2.54, y + 2.855)
-PA_C = (43.0, 37.4)              # PA block centre (15 x 15 mm)
+PA_C = (44.0, 37.4)              # PA block centre (15 x 15 mm)
 CAN = (2.0, 1.9, 17.0, 28.7)    # VCO shield can outline (x0, y0, x1, y1)
 
 PLACE = {
+    "C301": (31.93, 33.37, 0),
+    "C302": (33.9, 33.3, 0),
     # --- RF chain: mixer, SAWs, PA block, antenna connector; the LO line along the bottom of the VCO can to the mixer --
-    "MX1": (20.4, 34.2, 0),
     "FL1": (28.0, 39.1, 0),
     "FL2": (33.2, 39.1, 0),
-    "PA1": (43.0, 37.4, 0),
+    "PA1": (PA_C[0], PA_C[1], 0),
     "J1": (49.3, 50.3, 270),
     "C218": (8.0, 31.6, 0),
     "R213": (8.79, 33.89, 270),
-    "RJ1": (13.3, 31.6, 0),
+    "RJ1": (13.2, 31.6, 0),
     # --- IF modulator: right of the mixer, above the RF line -----------------------------------------------------------
-    "C11": (25.7, 36.3, 90),
-    "L11": (26.99, 36.33, 90),
-    "C10": (27.52, 34.25, 180),
-    "L10": (30.3, 35.6, 180),
-    "U10": (33.69, 35.6, 0),
-    "C301": (31.4, 33.5, 0),
-    "C302": (33.4, 33.5, 0),
     # --- VCO can (stage 02), left column top, turned a quarter clockwise: tank at the top, LO stage at the bottom ------
-    "Q1": (6.4, 6.9, 90),
-    "L1": (12.5, 6.3, 270),
-    "C201": (9.03, 6.21, 180),
-    "R201": (10.1, 10.9, 90),
-    "R202": (9.01, 8.2, 180),
-    "C202": (6.4, 4.7, 180),
-    "C203": (4.2, 5.5, 270),
-    "L201": (6.81, 9.7, 270),
-    "R203": (5.76, 10.3, 270),
-    "C204": (9.48, 4.72, 90),
-    "D1": (8.2, 2.92, 180),
-    "R204": (5.6, 3.3, 0),
-    "C205": (11.6, 3.68, 0),
-    "C206": (4.1, 7.9, 180),
-    "C207": (4.1, 9.0, 180),
-    "C208": (8.37, 11.7, 270),
-    "Q2": (6.4, 13.9, 90),
-    "R205": (10.74, 12.9, 270),
-    "R206": (9.68, 12.9, 270),
-    "R207": (4.06, 13.9, 270),
-    "C209": (2.94, 13.9, 270),
-    "Q3": (6.4, 17.5, 90),
-    "R208": (10.27, 16.7, 270),
-    "R209": (9.13, 16.86, 270),
-    "C210": (8.55, 15.28, 180),
-    "L202": (4.19, 18.7, 180),
-    "C211": (3.4, 16.95, 0),
-    "C212": (3.4, 15.84, 0),
-    "C213": (6.4, 20.55, 270),
-    "Q4": (6.4, 23.6, 90),
-    "R210": (10.27, 22.0, 270),
-    "R211": (9.13, 22.0, 270),
-    "R212": (4.06, 22.8, 270),
-    "C214": (2.94, 22.8, 270),
-    "L203": (8.6, 25.0, 0),
-    "C215": (9.84, 26.6, 270),
-    "C216": (10.9, 26.6, 270),
-    "L204": (5.8, 26.2, 270),
-    "C217": (4.2, 25.2, 180),
-    "U3": (13.8, 24.7, 180),
-    "C219": (16.6, 24.7, 270),
-    "C220": (12.46, 27.1, 0),
     # --- PLL, loop filter and reference (stage 01) with the PLL's LDO, left column below the LO line, turned a quarter anticlockwise 
-    "U1": (9.2, 41.8, 0),
-    "R101": (7.8, 37.0, 90),
-    "C101": (4.6, 45.7, 0),
-    "C102": (4.6, 46.74, 0),
-    "C103": (13.84, 39.4, 90),
-    "C104": (14.89, 39.4, 90),
-    "C105": (13.4, 37.46, 180),
-    "C106": (13.4, 36.35, 180),
-    "C107": (13.11, 34.6, 180),
-    "R102": (10.29, 34.6, 180),
-    "Y1": (9.4, 48.4, 90),
-    "C108": (7.6, 50.46, 180),
-    "R103": (7.4, 46.25, 0),
-    "C109": (12.8, 46.4, 90),
-    "R104": (10.0, 45.4, 180),
-    "R105": (13.4, 48.2, 0),
-    "C110": (7.4, 45.13, 180),
-    "C111": (5.2, 37.32, 90),
-    "R107": (6.4, 37.4, 90),
-    "C112": (6.4, 35.4, 90),
-    "R108": (3.6, 39.15, 180),
-    "C113": (2.39, 40.9, 90),
-    "R109": (3.9, 44.12, 270),
-    "C114": (4.3, 42.62, 0),
-    "C115": (4.75, 41.15, 90),
     "U4": (4.4, 49.6, 0),
     "C619": (2.63, 47.33, 0),
     "C620": (7.0, 48.9, 90),
     # --- MCU (stage 07), top middle, J5 pads along the top edge; its LDO U5 --------------------------------------------
-    "U6": (28.4, 11.5, 0),
-    "C701": (34.6, 14.25, 0),
-    "C702": (34.15, 7.2, 90),
-    "C703": (22.3, 5.4, 90),
-    "C704": (22.2, 12.8, 180),
-    "C706": (27.5, 20.4, 90),
-    "C707": (29.4, 20.97, 270),
-    "L701": (29.58, 18.03, 0),
-    "C708": (31.48, 19.0, 270),
-    "C709": (32.5, 19.0, 270),
-    "C710": (22.2, 11.7, 180),
-    "J5": (29.56, 2.6, 0),
-    "U5": (36.29, 20.31, 180),
-    "C621": (38.93, 20.59, 90),
-    "C622": (33.53, 20.4, 90),
-    "R608": (36.2, 16.8, 270),
     # --- +3.3 V RF converter U2 and its parts, top right; the cell-voltage divider beside it ---------------------------
-    "U2": (44.15, 7.01, 0),
-    "L603": (48.2, 7.8, 270),
-    "C616": (40.66, 4.26, 0),
-    "C617": (40.8, 2.1, 0),
-    "C628": (44.0, 4.0, 0),
-    "C629": (41.8, 8.2, 270),
-    "R615": (44.12, 9.7, 180),
-    "R620": (42.07, 9.72, 180),
-    "R621": (40.6, 6.5, 0),
-    "L604": (39.0, 16.39, 180),
-    "C618": (40.16, 18.61, 0),
-    "C630": (41.5, 14.52, 270),
-    "C631": (43.9, 14.3, 270),
-    "C632": (46.3, 12.73, 270),
-    "C633": (48.7, 12.72, 270),
-    "R613": (51.2, 7.0, 90),
-    "R614": (51.2, 9.0, 90),
-    "C615": (51.2, 11.0, 90),
+    "R613": (46.3, 25.1, 90),
+    "R614": (47.63, 25.05, 90),
+    "C615": (48.73, 25.05, 90),
     # --- gate buffer of the final, above the PA block's left edge ------------------------------------------------------
     "U12": (31.1, 26.6, 0),
     "C624": (31.5, 24.2, 0),
@@ -157,7 +54,7 @@ PLACE = {
     "R619": (34.0, 29.4, 0),
     "R622": (28.39, 26.6, 90),
     # --- +8.6 V supply (V_PA converter U9), bottom middle: cell pads, U9 with L601 and its capacitors, V_PA filter, shunt and current sense, VP LDO 
-    "J3": (48.3, 3.1, 0),
+    "J3": (48.4, 21.0, 180),
     "U9": (19.6, 49.4, 90),
     "L601": (20.6, 44.6, 0),
     "C601": (17.1, 45.2, 90),
@@ -183,7 +80,7 @@ PLACE = {
     "R610": (42.85, 47.1, 90),
     "U14": (41.9, 50.95, 0),
     "C611": (44.9, 50.4, 90),
-    "RJ5": (13.5, 51.0, 0),
+    "RJ5": (13.5, 51.15, 0),
     "U7": (31.8, 44.4, 0),
     "C612": (35.78, 46.54, 90),
     "C613": (28.9, 45.2, 90),
@@ -192,3 +89,8 @@ PLACE = {
     "R612": (45.4, 46.0, 90),
     "C614": (46.22, 47.99, 90),
 }
+
+# stage blocks moved as rigid routed units (units.py): their parts sit where the unit's transform puts them
+import units  # noqa: E402
+
+PLACE.update(units.unit_place())

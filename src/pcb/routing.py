@@ -831,9 +831,9 @@ def rf_lines(R):
     lines += [("SAW_MID", [(xo1, yo1), (xo1 + 0.6, yo1), (xi2 - 0.6, yi2), (xi2, yi2)], 0.6)]
     lines += [("SAW_OUT", [(xo2, yo2), (xo2 + 0.5, yo2), (xpa - 0.5, ypa), (xpa, ypa)], 0.6)]
     # antenna: from the PA block's output pad along its east side (outside the keep-out) down to J1
-    xc = pl.PA_C[0] + 6.4 + 0.15 + W50 / 2
-    lines += [("ANT", [(xpo, ypo), (xc, ypo)], 1.0), ("ANT", [(xc, ypo), (xc, yj - 1.3)], W50),
-              ("ANT", [(xc, yj - 1.3), (xj, yj - 0.2), (xj, yj)], 1.0)]
+    # (1.0 mm: the 2.08 mm line does not fit between the keep-out and the board edge)
+    xc = pl.PA_C[0] + 6.4 + 0.15 + 0.5
+    lines += [("ANT", [(xpo, ypo), (xc, ypo), (xc, yj - 1.3), (xj, yj - 0.2), (xj, yj)], 1.0)]
     # LO line: L204 down out of the can, east along its bottom: C218 (DC block) -> RJ1 -> mixer LO pin 10; 1.2 mm
     # between the bridge parts, whose pad gaps other nets pass through (track ends 0.15 mm outward of the pad centres)
     xl, yl = pad_xy(f, "L204", "2")
@@ -845,6 +845,8 @@ def rf_lines(R):
     lines += [("LO_M", [(xl, yl), (xl, yl + 1.3)], 0.5), ("LO_M", [(xl, yl + 1.3), (xl, yg)], W50),
               ("LO_M", [(xl, yg), lf(cA)], 1.2),
               ("LO_OUT", [rt(cB), lf(j1A)], 1.2), ("LO_MX", [rt(j1B), (x10, j1B[1]), (x10, y10)], 0.76)]
+    xt, yt = pad_xy(f, "R213", "1")                  # the PLL tap off the LO line
+    lines += [("LO_OUT", [(xt, yt), (xt, yg)], 0.3)]
     for net, pts, w in lines:
         R.rf_nets.add(net)
         for (x1, y1), (x2, y2) in zip(pts[:-1], pts[1:]):
@@ -873,7 +875,7 @@ def tank_box():
 
 
 def trunks(R):
-    """Drawn rails: the cell line from the cell pads J3 (top right) along the top and left board edges and the bottom
+    """Drawn rails: the cell line from the cell pads J3 (right edge) up the right edge, along the top and left board edges and the bottom
     to the V_PA converter, and inside it the +3.3 V RF trunk from the buck-boost's filter (L604) to the PLL's LDO U4;
     both pass the VCO can on the outside. The cell line crosses the +3.3 V branch to the sense amplifier in the gap of
     RJ5. VTUNE runs from the loop filter up the can's west wall into the varactor feed R204."""
@@ -889,15 +891,12 @@ def trunks(R):
     xj, yj = pad_xy(f, "J3", "1")
     xr5, yr5 = B(f["RJ5"].GetPosition())
     hb = pl.BOARD_H - e
-    line("V_CELL", [(xj, yj), (xj, e), (e, e), (e, hb), (xr5 - 2.6, hb)], wv)   # on to RJ5's gap by the router
+    xe = pl.BOARD_W - e
+    line("V_CELL", [(xj, yj), (xe, yj), (xe, e), (e, e), (e, hb), (xr5 - 3.0, hb)], wv)   # on to RJ5's gap by the router
     # +3.3 V RF trunk: L604 up to the inner lane, west, down to U4
     x0, y0 = pad_xy(f, "L604", "2")
     xu, yu = pad_xy(f, "U4", "1")
     line("+3V3_RF", [(x0, y0), (x0, i), (i, i), (i, yu), (xu, yu)], wt)
-    # the can's +3.3 V loads (VCO LDO U3, LO stage feed) from the trunk down the outside of the can's east wall
-    xd = pl.CAN[2] + 0.5
-    xc, yc = pad_xy(f, "C219", "1")
-    line("+3V3_RF", [(xd, i), (xd, yc), (xc, yc)], wt)
     # +2.8 V SYN round the PLL (turned with it): pin 15 to pin 10 under the body; from C108 past Y1, through the gap of
     # R105 (the MCU's reference resistor) into pin 10
     x15, y15 = pad_xy(f, "U1", "15")
@@ -912,83 +911,33 @@ def trunks(R):
     xb, yb = pad_xy(f, "R204", "1")
     xw = pl.CAN[0]
     line("VTUNE", [(xa, ya), (xw, ya), (xw, yb + 0.4), (xw + 0.4, yb), (xb, yb)])
-    # +2.8 V DIG: from the pull-up R608 down the west side of U5 to its output
-    xa_, ya_ = pad_xy(f, "R608", "1")
-    x5, y5 = pad_xy(f, "U5", "5")
-    line("+2V8_DIG", [(xa_, ya_), (x5 - 1.0, ya_), (x5 - 1.0, y5), (x5, y5)], WIDTH["+2V8_DIG"])
-    # SMPS_LX: pin 20 straight out to L701
-    x20, y20 = pad_xy(f, "U6", "20")
-    xl1, yl1 = pad_xy(f, "L701", "1")
-    line("SMPS_LX", [(x20, y20), (x20, y20 + 0.95), (xl1, y20 + 0.95 + abs(x20 - xl1)), (xl1, yl1)])
-    # VG_BUF from the buffer's output down its west side to R616, round R622
-    xa_, ya_ = pad_xy(f, "U12", "1")
-    xr_, yr_ = pad_xy(f, "R616", "1")
-    line("VG_BUF", [(xa_, ya_), (xa_ - 2.6, ya_), (xa_ - 2.6, yr_), (xr_, yr_)])   # R622 (VG_TRIM pull-down) inside
 
 
-def mcu_power(R):
-    """+2V8_DIG and VDD11 under the MCU body, drawn from the pads' inner ends (DS14216 pin-out, LQFP-48):
-    VDD11 from pin 23 up the middle and along the top to pin 46; +2V8_DIG group A (21, 9, 1, 48) along the bottom
-    and the left; group B (25, 36) along the right. A and B meet outside, under L701 (pin 21 -> C707 -> C701 -> 25)."""
-    f = R.fps
-    fp = f["U6"]
-    inner = {}
-    cx, cy = B(fp.GetPosition())
-    for pad in fp.Pads():
-        x, y = B(pad.GetPosition())
-        sx, sy = pcbnew.ToMM(pad.GetSize(pcbnew.F_Cu).x), pcbnew.ToMM(pad.GetSize(pcbnew.F_Cu).y)
-        if sx > sy:
-            inner[pad.GetNumber()] = (x - math.copysign(sx / 2 - 0.05, x - cx), y)
-        else:
-            inner[pad.GetNumber()] = (x, y - math.copysign(sy / 2 - 0.05, y - cy))
-    w = W_DEFAULT
-    x23, y23 = inner["23"]
-    x21, y21 = inner["21"]
-    x46, y46 = inner["46"]
-    x48, y48 = inner["48"]
-    x1, y1 = inner["1"]
-    x9, y9 = inner["9"]
-    x25, y25 = inner["25"]
-    x36, y36 = inner["36"]
-    xv = x23 + 0.35                       # VDD11 column, right of the pin-22 ground via
-    yt = y46 + 1.35                       # top run, low enough for the BOOT0 ground via under pin 44
-    xa = x9 + 1.3                         # group A column
-    ys = y21 - 0.45                       # group A bottom run
-    xb = x25 - 0.45                       # group B column
-    runs = [("VDD11", [(x23, y23), (x23, y23 - 0.37), (xv, y23 - 0.72), (xv, yt + 0.45), (xv - 0.45, yt), (x46 + 0.35, yt), (x46, y46 + 0.15), (x46, y46)]),
-            ("+2V8_DIG", [(x21, y21), (x21, ys), (xa + 0.35, ys), (xa, ys - 0.35), (xa, y1 + 0.35), (xa - 0.35, y1), (x1, y1)]),
-            ("+2V8_DIG", [(xa, y9), (x9, y9)]),
-            ("+2V8_DIG", [(x1, y1), (x48, y48)]),
-            ("+2V8_DIG", [(x25, y25), (xb, y25), (xb, y36), (x36, y36)])]
-    # pin 21 (VDDSMPS) out through the gap of L701 to C707: group A joins the rest of the rail there
-    outer = {}
-    for pad in fp.Pads():
-        x, y = B(pad.GetPosition())
-        sx, sy = pcbnew.ToMM(pad.GetSize(pcbnew.F_Cu).x), pcbnew.ToMM(pad.GetSize(pcbnew.F_Cu).y)
-        outer[pad.GetNumber()] = ((x + math.copysign(sx / 2 - 0.05, x - cx), y) if sx > sy
-                                  else (x, y + math.copysign(sy / 2 - 0.05, y - cy)))
-    xo, yo = outer["21"]
-    xg = sum(pad_xy(f, "L701", n)[0] for n in ("1", "2")) / 2
-    xc, yc = pad_xy(f, "C707", "1")
-    runs.append(("+2V8_DIG", [(xo, yo), (xo, yo + 0.5), (xg, yo + 0.5 + (xg - xo)), (xg, yc - 0.45), (xc, yc)]))
-    # north fan-out to J5, no crossings: pins left of their pad turn high, the rightmost pin turns lowest
-    jy = pad_xy(f, "J5", "1")[1]
-    fan = [("45", "3", 1.8), ("43", "4", 1.4), ("42", "5", 1.0), ("41", "6", 1.0), ("40", "7", 1.4),
-           ("39", "8", 1.8), ("38", "9", 2.2), ("37", "10", 2.6)]
-    for pin, jp, dy in fan:
-        xo, yo = outer[pin]
-        xj, _ = pad_xy(f, "J5", jp)
-        net = [q for q in fp.Pads() if q.GetNumber() == pin][0].GetNetname()
-        runs.append((net, [(xo, yo), (xo, jy + dy), (xj, jy + dy), (xj, jy)]))
-    # SWDIO (pin 34, east side) up the outside of the fan-out to the last pad
-    xo, yo = outer["34"]
-    xj, _ = pad_xy(f, "J5", "11")
-    xs = xj - 0.1
-    runs.append(("SWDIO", [(xo, yo), (xs - 0.5, yo), (xs, yo - 0.5), (xs, jy + 0.6), (xj, jy)]))
-    for net, pts in runs:
-        for (xa_, ya_), (xb_, yb_) in zip(pts[:-1], pts[1:]):
-            if abs(xa_ - xb_) + abs(ya_ - yb_) > 1e-6:
-                R.track(net, xa_, ya_, xb_, yb_, w)
+def lay_units(R):
+    """The internal copper of the rigid units (units.py), laid as drawn copper (never ripped), then a check that each
+    unit's internal nets are still one piece with their pads after the transform."""
+    import units
+    for u, net, x1, y1, x2, y2, w in units.unit_tracks():
+        R.track(net, x1, y1, x2, y2, w)
+    bad = []
+    for u, nets in units.internal_nets().items():
+        for net in sorted(nets):
+            pads = [it for it in R.items if it.net == net and it.kind == "pad"]
+            parts = [set().union(*[set(q.cells(0).tolist()) for q in pads
+                                   if q.ref == p_.ref and jumper_group(R, p_) and jumper_group(R, p_) == jumper_group(R, q)]
+                                 or [set(p_.cells(0).tolist())]) for p_ in pads]   # a jumper pad group is one lead
+            parts += [set(tr[6].cells(0).tolist()) for tr in R.tracks.get(net, []) if tr[6] is not None]
+            comps = []
+            for c in parts:
+                hit = [k for k in comps if k & c]
+                for k in hit:
+                    c |= k
+                    comps.remove(k)
+                comps.append(c)
+            if len(comps) > 1:
+                bad.append(f"{u}:{net}({len(comps)})")
+    print("units laid:", ", ".join(f"{u} {len(n)} nets" for u, n in units.internal_nets().items()),
+          "| internal nets in more than one piece:", " ".join(bad) or "none")
 
 
 def prune_trunk(R):
@@ -1223,8 +1172,8 @@ def run(b, nets, fps, fill=True):
         y0, y1 = min(p_[1] for p_ in ps), max(p_[1] for p_ in ps)
         it = Item("__gap__", "poly", [(x0, y0), (x1, y0), (x1, y1), (x0, y1)])
         R.keep.append((lambda r, it=it: it.cells(round(r, 3)), set(allowed)))
+    lay_units(R)
     trunks(R)
-    mcu_power(R)
     lines = rf_lines(R)
     nf = 0
     for net, pts, w in lines:

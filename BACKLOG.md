@@ -18,19 +18,18 @@ result, what is left) in the same commit as its work, and deletes it when the ta
 5. **Mesh refinement stops at its unknowns cap** before its two-pass criterion (remaining error 0.8–1.3 tolerances at 3.3–3.6 M unknowns; the
    port-level goals of `field.py` behave the same, 0.95 at 3.34 M). Resolve before acceptance.
 6. **Front-end KiCad layout: blocks moved as rigid routed units, then only the links between them** (branch `frontend-layout`, worktree
-   /home/ubuntu/tx915_frontend, `src/pcb/`). State c5cd99e: owner's narrow floorplan (`src/pcb/floorplan_owner.webp`) placed at 52.0 × 53.0 mm,
-   34 open connections (11 inside stages), 3 DRC clearance errors. Cause (owner, 19 December 2026: "the route of the rotated and moved block, why
-   isn't that preserved? the routing should be easy"): `gen_board.py` / `routing.py` rebuild every track from the placement on each build, so moving
-   a block threw away its finished internal routing. Fix the method: (1) each stage block (01 PLL, 02 VCO with its can, 03 IF modulator and mixer,
-   04 SAWs, 06 converters and bias, 07 MCU) is a rigid unit: its footprints, tracks, vias and keep-outs in a local frame, taken from the last build
-   in which that stage had 0 open connections inside it (git history: before f9e5e4e) or routed once in its own frame; the build places each unit
-   with one rotation and one translation applied to all of it; a test checks that a unit's internal nets stay connected after the transform. (2) The
-   router then routes only the nets between units (and to the PA block's pads), with bridges as before (1206 or 0603/0805 zero-ohm, each stocked with
-   a parts-log row and screenshot, `src/CLAUDE.md` rule 11); L2 without tracks; dangling items are errors. (3) Floorplan as the owner drew it;
-   cell pads at the top right and the edge lanes as built. Open for the owner, do not decide: U9's 20 mm from the PLL and VCO (PRD 01 §3.2, PRD 06
-   §5); report its distance. Goal: 0 open inside units, the fewest between units, DRC 0, ERC 0, parity 0. Post the top-copper picture on the
-   desktop (`DISPLAY=:10`, `src/env/post.py`, detached), commit on the branch, update this item.
-
+   /home/ubuntu/tx915_frontend, `src/pcb/`). **Done (19 Dec):** `units.py` makes the VCO can (02), PLL (01), mixer + IF modulator (03), MCU with
+   J5 and U5 (07) and the +3.3 V converter U2 with its filter (06) rigid units: footprints and internal tracks from 35890e7 (the last build with 0
+   open inside every stage; `units/copper_35890e7.json` by `extract_units.py`), one rotation + translation each; `placement.py` takes their
+   positions from it; `routing.lay_units()` lays their copper first (never ripped) and checks every internal net is one piece: 46 nets, none
+   broken. Board 52.0 × 53.0 mm; PA block at (44.0, 37.4) with a 1.0 mm antenna line down its east side to J1; cell pads J3 at the right edge
+   below U2 (the top-right corner is taken by the rigid U2 unit). **State:** 33 open connections, 0 inside the units, 8 inside the bottom band
+   (stage 06, not a unit: U9 and its chain are laid out anew and router-routed); DRC 0 errors, parity 0, ERC 0, L2 without tracks, no dangling
+   copper. U9 is 0.5 mm from the PLL parts and 13.7 mm from the VCO can (20 mm in PRD 01 §3.2 / PRD 06 §5): open for the owner.
+   **Left:** the links between units: MCU-PLL lines (pins 2-4 through RJ1 into U1), REF_MCU and MUXOUT and the converter control and sense lines
+   under the mixer body, the bottom-band power path (V_PA_RAW, V_PA_F, V_PA), +3V3_RF to U3, and the bridges planned in the README ("Open
+   connections"): V_CELL over VRM_EN/PG/TRIM at U9, one in each DAC line over STREAM / U10 supply / VPA_SENSE, +5V0_VP over the PLL lines to R102
+   (each stocked, parts-log row and screenshot). Goal unchanged: fewest open between units, DRC/ERC/parity 0; post, commit, update this item.
 ## Decisions (owner)
 
 7. **SYS-5** in PRD 00 reads ≤ −69 dBc for 2f–7f; the design mask is 2f −40, 3f–6f −70, 7f −55 dBc. Rewrite SYS-5 to the mask?
