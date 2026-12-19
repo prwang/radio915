@@ -1,13 +1,13 @@
-Buffer: 1.41 V fundamental, 14.8 ohm; filter CS 47 pF, LP 100 nH, CP 1000 pF; at the mixer: 1.04 V open circuit from 25.9-0.7j ohm
-Level the mixer must give: -1.9 dBm (14.10 dBm from the driver, 20 dB of gain, two SAWs at 2.0 dB)
+Buffer: 1.55 V fundamental, 14.8 ohm; filter CS 47 pF, LP 100 nH, CP 1000 pF; at the mixer: 1.14 V open circuit from 25.9-0.7j ohm
+Level the mixer must give: -1.7 dBm (13.85 dBm from the driver, 19.55 dB of compressed gain from the GRF2013 at 56 mA, two SAWs at 2.0 dB)
  LO dBm | 915 MHz out dBm | loss from LO dB | LO+3IF dBc | IF current peak mA
-     -6 |           -11.9 |             5.9 |      -15.0 |     23.2
-     -3 |            -9.0 |             6.0 |      -15.2 |     23.2
-     +0 |            -6.0 |             6.0 |      -15.6 |     23.3
-     +3 |            -3.2 |             6.2 |      -16.7 |     23.4
-     +6 |            -0.6 |             6.6 |      -20.3 |     23.9
-    +10 |             1.2 |             8.8 |      -28.5 |     24.8
-    +13 |             1.7 |            11.3 |      -32.2 |     25.1
-LO for -1.9 dBm out: +4.4 dBm at the mixer; 3 IF product -17.8 dBc; IF current 23.6 mA peak
+     -6 |           -11.8 |             5.8 |      -14.0 |     26.7
+     -3 |            -8.8 |             5.8 |      -14.1 |     26.7
+     +0 |            -5.9 |             5.9 |      -14.5 |     26.7
+     +3 |            -3.0 |             6.0 |      -15.4 |     26.8
+     +6 |            -0.3 |             6.3 |      -18.2 |     27.1
+    +10 |             1.8 |             8.2 |      -26.3 |     27.5
+    +13 |             2.4 |            10.6 |      -30.7 |     27.7
+LO for -1.7 dBm out: +4.4 dBm at the mixer; 3 IF product -16.2 dBc; IF current 26.9 mA peak
 Same ring as an ordinary mixer: LO +10 dBm, IF 0.1 V from 50 ohm
   915 MHz out -22.0 dBm from -16.0 dBm of IF: conversion loss 6.0 dB (MCA1-24LH+ datasheet: 7.26 dB at 901 MHz)

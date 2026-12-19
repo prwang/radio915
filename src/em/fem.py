@@ -153,12 +153,19 @@ def mesh_arrays(mesh):
     return dict(points=t.pts, tets=t.tet, regions=t.reg, faces=t.tri, face_nr=t.fac, names=(t.mats, t.faces))
 
 
+def per_step(m, order=2):
+    """Frequencies one checkpoint may hold on the mesh of m, so that a step takes about 100 s, inside the 2 minutes of src/CLAUDE.md rule 10: 7 frequencies
+    took 80 s on 1.79 M unknowns (stage 05 alone, em.py) and 149 s on 3.73 M (lengths.py), about in proportion to the unknowns."""
+    n = ng.HCurl(m.mesh, order=order, complex=True, type1=True, autoupdate=False).ndof
+    return max(1, min(7, int(7 * 100 / (80 * n / 1.79e6))))
+
+
 def stored_solve(run, name, m, freqs, inputs, code, order=2):
-    """Impedances of solve(m, freqs) as checkpoints of run, at most 7 frequencies each (about 80 s on 1.8 M unknowns, inside the 2 minutes of
-    src/CLAUDE.md rule 10): a part is read back if the mesh, inputs and code are those of a stored step. Returns z, recip and ndof."""
-    code, mesh, parts = list(code) + solver_code(), mesh_arrays(m.mesh), []
-    for i in range(0, len(freqs), 7):
-        f = list(freqs[i:i + 7])
+    """Impedances of solve(m, freqs) as checkpoints of run, per_step(m) frequencies each (inside the 2 minutes of src/CLAUDE.md rule 10): a part is read
+    back if the mesh, inputs and code are those of a stored step. Returns z, recip and ndof."""
+    code, mesh, parts, k = list(code) + solver_code(), mesh_arrays(m.mesh), [], per_step(m, order)
+    for i in range(0, len(freqs), k):
+        f = list(freqs[i:i + k])
         parts.append(run.step(f"{name}, {f[0]:g} to {f[-1]:g} GHz", code, dict(mesh=mesh, freqs=f, order=order, inputs=inputs),
                               lambda: (lambda s: dict(z=s.z, recip=s.recip, ndof=s.fes.ndof))(solve(m, f, keep=False, order=order))))
     return dict(z=np.concatenate([q["z"] for q in parts]), recip=max(q["recip"] for q in parts), ndof=parts[0]["ndof"])
@@ -355,14 +362,16 @@ def morph(mesh, velocities, p):
 def shape_gradient(sol, velocities):
     """dZ/dp at every frequency of sol, array [frequency, velocity, port, port] [ohm per mm], on the mesh as it is now (moved or not); sol must keep x.
     Adjoint method: A is complex-symmetric and Z = c b'A^-1 b, so the port solutions x are their own adjoints and dZ_ij = -c x_i' (dA/dp) x_j. A velocity
-    costs three sparse assemblies (curl, mass and copper terms of dA/dp, the same at every frequency) and products with x; no solution of a system.
-    dA/dp is zero where the motion is rigid or zero, so it is assembled only on the elements where the velocity varies."""
+    costs four sparse assemblies (curl, mass, copper and absorbing-boundary terms of dA/dp, the same at every frequency) and products with x; no solution
+    of a system. The absorbing-boundary term counts where copper and its port sheets slide along the outer wall (a DC feed continued to the edge of the
+    region moving with its part). dA/dp is zero where the motion is rigid or zero, so it is assembled only on the elements where the velocity varies."""
     import scipy.sparse as sp
     m, mesh, fes = sol.model, sol.model.mesh, sol.fes
     u, v = fes.TnT()
     w = 2 * np.pi * np.array(sol.freqs) * 1e9
     x = sol.x.reshape(-1, fes.ndof)                                       # all frequencies and ports
     nf, n = len(w), len(m.names)
+    nb = mesh.BoundaryCF({b: math.sqrt(e) for b, e in m.abc.items()}, default=0)
     cells = {k: (list(mesh.Elements(k)), np.array([[q.nr for q in e.vertices] for e in mesh.Elements(k)])) for k in (ng.VOL, ng.BND)}
     out = np.zeros((nf, len(velocities), n, n), complex)
     for iv, vel in enumerate(velocities):
@@ -383,7 +392,8 @@ def shape_gradient(sol, velocities):
         xs = x[:, dofs]
         terms = []
         for form in (-(t * curl(u)) * curl(v) * dx(definedonelements=marked[ng.VOL]), m.er() * (t * u) * v * dx(definedonelements=marked[ng.VOL]),
-                     (tb * u.Trace()) * v.Trace() * ds(m.cu, definedonelements=marked[ng.BND])):
+                     (tb * u.Trace()) * v.Trace() * ds(m.cu, definedonelements=marked[ng.BND]),
+                     nb * (tb * u.Trace()) * v.Trace() * ds("|".join(m.abc), definedonelements=marked[ng.BND])):
             a = ng.BilinearForm(fes)
             a += form
             with ng.TaskManager():
@@ -394,7 +404,8 @@ def shape_gradient(sol, velocities):
             pq = (xs @ (d @ xs.T)).reshape(nf, n, nf, n)
             terms.append(np.array([pq[q, :, q, :] for q in range(nf)]))
         for q, wq in enumerate(w):
-            out[q, iv] = -1j * wq * MU0 * (terms[0][q] - (wq / C0) ** 2 * terms[1][q] + 1j * wq * MU0 / m.zs(wq) * terms[2][q])
+            out[q, iv] = -1j * wq * MU0 * (terms[0][q] - (wq / C0) ** 2 * terms[1][q] + 1j * wq * MU0 / m.zs(wq) * terms[2][q]
+                                         + 1j * wq / C0 * terms[3][q])
     return out
 
 

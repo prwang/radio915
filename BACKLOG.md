@@ -12,9 +12,10 @@ One task at a time: the task under "Now" is worked on, the others wait in this o
 
 ## Next
 
-- **F2. Front end: close the gain budget and the models of the digital IF modulator.** The driver needs 20.0 dB at the design point, the gain
-  expected, so there is no margin (PRD 04 §3). In this order: read the GRF2013's gain at 915 MHz on 3.0 V (04-DAT-1) and the MCA1-24LH+ datasheet
-  (03-DAT-1); test the 78 Mbit/s stream on an STM32U545 board (07-BENCH-1); measure the switched ring (03-MEAS-1); bias Q2c for +6.3 dBm and size the
+- **F2. Front end: close the gain budget and the models of the digital IF modulator.** The driver's gain does not close (PRD 04 task 04-SIM-2): from
+  the −5.60 dBm that the two SAWs give it, the GRF2013 on 3.3 V must reach 19.53–19.89 dB compressed on the three channels and gives 17.79–17.87 dB at
+  24.1 mA; the current that would give the gain breaks SYS-3, and `output_network_printed.py` finds no feasible point. The owner decides how it is
+  closed. Then, in this order: the MCA1-24LH+ datasheet (03-DAT-1); test the 78 Mbit/s stream on an STM32U545 board (07-BENCH-1); measure the switched ring (03-MEAS-1); bias Q2c for +6.3 dBm and size the
   PLL tap within the 0.3 dB line allowance (02-SIM-1, 01-EM-1); measure the varactor's C–V curve and Kvco and re-run `vco_tank.py` and
   `pll_loop_filter.py` with it (02-SIM-1, 02-MEAS-1): on the datasheet table the tank meets 02-1 and the loop meets 01-1 with 2.4 % and 3.7 % to
   the crossover limits, with the charge-pump current set per channel (02-SIM-2, 01-SIM-3); Q of the IF filter inductors at 15 MHz (03-DAT-2); patterns for 2 Mchip/s (03-SIM-2).

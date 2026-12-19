@@ -1,0 +1,10 @@
+Operating point: drain efficiency 77.88 %, gate swing +/-1.432 V, drive 24.84 mW, cell 1258.9 mW; harmonic-balance residual 2.4e-17 A
+Power into the network at all harmonics 679.46 mW of 869.94 mW DC (the rest is dissipated in the channel)
+Derivative: reverse mode / central difference, and the largest relative error (scaled by the row's largest entry)
+  cell_mw  PL1 -22.42/-22.42, Re Z1 +2.445/+2.445, Re Z2 +0.878/+0.878;  error 2.1e-08, forward against reverse 3.7e-16
+  eta_d    PL1 -0.01332/-0.01332, Re Z1 +0.01236/+0.01236, Re Z2 -0.0006759/-0.0006759;  error 3.2e-08, forward against reverse 1.3e-15
+  amp      PL1 -0.07746/-0.07746, Re Z1 +0.04769/+0.04769, Re Z2 +0.01215/+0.01215;  error 2.2e-07, forward against reverse 3.6e-16
+  hd2      PL2 +332/+332, PL1 -0.1015/-0.1015, Re Z1 -0.06798/-0.06798;  error 1.7e-10, forward against reverse 8.4e-19
+  hd3      PL3 +2142/+2142, PL1 -0.923/-0.923, Re Z1 +0.7282/+0.7282;  error 9.9e-10, forward against reverse 2.1e-16
+Whole test 3.3 s
+RESULT: PASS

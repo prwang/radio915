@@ -9,5 +9,3 @@ Board: h = 0.762 mm, copper 35 um, sigma = 5.80e+07 S/m; skin depth at 915 MHz 2
      surface cell 0.6 skin depths, growth 2.0: L = 5.026 nH, R = 0.1968 ohm, Q = 146.8
      surface cell 0.3 skin depths, growth 2.0: L = 5.026 nH, R = 0.1932 ohm, Q = 149.6
      surface cell 0.3 skin depths, growth 1.6: L = 5.026 nH, R = 0.1943 ohm, Q = 148.7
-
-Survey of shapes: removed from this program; see PRD 05 section 4.7 for its results.

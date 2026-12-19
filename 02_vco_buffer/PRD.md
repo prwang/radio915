@@ -13,7 +13,7 @@
 | `VTUNE` | From the stage-01 loop filter | 0.6–3.6 V (criterion 02-1); the LO frequencies sit at 1.12–3.26 V over the varactor tolerance (`vco_tank.py`). The charge pump runs from +5.0 V VP (an LDO from V_PA) and holds its current from 0.5 V to VP − 0.5 V |
 | `LO_OUT` (`RP_02_LO`) | To the stage-03 mixer's LO port (`RP_03_LO`), 50 Ω microstrip | +6.3 dBm, 888–905 and 936–942 MHz |
 | `RF_FB` | Series tap → stage 01 (value from task 01-EM-1) | −7 dBm into 50 Ω |
-| Rails | +2.8 V VCO (VCO + cascode), +3.0 V RF (LO stage) | — |
+| Rails | +2.8 V VCO (VCO + cascode), +3.3 V RF (LO stage) | — |
 
 ## 2. Circuit (start values)
 
@@ -28,20 +28,20 @@
 | R1 | Varactor feed | 10 kΩ | Isolates the loop filter |
 | Tap | Source → 1 pF → cascode input | — | Light coupling to keep the tank Q |
 | Q2a/Q2b | SAV-541+ cascode (common-source + common-gate) on +2.8 V VCO | ≈ 4 mA | Reverse isolation ≥ 40 dB; delivers about 0 to +2 dBm to Q2c |
-| Q2c | SAV-541+ common-source LO stage on +3.0 V RF | Saturated; 9.7 mW from 3.0 V (3.2 mA) at 44 % efficiency (start value, `efficiency_budget.py`); bias and load from 02-SIM-1 | +6.3 dBm into 50 Ω |
+| Q2c | SAV-541+ common-source LO stage on +3.3 V RF | Saturated; 9.7 mW from 3.3 V (2.9 mA) at 44 % efficiency (start value, `efficiency_budget.py`); bias and load from 02-SIM-1 | +6.3 dBm into 50 Ω |
 | R_tap | Series resistor to the PLL line | Value from 01-EM-1 (PRD 01 §3.3) | −7 dBm to RFIN |
 
 ### 2.1 Transistor and supply risk
 
-**Mini-Circuits SAV-541+**: active, 7,569 in stock at DigiKey (product page opened in the browser on 12 December 2026, screenshot `03_SAV-541+_digikey_ACTIVE_7569.png`); lead time 16 weeks; four per unit. Discrete RF bipolar transistors are end-of-life or in last-buy across vendors (00 §4.3), so this E-pHEMT is the one discrete RF transistor type in the design, and it is covered by a lifetime buy. A GRF2013 gain block is not used as the LO stage: it draws at least 15 mA (45 mW on 3.0 V, PRD 04 §2), against the 9.7 mW of a saturated discrete stage at +6.3 dBm in the budget (PRD 06 §4).
+**Mini-Circuits SAV-541+**: active, 7,569 in stock at DigiKey (product page opened in the browser on 12 December 2026, screenshot `03_SAV-541+_digikey_ACTIVE_7569.png`); lead time 16 weeks; four per unit. Discrete RF bipolar transistors are end-of-life or in last-buy across vendors (00 §4.3), so this E-pHEMT is the one discrete RF transistor type in the design, and it is covered by a lifetime buy. A GRF2013 gain block is not used as the LO stage: it draws at least 15 mA (50 mW on 3.3 V, PRD 04 §2), against the 9.7 mW of a saturated discrete stage at +6.3 dBm in the budget (PRD 06 §4).
 
-SAV-541+, from the DigiKey page and the Mini-Circuits datasheet front page: enhancement-mode pHEMT, SOT-343, 45 MHz to 6 GHz, characterised at 3 V / 60 mA, rated 5 V. Everything else needed here is **not yet read from the datasheet** and is task 02-DAT-1: V_GS for 4 and 6 mA and for the LO stage's bias (about 3 mA) at 2 to 3 V; S-parameters at those biases; input capacitance (it loads C1); maximum gate current and gate voltage; noise data. No value in this stage may be taken from memory.
+SAV-541+, from the DigiKey page and the Mini-Circuits datasheet front page: enhancement-mode pHEMT, SOT-343, 45 MHz to 6 GHz, characterised at 3 V / 60 mA, rated 5 V. Everything else needed here is **not yet read from the datasheet** and is task 02-DAT-1: V_GS for 4 and 6 mA and for the LO stage's bias (about 3 mA) at 2.8 to 3.3 V; S-parameters at those biases; input capacitance (it loads C1); maximum gate current and gate voltage; noise data. No value in this stage may be taken from memory.
 
 Design consequences of an E-pHEMT oscillator and buffer, all to be closed by 02-DAT-1 and 02-SIM-1:
 - **Bias:** an enhancement-mode FET needs a positive gate voltage from a divider on the regulated +2.8 V rail, with a source resistor for DC feedback. The gate takes no DC current, so the dividers can be 100 kΩ class.
 - **Flicker noise:** GaAs pHEMTs have a higher 1/f corner than silicon bipolar transistors, so close-in phase noise is poor open-loop. Inside the PLL bandwidth (PRD 01) the synthesizer sets the noise; outside it the tank Q does. The requirement is on integrated phase error and adjacent-channel noise at the system level (PRD 00), so 02-SIM-1 must show the phase-noise profile with a noise model that includes flicker, or 02-MEAS-1 must measure it. This is the main technical risk of the replacement.
 - **Models:** Mini-Circuits publishes S-parameters; a non-linear model in an open format has not been confirmed. If none exists, fit an open Angelov or Curtice model to the datasheet I–V and S-parameter data and say so (same rule as the final, PRD 05).
-- **Voltage:** rated 5 V; the rails here are 2.8 V and 3.0 V, and the LO stage's drain swing must stay under the rating (about 2 × 3.0 V peak in a saturated stage: check against the absolute maximum, 02-DAT-1; if it does not pass, run Q2c at lower swing with a lower load line and more current, and re-run `efficiency_budget.py`).
+- **Voltage:** rated 5 V; the rails here are 2.8 V and 3.3 V. The LO stage's drain swings to about 2 × 3.3 V = 6.6 V peak in a saturated stage, above the 5 V rating: check against the absolute maximum (02-DAT-1); if it does not pass, run Q2c at lower swing with a lower load line and more current, and re-run `efficiency_budget.py`.
 
 Supply note: four per unit at about $2.55 each. Alternates are not evaluated; any alternate needs its own live check (00 §4.3).
 
@@ -81,13 +81,13 @@ Both combined cases are covered without the trim; the trim centres them at C4 0.
 
 ### 3.0 Data and sourcing (first)
 - **Task 02-DAT-1:** read the SAV-541+ datasheet in full (bias curves, S-parameters at 4 and 6 mA and at the LO stage's bias, capacitances, absolute maximum ratings, noise) and the MAVR-001350 datasheet (C–V tolerance, Q), and record the values with page references; re-confirm both parts' status and stock by a live page with a screenshot (00 §4.3). Obtain S-parameter files and, if published, an open non-linear model. With the S-parameters at 6 mA and the §2 tank, compute the small-signal loop gain of the Colpitts at 888, 915 and 942 MHz: it must be ≥ 3. If it is not, raise the current or the C1/C2 ratio and re-run `vco_tank.py`; if that fails, raise it before layout.
-- **Task 02-SIM-1:** large-signal simulation of the oscillator, cascode and LO stage in an open simulator (ngspice or Xyce harmonic balance) with the SAV-541+ model from 02-DAT-1, or one fitted to its datasheet curves if no open model exists (state which). Report: start-up; tuning curve and Kvco at the LO frequencies 888, 905, 936 and 942 MHz for the varactor at both capacitance limits; LO power, drain voltage swing against the 5 V rating and DC current of Q2c; phase noise at 10 kHz, 100 kHz and 1 MHz with a noise model that includes the flicker corner. Q2c is biased and matched for +6.3 dBm here: hand estimate of its load, (3.0 − 0.3)² / (2 × 4.3 mW) ≈ 850 Ω for a full swing on the 3.0 V rail, so the drain choke (47 nH, about 270 Ω at 915 MHz) becomes part of the match or is replaced, and the bias is set for the 3.2 mA of the budget. Pass: +6.3 dBm ± 1 dB from ≤ 3.5 mA, peak drain voltage inside the absolute maximum, phase noise inside the PRD 00 budget once the loop of PRD 01 is applied.
+- **Task 02-SIM-1:** large-signal simulation of the oscillator, cascode and LO stage in an open simulator (ngspice or Xyce harmonic balance) with the SAV-541+ model from 02-DAT-1, or one fitted to its datasheet curves if no open model exists (state which). Report: start-up; tuning curve and Kvco at the LO frequencies 888, 905, 936 and 942 MHz for the varactor at both capacitance limits; LO power, drain voltage swing against the 5 V rating and DC current of Q2c; phase noise at 10 kHz, 100 kHz and 1 MHz with a noise model that includes the flicker corner. Q2c is biased and matched for +6.3 dBm here: hand estimate of its load, (3.3 − 0.3)² / (2 × 4.3 mW) ≈ 1050 Ω for a full swing on the 3.3 V rail, so the drain choke (47 nH, about 270 Ω at 915 MHz) becomes part of the match or is replaced, and the bias is set for the 2.9 mA of the budget. Pass: +6.3 dBm ± 1 dB from ≤ 3.5 mA, peak drain voltage inside the absolute maximum, phase noise inside the PRD 00 budget once the loop of PRD 01 is applied.
 - **Task 02-SIM-2:** centring of the tank on the LO band, `vco_tank.py` (result in §2): C3 is the smallest E24 value that keeps 888–942 MHz 5 MHz inside the window over 0.6–3.6 V at both capacitance limits of the varactor and with L ± 2 % or ± 0.1 pF of parasitic, and inside it with both together without the trim; the printed loop is optimised with C3 fixed. Re-run it with the tank parasitics of 02-EM-1 and the measured C–V curve, then `pll_loop_filter.py`.
 - **Task 02-MEAS-1 (first board):** free-running phase noise and tuning curve of the VCO; LO power and current. This replaces the flicker-noise model of 02-SIM-1, which is the least certain input.
 
 ### 3.2 Buffer and LO stage
 - Cascode Q2a/Q2b directly adjacent to the tap; LO stage Q2c next. Drain chokes 47 nH on Q2a/Q2b, 100 pF + 10 nF decoupling; Q2c's choke and load from 02-SIM-1.
-- Output match Q2c → 50 Ω (`RP_02_LO`) for +6.3 dBm, from 02-SIM-1. Hand calculation for an L-match from the 850 Ω estimate: Q = 4.0, about 35 nH series and 0.8 pF shunt at the drain, less the transistor's output capacitance; it covers 888–942 MHz.
+- Output match Q2c → 50 Ω (`RP_02_LO`) for +6.3 dBm, from 02-SIM-1. Hand calculation for an L-match from the 1050 Ω estimate: Q = 4.5, about 39 nH series and 0.7 pF shunt at the drain, less the transistor's output capacitance; it covers 888–942 MHz.
 - **Task 02-EM-2:** EM of the output match + LO line to the stage-03 boundary. Tune the output match with adjoint optimisation of its printed-line length if a printed series element is used. Otherwise tune C/L values in scikit-rf against the EM S-parameters.
 
 ### 3.3 Shielding and isolation (EM task)
@@ -102,7 +102,7 @@ Both combined cases are covered without the trim; the trim centres them at C4 0.
 | 02-1 | Tuning range (EM + device model) | covers the LO frequencies 888–942 MHz within 0.6–3.6 V at both capacitance limits of the varactor, with ±2 % L spread or ±0.1 pF; both together with the C4 trim |
 | 02-2 | Kvco at 888, 905, 936 and 942 MHz | inside the range for which the loop meets 01-1 (PRD 01 task 01-SIM-3) |
 | 02-3 | Tank unloaded Q at 915 MHz | ≥ 60 (printed) / ≥ 45 (chip) |
-| 02-4 | LO output at `RP_02_LO` | +6.3 ± 1 dBm into 50 Ω, 888–905 and 936–942 MHz, from ≤ 3.5 mA at 3.0 V |
+| 02-4 | LO output at `RP_02_LO` | +6.3 ± 1 dBm into 50 Ω, 888–905 and 936–942 MHz, from ≤ 3.5 mA at 3.3 V |
 | 02-5 | Reverse isolation, `RP_02_LO` → tank | ≥ 40 dB |
 | 02-6 | Coupling PA output → tank (02-EM-4) | ≤ −110 dB; pulling estimate with the 15 MHz offset (Adler) ≤ 1 kHz |
 | 02-7 | Shield-can first mode | > 3 GHz (or documented absorber solution) |

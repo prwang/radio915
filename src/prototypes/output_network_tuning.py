@@ -12,8 +12,8 @@ and reports for each case
              part is verified in stock, and the lengths are tuned again.
 Rules (src/CLAUDE.md): the five lengths are continuous variables with gradients from automatic differentiation, local
 optimiser from zero change, following the device value in five steps; the only list scan is over capacitor values, one capacitor at a time; 45 s for the run.
-Tuning bounds: a tuning trace not shorter than 0.3 mm and at most 2.0 mm longer than designed; T1 not shorter than
-2.0 mm and at most 0.1 mm longer (the 12 mm outline).
+Tuning bounds: a tuning trace not shorter than 0.3 mm and at most 2.0 mm longer than designed; T1, a hairpin, at least as long as its
+least depth allows (output_network_printed.py: its depth d1_mm, T1_DEPTH_MIN) and at most 2.0 mm longer.
 
 Run: timeout 45 python3 output_network_tuning.py
 """
@@ -34,8 +34,8 @@ G_TUNE, Z3_TUNE, H_ALLOW = 0.10, 3.0, 3.0          # accepted after bench tuning
 LEN_I = [1, 2, 4, 6, 12]                           # lH, l1, l2, l3, l4 in net.NAMES
 LEN_N = ["CH trace", "T1", "C2 trace", "C3 trace", "C4 trace"]
 LIM = jnp.array([lim for k, r, lim in net.LIMITS])
-LO = np.array([0.3 - X[1], 2.0 - X[2], 0.3 - X[4], 0.3 - X[6], 0.3 - X[12]])
-HI = np.array([2.0, 0.1, 2.0, 2.0, 2.0])
+LO = np.array([0.3 - X[1], -2 * (X[net.NAMES.index('d1_mm')] - net.T1_DEPTH_MIN), 0.3 - X[4], 0.3 - X[6], 0.3 - X[12]])          # T1: the hairpin keeps its least depth
+HI = np.array([2.0, 2.0, 2.0, 2.0, 2.0])
 
 
 def state(d, x, c_fac, dl):

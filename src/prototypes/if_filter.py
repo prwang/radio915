@@ -9,9 +9,12 @@ Inductors, from the Coilcraft data sheets:
   (Coilcraft product page 0603CS-R10, read 18 December 2026).
 Model of each: loss resistance from the minimum Q at its test frequency, scaled with the square root of frequency (skin effect) and never
 below the DC resistance, in series with L; across both, the capacitance that sets the self-resonance. Capacitors C0G, lossless.
-Buffer, 74LVC1G34 at VCC 3.0 V (Nexperia data sheet Rev. 7, Table 7): VOH 2.62 V typical, 2.3 V minimum at -24 mA; VOL 0.33 V typical,
-0.55 V maximum at 24 mA; its output resistance is the mean of the high and low side. Its 15 MHz fundamental: the stored patterns at
-amplitude 1.0 held one bit at 78 Mbit/s, 3.0 V x 1/2 x sinc(15/78). No series resistor.
+Buffer, 74LVC1G34 on the +3.3 V RF rail. Its output resistance is the mean of the high and low side, from the Nexperia data sheet Rev. 7,
+Table 7, VCC 3.0 V row (as read for PRD 03): VOH 2.62 V typical, 2.3 V minimum at -24 mA; VOL 0.33 V typical, 0.55 V maximum at 24 mA. The
+Nexperia data sheet could not be opened from this machine to read its 3.3 V figures (PRD 03 task 03-DAT-3). TI's data sheet of the same
+function (SN74LVC1G34, SCES519O) gives 1.65-5.5 V of supply, output rows at 3 V and 4.5 V only, and a smaller drop per mA at 4.5 V than at
+3 V: the 3.0 V row is taken for 3.3 V.
+Its 15 MHz fundamental: the stored patterns at amplitude 1.0 held one bit at 78 Mbit/s, 3.3 V x 1/2 x sinc(15/78). No series resistor.
 Mixer IF port: 50 ohm here; diode_ring.py drives the real ring.
 Reported against the 4 MHz wide second-order Butterworth band-pass at 15 MHz (shape error from 6 to 30 MHz), with both resonances.
 """
@@ -19,10 +22,10 @@ import json
 import math
 import numpy as np
 
-F_IF, BW, K, V_BUF, AMP, I_SPEC, R_LOAD = 15e6, 4e6, 78, 3.0, 1.0, 24e-3, 50.0
-VOH_TYP, VOH_MIN, VOL_TYP, VOL_MAX = 2.62, 2.3, 0.33, 0.55
-R_BUF = ((V_BUF - VOH_TYP) + VOL_TYP) / 2 / I_SPEC
-R_BUF_MAX = ((V_BUF - VOH_MIN) + VOL_MAX) / 2 / I_SPEC
+F_IF, BW, K, V_BUF, AMP, I_SPEC, R_LOAD = 15e6, 4e6, 78, 3.3, 1.0, 24e-3, 50.0
+V_ROW, VOH_TYP, VOH_MIN, VOL_TYP, VOL_MAX = 3.0, 2.62, 2.3, 0.33, 0.55     # Table 7, the VCC 3.0 V row at 24 mA
+R_BUF = ((V_ROW - VOH_TYP) + VOL_TYP) / 2 / I_SPEC
+R_BUF_MAX = ((V_ROW - VOH_MIN) + VOL_MAX) / 2 / I_SPEC
 E_BUF = AMP * V_BUF / 2 * float(np.sinc(F_IF / 1e6 / K))
 #       L        Q min  at       SRF      DCR max  current
 LS = (2.2e-6, 16.0, 25e6, 105e6, 4.0, 0.140)     # 0805CS-222
@@ -80,5 +83,5 @@ if __name__ == "__main__":
           f"{E_BUF*abs(transfer(f0, R_BUF_MAX)[1][0])*1e3:.1f} mA at its data-sheet limits (specified at 24 mA, limit +/-50 mA)")
     r_ls = coil(f0, LS)[0].real
     print(f"0805CS-222 current {i_b*1e3:.1f} mA peak, {i_b/math.sqrt(2)*1e3:.1f} mA rms (rated 140 mA); loss in it {i_b**2/2*r_ls*1e3:.2f} mW")
-    json.dump(dict(CS=CS, LP=LP[0], CP=CP, LS=LS[0], R_BUF=R_BUF, R_BUF_MAX=R_BUF_MAX, E_BUF=E_BUF, I_BUF=i_b, F_IF=F_IF, R_LOAD=R_LOAD),
+    json.dump(dict(V_BUF=V_BUF, CS=CS, LP=LP[0], CP=CP, LS=LS[0], R_BUF=R_BUF, R_BUF_MAX=R_BUF_MAX, E_BUF=E_BUF, I_BUF=i_b, F_IF=F_IF, R_LOAD=R_LOAD),
               open("results/if_filter.json", "w"), indent=1)

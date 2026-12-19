@@ -6,3 +6,4 @@ src/em/**/cache/
 src/prototypes/results/.jax_cache/
 # worktrees of agents
 .claude/
+src/prototypes/results/.field_cache.json

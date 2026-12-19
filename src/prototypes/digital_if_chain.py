@@ -1,9 +1,9 @@
 """Digital IF modulator (PRD 03): level, gain budget of the driver, masks, and the supply of the buffer and the LO stage.
 
-Chain: 8 stored one-chip patterns (digital_if_table.py), SPI of the STM32U545 at 78 Mbit/s, Nexperia 74LVC1G34 buffer on +3.0 V, IF
+Chain: 8 stored one-chip patterns (digital_if_table.py), SPI of the STM32U545 at 78 Mbit/s, Nexperia 74LVC1G34 buffer on +3.3 V RF, IF
 filter of if_filter.py (Coilcraft 0805CS-222 + 47 pF in series, Coilcraft 0603CS-R10 || 1000 pF across), Mini-Circuits MCA1-24LH+
 diode mixer whose diodes are switched by the IF, LO at +6 dBm at the mixer, SAW, SAW, driver, final.
-74LVC1G34 (Nexperia data sheet Rev. 7, Tables 5, 7 and 8), VCC 3.0 V: output levels in if_filter.py; tpd 2.0 ns typical, 4.1 ns
+74LVC1G34 (Nexperia data sheet Rev. 7, Tables 5, 7 and 8) on 3.3 V: output resistance in if_filter.py; tpd 2.0 ns typical, 4.1 ns
 maximum; CPD 15 pF; output current limit +/-50 mA.
 MCA1-24LH+ (Mini-Circuits data sheet): level 10 (LO +10 dBm), RF input at 1 dB compression +5 dBm, IF current 40 mA maximum, conversion
 loss 7.26 dB and L-R isolation 42.42 dB at 901 MHz.
@@ -18,8 +18,8 @@ Inputs, all read from result files:
 Masks: the chain of digital_if.py with the IF port as a soft limiter tanh(g x), g set so that its 3-IF product equals the ring's at the
 chosen LO level; LO leaking through the mixer from its datasheet L-R isolation; two SAWs; hard-limiting final. The same check with one
 SAW shows why the chain has two.
-Writes results/digital_if_chain.json: LO at the mixer and at the LO stage, buffer current and supply, mixer output; read by
-efficiency_budget.py.
+Writes results/digital_if_chain.json: LO at the mixer and at the LO stage, buffer current and supply, mixer output, the driver's input
+from the SAWs (typical buffer, typical SAW loss); read by efficiency_budget.py, which gives the driver's input to output_network_printed.py.
 """
 import json
 import math
@@ -29,13 +29,13 @@ import digital_if as D
 import digital_if_table as T
 import diode_ring as RG
 import if_filter as F
+import grf2013
 
 LO_MIXER = 6.0                 # dBm at the mixer's LO port (design point; the LO the driver needs is printed below)
 CL_DATASHEET = 7.26            # dB, MCA1-24LH+ conversion loss at 901 MHz (datasheet)
 LINE_DB = 0.3                  # dB between LO stage and mixer, with the PLL tap (start value; tap and line: tasks 01-EM-1, 02-EM-2)
 ISO_LR = 42.0                  # dB, MCA1-24LH+ L-R isolation at 901 MHz (datasheet)
 CPD = 15e-12                   # F, 74LVC1G34 power dissipation capacitance (data sheet Table 8)
-V_BUF = 3.0                    # V, buffer supply (+3.0 V RF)
 SAW_MAX_DB = 3.0               # dB, SF2098H maximum insertion loss (datasheet)
 
 
@@ -78,7 +78,8 @@ if __name__ == "__main__":
     # gain budget of the driver (PRD 04)
     hot = [c for c in drive["cases"] if c["case"] == "typical part" and c["t_board"] == 60.0 and c["p_ant_dbm"] == 28.0]
     hot = min(hot, key=lambda c: c["v_pa"])
-    print(f"\nGain the driver needs (compressed) and margin against {ring['g_drv']:.0f} dB expected (diode_ring.py); {ring['n_saw']} SAWs")
+    print(f"\nGain the driver needs (compressed) and margin against the GRF2013's compressed gain at that drive at {grf2013.I_DRV_HI_MA:.0f} mA, "
+          f"the top of its current range (grf2013.py, 3.3 V data); {ring['n_saw']} SAWs")
     print(f"  {'drive of the final':48s} {'mixer':>18s}  SAWs {ring['saw_il']:.1f} dB each   SAWs {SAW_MAX_DB:.1f} dB each")
     for label, p_mw in (("design point", drive["reference"]["p_drive"] * 1e3),
                         (f"board 60 C, V_PA {hot['v_pa']:.2f} V", hot["p_drive"] * 1e3)):
@@ -87,7 +88,7 @@ if __name__ == "__main__":
             cells = []
             for il in (ring["saw_il"], SAW_MAX_DB):
                 g = p - (o - ring["n_saw"] * il)
-                cells.append(f"{g:5.1f} dB ({ring['g_drv'] - g:+.1f})")
+                cells.append(f"{g:5.1f} dB ({float(grf2013.gain_db(grf2013.I_DRV_HI_MA, p)) - g:+.1f})")
             print(f"  {label + ': ' + format(p_mw, '.1f') + ' mW, ' + format(p, '+.2f') + ' dBm':48s} {name:>18s}  {cells[0]:>16s}   {cells[1]:>16s}")
 
     # masks
@@ -114,10 +115,14 @@ if __name__ == "__main__":
           f"from 960 MHz {worst(3):.1f} dBc/MHz ({'all pass' if worst(1) <= 10 and worst(2) <= -20 and worst(3) <= -69.2 else 'FAIL'})")
 
     # supply of the buffer and the LO stage (efficiency_budget.py)
-    buf = i_buf / math.pi * V_BUF * 1e3                       # rail current = half-wave of the IF current
-    buf += CPD * V_BUF ** 2 * T.K / 4 * 1e6 * 1e3             # CPD at half a toggle per bit: K/4 MHz of input frequency
-    print(f"\n74LVC1G34 supply: {buf:.1f} mW on +{V_BUF:.1f} V ({i_buf*1e3:.1f} mA peak at 15 MHz, with the CPD term); "
+    buf = i_buf / math.pi * F.V_BUF * 1e3                       # rail current = half-wave of the IF current
+    buf += CPD * F.V_BUF ** 2 * T.K / 4 * 1e6 * 1e3             # CPD at half a toggle per bit: K/4 MHz of input frequency
+    print(f"\n74LVC1G34 supply: {buf:.1f} mW on +{F.V_BUF:.1f} V ({i_buf*1e3:.1f} mA peak at 15 MHz, with the CPD term); "
           f"LO stage output {LO_MIXER + LINE_DB:+.1f} dBm for {LO_MIXER:+.1f} dBm at the mixer")
-    json.dump(dict(lo_mixer_dbm=LO_MIXER, lo_stage_dbm=LO_MIXER + LINE_DB, line_db=LINE_DB, mixer_out_dbm=out,
-                   mixer_out_limits_dbm=outs["data-sheet limits"], i_buf_pk=i_buf, buffer_mw=buf, buffer_v=V_BUF, leak_dbc=leak,
+    p_in = out - ring["n_saw"] * ring["saw_il"]
+    print(f"Driver input (efficiency_budget.py, output_network_printed.py): {p_in:.2f} dBm (typical buffer, {ring['n_saw']} SAWs at "
+          f"{ring['saw_il']:.1f} dB); {outs['data-sheet limits'] - ring['n_saw'] * SAW_MAX_DB:.2f} dBm with the buffer at its data-sheet limits "
+          f"and the SAWs at {SAW_MAX_DB:.1f} dB (information, src/CLAUDE.md rule 4)")
+    json.dump(dict(p_drv_in_dbm=p_in, lo_mixer_dbm=LO_MIXER, lo_stage_dbm=LO_MIXER + LINE_DB, line_db=LINE_DB, mixer_out_dbm=out,
+                   mixer_out_limits_dbm=outs["data-sheet limits"], i_buf_pk=i_buf, buffer_mw=buf, buffer_v=F.V_BUF, leak_dbc=leak,
                    h3_dbc=h3), open("results/digital_if_chain.json", "w"), indent=1)

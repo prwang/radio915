@@ -12,7 +12,8 @@ Writes ../prototypes/data/murata_gjm1555.json
 import json, math, os, sys
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
-PARTS = {1.2: "GJM1555C1H1R2WB01", 2.2: "GJM1555C1H2R2WB01", 2.4: "GJM1555C1H2R4WB01", 3.9: "GJM1555C1H3R9BB01", 47.0: "GJM1555C1H470FB01"}
+PARTS = {1.2: "GJM1555C1H1R2WB01", 1.5: "GJM1555C1H1R5WB01", 1.8: "GJM1555C1H1R8WB01", 2.2: "GJM1555C1H2R2WB01", 2.4: "GJM1555C1H2R4WB01", 2.7: "GJM1555C1H2R7WB01",
+         3.0: "GJM1555C1H3R0WB01", 3.3: "GJM1555C1H3R3WB01", 3.9: "GJM1555C1H3R9BB01", 4.3: "GJM1555C1H4R3WB01", 4.7: "GJM1555C1H4R7WB01", 5.1: "GJM1555C1H5R1WB01", 47.0: "GJM1555C1H470FB01"}
 out = {}
 print("part                 C pF   inductance nH (915 / 1830 / 2745 MHz)   ESR ohm (915 / 1830 / 2745 MHz)   self-resonance GHz")
 for c, p in PARTS.items():
