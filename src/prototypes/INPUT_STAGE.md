@@ -19,9 +19,9 @@ the load all of Guerrilla RF's data are measured into; this is a condition, beca
   and series trace for the 50 Ω interface. The match loss (without the 470 Ω feed) is 0.142–0.151 dB, against 0.189–0.203 dB with a
   printed choke and 0.215–0.232 dB with the maker's chip choke; it is reported, not judged, against the 0.3 dB that the drive figures of
   `drain_hb.py` assume. The case for B is path length, area and part count.
-- **Footprint.** The input network and the stage-05 output network together measure **14.61 × 10.72 mm** (x −4.52 … 10.09, y −4.17 …
-  6.55 in the stage-05 coordinates), inside the owner's 15 × 15 mm. No clearance violation at 6 mil over both stages (section 5).
-- **Drive.** At the design point the driver must deliver 23.8 mW (+13.77 dBm) through B for +28.0 dBm at the antenna (typical part,
+- **Footprint.** The input network and the stage-05 output network together measure **14.65 × 10.73 mm** (x −4.51 … 10.14, y −4.17 …
+  6.56 in the stage-05 coordinates), inside the owner's 15 × 15 mm. No violation of the layout rules (6 mil clearance, slots and slivers, part bodies) over both stages (section 5).
+- **Drive.** At the design point the driver must deliver 23.8 mW (+13.76 dBm) through B for +28.0 dBm at the antenna (typical part,
   8.64 V, 25 °C; `final_stage_drive.json`). The margin against the GRF2013's OP1dB at 3.3 V is **+0.77 dB at 24.1 mA** (the design's
   driver current, OP1dB 14.53 dBm) and **+1.38 dB at 40 mA** with the board at 60 °C and V_PA at 8.54 V (OP1dB 16.21 dBm).
 
@@ -69,7 +69,7 @@ by 3.8 dB over 20–56 mA.
 (|Γ| ≤ 0.10). A higher load (about 100 Ω) would need less current for the same power, but no data support it (open question 3).
 
 **The driver's bias feed is printed, at no extra cost.**
-- L_D is a 3.70 nH C-shaped loop of 0.400 mm trace, 8.64 mm long from the C_BLK land (bars 2.046 and 1.688 mm, 4.10 mm high),
+- L_D is a 3.70 nH C-shaped loop of 0.400 mm trace, 8.64 mm long from the C_BLK land (bars 2.044 and 1.682 mm, 4.11 mm high),
   R 0.118 Ω smooth (Q 180). Its field solution (`meander_inductor.py`) has a stray capacitance of 0.352 pF. It is a match element, so it
   replaces parts instead of adding one.
 - A 50 Ω interface would need a real choke. Guerrilla RF's 33 nH, printed, is a 12-leg serpentine of 0.2 mm trace and gap, 4.60 × 9.48 mm,
@@ -92,9 +92,9 @@ side. The gate's own capacitance does that work; what is left is the DC block, w
 short gate trace.
 
 The optimiser works locally, from the start point written in `input_stage.py`, with exact JAX gradients:
-- L_D is calibrated on its field solution, in 3 + 1 passes (kL/kR/kC 0.783/0.908/1.000). The last pass keeps L_D (inductance, width,
+- L_D is calibrated on its field solution, in 3 + 1 passes (kL/kR/kC 0.784/0.908/1.000). The last pass keeps L_D (inductance, width,
   bars) as drawn and solved, so that the drawing is what the model evaluates.
-- The capacitors are fixed to E24 one at a time (C_BLK 53.8 → 56 pF, C_BYP 68 pF).
+- The capacitors are fixed to E24 one at a time (C_BLK 53.7 → 56 pF, C_BYP 68 pF).
 - The placement is part of the same optimisation: the GRF2013 position, the bars of L_D (its height follows from its length), the offsets
   of C_IN and R_EN. The gaps between parts that can approach each other and the outline of both stages (≤ 14.9 × 14.9 mm) are conditions;
   0.002 dB per mm of outline width + height in the objective packs the free placement.
@@ -138,20 +138,22 @@ which frees the space above the axis on −x.
 
 | Item | Place [mm] |
 |---|---|
-| U8 GRF2013, DFN-6 1.5 × 1.5 | turned 90°, centre (−2.317, −1.563); RF_OUT land top edge 0.313 mm below the C_BLK land |
-| C_IN 100 pF 0402 | under RF_IN, centre x −1.917, top y −2.763; the SAW line leaves downward |
-| R_EN 0402 | under VENABLE, centre x −2.817, top y −2.673, to DRV_TRIM |
-| L_D | from x −2.270 on the axis: left to x −4.316, up to y 4.101, right to x −2.628, lead up to the +3.3 V RF island (x −3.078 … −2.428, y 4.351 … 5.201) |
-| C_BYP 68 pF and C_DEC 100 nF, 0402 | above the island, on one ground land whose top is at y 6.551 |
+| U8 GRF2013, DFN-6 1.5 × 1.5 | turned 90°, centre (−2.270, −1.564); RF_OUT land top edge 0.314 mm below the C_BLK land; pins 2, 5, 6 tied to the paddle by ties as wide as the pins (0.20 mm) |
+| C_IN 100 pF 0402 | under RF_IN, centre x −1.870, top y −2.764; the SAW line leaves downward |
+| R_EN 0402 | under VENABLE, centre x −2.770, top y −2.674, to DRV_TRIM |
+| L_D | from x −2.270 on the axis: left to x −4.314, up to y 4.108, right to x −2.632, lead up to the +3.3 V RF island (x −3.082 … −2.432, y 4.462 … 5.208); the island and the +3.3 V RF feed start 0.154 mm (`MIN_D`) above the top bar, which they do not join |
+| C_BYP 68 pF and C_DEC 100 nF, 0402 | above the island, on one ground land whose top is at y 6.558 |
 | Gate trace, 0.40 mm | C_BLK land to the gate bump, 0.549 mm |
 
 **Outline.** The input network alone (GRF2013, C_IN, R_EN, L_D, bypasses, C_BLK, R_BIAS, gate trace and die, without the SAW, +3.3 V RF
-and VG_FINAL feeds, which leave it) is 5.15 × 10.72 mm, x −4.52 … 0.64, y −4.17 … 6.55. **Both stages together: 14.61 × 10.72 mm,
-x −4.52 … 10.09, y −4.17 … 6.55**, with stage 05 counted as `output_network_printed.stage_box` counts it. The placement reads stage 05 as
+and VG_FINAL feeds, which leave it) is 5.15 × 10.73 mm, x −4.51 … 0.64, y −4.17 … 6.56. **Both stages together: 14.65 × 10.73 mm,
+x −4.51 … 10.14, y −4.17 … 6.56**, with stage 05 counted as `output_network_printed.stage_box` counts it. The placement reads stage 05 as
 drawn at every run (its outline and the V_PA riser), so it follows the stage-05 design.
 
-The clearance check runs at 0.1524 mm over 30 new shapes, the segments of L_D, and the 28 shapes of the stage-05 network as drawn by
-`output_network_printed.drawn()`, with no violation. `ports_b()` gives the port sheets of the field model of both stages (RF_OUT, gate,
+The layout check (`clearances`) runs at 0.1524 mm over 30 new shapes, the segments of L_D, and the 28 shapes of the stage-05 network as drawn by
+`output_network_printed.drawn()`: 0.1524 mm between nets that may not touch, and the rules that hold whatever the nets
+(`output_network_printed.process_rules`, on the copper of both stages): no copper slot or notch and no neck or sliver narrower than 0.1524 mm
+(closing and opening by 0.0762 mm with mitred corners add or remove no piece above 0.001 mm²), part bodies at least 0.20 mm apart. No violation. `ports_b()` gives the port sheets of the field model of both stages (RF_OUT, gate,
 C_BLK, C_BYP, C_DEC, R_BIAS, R_EN, C_IN) and 6 ground vias.
 
 ## 6. Drive margin and efficiency (`input_stage.txt` section 7)
@@ -161,8 +163,8 @@ for each case, divided by the network's efficiency:
 
 | Case (typical part) | Gate needs | B: driver output | A | `drain_hb.py` (0.3 dB assumed) | Quiescent current at which OP1dB reaches B's output |
 |---|---|---|---|---|---|
-| Design point, 8.64 V, 25 °C | 20.5 mW | **23.8 mW, +13.77 dBm** | 24.1 mW | 24.3 mW | 16.8 mA |
-| Board 60 °C, 8.64 V | 24.6 mW | 28.8 mW, +14.59 dBm | 29.1 mW | 29.4 mW | 24.7 mA |
+| Design point, 8.64 V, 25 °C | 20.5 mW | **23.8 mW, +13.76 dBm** | 24.1 mW | 24.3 mW | 16.8 mA |
+| Board 60 °C, 8.64 V | 24.6 mW | 28.8 mW, +14.59 dBm | 29.1 mW | 29.4 mW | 24.6 mA |
 | Board 60 °C, 8.54 V | 26.0 mW | 30.4 mW, +14.83 dBm | 30.7 mW | 31.0 mW | 26.9 mA |
 
 **Margin** of B against OP1dB: **+0.77 dB at 24.1 mA** (design point; OP1dB 14.53 dBm) and **+1.38 dB at 40 mA** (board 60 °C,
@@ -170,7 +172,7 @@ V_PA 8.54 V; OP1dB 16.21 dBm, the firmware's temperature term). OP1dB is the 1 d
 constant-envelope signal allows compression; the supply current under compression is not published.
 
 **Efficiency** (`efficiency_budget.py`, driver at 24.1 mA from +3.3 V RF): battery-to-RF 50.36 / 50.60 / 50.79 % at a 3.0 / 3.7 / 4.2 V
-cell at the design point, 49.96 / 50.20 / 50.38 % with the board at 60 °C and 50.32 / 50.55 / 50.74 % at 60 °C and 8.54 V. The driver's DC
+cell at the design point, 49.97 / 50.20 / 50.39 % with the board at 60 °C and 50.32 / 50.55 / 50.74 % at 60 °C and 8.54 V. The driver's DC
 power is set by its quiescent current, not by the drive, so B, A and the 0.3 dB assumption give the same figures; with the driver at
 40 mA hot the figure is task 06-SIM-5.
 

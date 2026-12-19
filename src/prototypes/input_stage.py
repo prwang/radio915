@@ -477,14 +477,14 @@ def build_b(v, sol):
     s["R_BIAS land VG"] = (box(X_RB - 0.25, -1.95, X_RB + 0.25, -1.55), "VG")
     s["VG_FINAL feed"] = (box(X_RB - 0.10, -2.6, X_RB + 0.10, -1.9), "VG")
     # GRF2013 (DFN-6, land pattern of its datasheet) turned by 90 degrees counter-clockwise: pin 4 RF_OUT top right, pin 3 RF_IN bottom right,
-    # pin 1 VENABLE bottom left; pins 2, 5, 6 tied to the paddle
+    # pin 1 VENABLE bottom left; pins 2, 5, 6 tied to the paddle by ties as wide as the pins (0.20 mm: a narrower tie would be a sliver under MIN)
     u = lambda g: affinity.translate(affinity.rotate(g, 90, origin=(0, 0)), q["xu"], q["yu"])
     s["U8 pin 4 RF_OUT"] = (u(box(0.55, -0.6, 0.95, -0.4)), "D")
     s["U8 pin 3 RF_IN"] = (u(box(-0.95, -0.6, -0.55, -0.4)), "IN")
     s["U8 pin 1 VENABLE"] = (u(box(-0.95, 0.4, -0.55, 0.6)), "EN")
     s["U8 paddle and pins 2, 5, 6"] = (u(unary_union([box(-0.3, -0.55, 0.3, 0.55), box(-0.95, -0.1, -0.55, 0.1), box(0.55, -0.1, 0.95, 0.1),
-                                                      box(0.55, 0.4, 0.95, 0.6), box(-0.55, -0.05, -0.3, 0.05), box(0.3, -0.05, 0.55, 0.05),
-                                                      box(0.3, 0.45, 0.55, 0.55)])), "GND")
+                                                      box(0.55, 0.4, 0.95, 0.6), box(-0.55, -0.1, -0.3, 0.1), box(0.3, -0.1, 0.55, 0.1),
+                                                      box(0.3, 0.4, 0.55, 0.6)])), "GND")
     xo, ypb = q["xo"], q["ypb"]
     s["RF_OUT trace"] = (box(xo - 0.10, q["yu"] + 0.90, xo + 0.10, -0.3 + 1e-3), "D")
     s["node D tap"] = (box(q["xs"], -wd / 2, x_cl - 0.05 + 1e-3, wd / 2), "D")
@@ -506,9 +506,10 @@ def build_b(v, sol):
     s["L_D"] = (unary_union([box(min(a[0], b[0]) - wd / 2, min(a[1], b[1]) - wd / 2, max(a[0], b[0]) + wd / 2, max(a[1], b[1]) + wd / 2)
                              for a, b in zip(pts[:-1], pts[1:])]), "LD")
     xr, yi = q["xr"], q["yi"]                        # right edge of the island = right edge of the cold lead; the lead ends at yi
-    s["VDD island"] = (box(xr - 0.65, yi - 0.20, xr, yi + 0.65), "VDD")
+    yb = q["p"] + wd / 2 + MIN_D                     # lower edge of the island and the feed: MIN_D above the top bar of L_D, which they do not join
+    s["VDD island"] = (box(xr - 0.65, yb, xr, yi + 0.65), "VDD")
     s["C_BYP capacitor"] = (box(xr - 0.60, yi + 0.40, xr - 0.10, yi + 1.40), "C_BYP")
-    s["+3.3 V RF feed"] = (box(xr - 2.10, yi - 0.10, xr - 0.60, yi + 0.10), "VDD")
+    s["+3.3 V RF feed"] = (box(xr - 2.10, yb, xr - 0.60, yb + 0.20), "VDD")
     s["C_DEC land VDD"] = (box(xr - 1.55, yi - 0.05, xr - 0.95, yi + 0.65), "VDD")
     s["C_DEC capacitor"] = (box(xr - 1.50, yi + 0.40, xr - 1.00, yi + 1.40), "C_DEC")
     s["bypass ground land"] = (box(xr - 1.80, yi + 1.10, xr - 0.10, yi + 2.00), "GND")
@@ -602,9 +603,15 @@ def combined_box(mine, theirs):
 
 
 def clearances(mine, theirs, ld_pts, wd):
+    """Clearance violations (a, b, distance) of the input stage, inside itself and against stage 05: MIN between shapes whose nets may not touch (TOUCH),
+    BODY_GAP from the die to every part, MIN between non-adjacent segments of L_D; and output_network_printed.process_rules on the copper of both stages
+    (no slot, notch or sliver under MIN, part bodies BODY_MIN apart), the pieces and pairs that concern the input stage."""
+    import output_network_printed as onp
     shapes = dict(mine, **theirs)
     names = list(shapes)
-    bad = []
+    part = lambda n: "capacitor" in n or "resistor" in n
+    bad = onp.process_rules(unary_union([g for n, (g, nt) in shapes.items() if not part(n)]), {n: g for n, (g, nt) in shapes.items() if part(n)},
+                            (unary_union([g for n, (g, nt) in mine.items() if not part(n)]), {n for n in mine if part(n)}))
     ok = lambda a, b: a == b or frozenset((a, b)) in TOUCH
     for i, a in enumerate(names):
         ga, na = shapes[a]

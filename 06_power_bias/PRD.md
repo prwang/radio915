@@ -89,18 +89,18 @@ Driver at 24.1 mA (overhead 250 mW) in every row:
 | Operating point (+28.0 dBm, typical curves unless stated) | Drain efficiency | Drive | Driver OP1dB margin (14.53 dBm at 24.1 mA) | Battery-to-RF at a 3.0 / 3.7 / 4.2 V cell |
 |---|---|---|---|---|
 | **Design point: 8.64 V, board 25 °C, quiescent current 10 mA** | 77.9 % | 24.3 mW (13.9 dBm) | +0.68 dB | **50.4 / 50.6 / 50.8 %** |
-| Board 60 °C | 77.1 % | 29.4 mW | −0.15 dB | 50.0 / 50.2 / 50.4 % |
+| Board 60 °C | 77.2 % | 29.4 mW | −0.14 dB | 50.0 / 50.2 / 50.4 % |
 | Board 60 °C, V_PA 8.54 V | 77.8 % | 31.0 mW | −0.38 dB | 50.3 / 50.6 / 50.7 % |
 | Board −20 °C | 78.7 % | 20.7 mW | +1.37 dB | 50.8 / 51.0 / 51.2 % |
-| Quiescent current 2 mA, 25 °C | 79.8 % | 32.5 mW | −0.59 dB | 51.4 / 51.6 / 51.8 % |
-| Quiescent current 30 mA, 25 °C | 74.9 % | 18.4 mW | +1.87 dB | 48.8 / 49.0 / 49.2 % |
+| Quiescent current 2 mA, 25 °C | 79.9 % | 32.5 mW | −0.59 dB | 51.4 / 51.6 / 51.8 % |
+| Quiescent current 30 mA, 25 °C | 74.9 % | 18.4 mW | +1.88 dB | 48.8 / 49.0 / 49.2 % |
 | Limit case: RDS(on) maximum, same current (R only), 25 °C | 76.4 % | 46.2 mW | −2.12 dB | 49.6 / 49.8 / 50.0 % |
-| Limit case: RDS(on) maximum, less current (R and I), 25 °C | 76.5 % | 52.3 mW | −2.65 dB | 49.6 / 49.8 / 50.0 % |
-| Limit case, R only, 60 °C | 75.3 % | 63.0 mW | −3.46 dB | 49.0 / 49.2 / 49.4 % |
-| Limit case, R and I, 60 °C | 75.5 % | 72.1 mW | −4.05 dB | 49.1 / 49.3 / 49.5 % |
+| Limit case: RDS(on) maximum, less current (R and I), 25 °C | 76.5 % | 52.3 mW | −2.65 dB | 49.6 / 49.9 / 50.0 % |
+| Limit case, R only, 60 °C | 75.3 % | 63.0 mW | −3.46 dB | 49.0 / 49.3 / 49.4 % |
+| Limit case, R and I, 60 °C | 75.5 % | 72.0 mW | −4.04 dB | 49.1 / 49.3 / 49.5 % |
 
 - **Design point: 50.6 % at a 3.7 V cell, 50.4 % at 3.0 V**, with the 0.25 dB allowance for the output network. Break-even: drain efficiency × converter efficiency ≥ 66.0 %, which is 76.77 % drain efficiency at 86.0 % (`results/efficiency_budget.json`). With the output network's computed loss (0.270 dB): 50.2 / 50.4 / 50.6 %.
-- The output network design (`output_network_printed.py`) holds battery-to-RF ≥ 50 % (SYS-3) itself on each channel, through its own harmonic balance into the computed network: 51.90 / 50.81 / 52.28 % at 915 / 902 / 928 MHz, with drain efficiency 80.81 / 78.63 / 81.63 % (PRD 05 §4.3).
+- The output network design (`output_network_printed.py`) holds battery-to-RF ≥ 50 % (SYS-3) itself on each channel, through its own harmonic balance into the computed network: 51.91 / 50.82 / 52.28 % at 915 / 902 / 928 MHz, with drain efficiency 80.81 / 78.63 / 81.63 % (PRD 05 §4.3).
 - Hot, the firmware raises the driver to 40 mA, where its OP1dB is 16.21 dBm; the overhead is then 306 mW (`efficiency_budget.txt` section 3). The battery-to-RF efficiency of the hot cases with the driver at 40 mA is task 06-SIM-5.
 - Overhead against the driver's quiescent current: 235 / 253 / 271 / 306 / 363 mW at 20 / 25 / 30 / 40 / 56 mA (`efficiency_budget.txt` section 3).
 - The limit cases are not measured parts. They stack datasheet maxima and assume how such a part's transfer curve looks (PRD 05 §4.1).

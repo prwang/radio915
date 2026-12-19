@@ -1,7 +1,7 @@
 {
- "eta_d_break_even": 0.767700390536837,
+ "eta_d_break_even": 0.7676811531982017,
  "eta_vrm": 0.86,
- "drive_mw": 24.287325050489116,
- "overhead_mw": 249.63028107110205,
+ "drive_mw": 24.281832083939122,
+ "overhead_mw": 249.60491207640158,
  "loss_allowance_db": 0.25
 }

@@ -11,7 +11,7 @@
 |---|---|---|
 | `RP_04_IN` | From stage 03 `RP_03_RF`, 50 Ω | −1.5 dBm typical (PRD 03 §2.1) |
 | `RP_04_SAW_OUT` | SAW output pad = driver input | −3.5 dBm typical (−5.1 dBm at the mixer's maximum loss) |
-| `RP_04_OUT` | GRF2013 RF_OUT pin into the stage-05 input network (PRD 05 §4.1), |Γ| ≤ 0.10 against 50 Ω over 902–928 MHz | +13.96 / +13.93 / +14.29 dBm at 915 / 902 / 928 MHz at the design point (24.91 / 24.74 / 26.88 mW); 31.1–36.0 mW with the board at 60 °C and V_PA at 8.54 V (reported); set per unit, with a temperature term |
+| `RP_04_OUT` | GRF2013 RF_OUT pin into the stage-05 input network (PRD 05 §4.1), |Γ| ≤ 0.10 against 50 Ω over 902–928 MHz | +13.96 / +13.93 / +14.29 dBm at 915 / 902 / 928 MHz at the design point (24.90 / 24.73 / 26.88 mW); 31.1–36.0 mW with the board at 60 °C and V_PA at 8.54 V (reported); set per unit, with a temperature term |
 | Rails | +3.3 V RF through L_D, the printed shunt loop of the stage-05 input network | 24.1 mA at the design point; 40 mA hot; range 20–56 mA |
 | `PA_EN` | Enables U8 through its VENABLE pin (stage 06/07) | logic; below 0.2 V is off |
 | `DRV_TRIM` | MCU DAC (stage 07) → series resistor → U8 VENABLE: sets the quiescent current, and with it the gain and compression point of the driver and the output power of the transmitter | 20–56 mA |
@@ -64,7 +64,7 @@ What the chain costs the system (`results/efficiency_budget.txt`; driver at 24.1
 | Operating point of the final (+28.0 dBm) | Drive | Driver OP1dB margin | Battery-to-RF at a 3.0 / 3.7 / 4.2 V cell |
 |---|---|---|---|
 | Design point: typical curves, 8.64 V, board 25 °C | 24.3 mW | +0.68 dB | 50.4 / 50.6 / 50.8 % |
-| Board 60 °C | 29.4 mW | −0.15 dB | 50.0 / 50.2 / 50.4 % |
+| Board 60 °C | 29.4 mW | −0.14 dB | 50.0 / 50.2 / 50.4 % |
 | Board 60 °C, V_PA 8.54 V | 31.0 mW | −0.38 dB | 50.3 / 50.6 / 50.7 % |
 
 The hot rows show the margin at 24.1 mA; the firmware runs those cases at 40 mA, where the overhead is 306 mW (`efficiency_budget.txt` section 3) and the battery-to-RF figure is task 06-SIM-5. Overhead against the driver's current: 235 / 253 / 271 / 306 / 363 mW at 20 / 25 / 30 / 40 / 56 mA.

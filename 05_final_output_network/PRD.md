@@ -1,6 +1,6 @@
 # PRD 05 — Final stage: one EPC2038 (eGaN FET die), class F, on the regulated rail V_PA
 
-**Priority:** highest. The judged figure is the battery-to-RF efficiency, ≥ 50 % on each channel with every converter included (SYS-3). The design of this stage minimises the power drawn from the cell for +28.0 dBm and holds SYS-3 on each channel: 51.90 / 50.81 / 52.28 % at 915 / 902 / 928 MHz, with drain efficiency 80.81 / 78.63 / 81.63 % (`output_network_printed.py`, typical part, V_PA 8.64 V, board 25 °C).
+**Priority:** highest. The judged figure is the battery-to-RF efficiency, ≥ 50 % on each channel with every converter included (SYS-3). The design of this stage minimises the power drawn from the cell for +28.0 dBm and holds SYS-3 on each channel: 51.91 / 50.82 / 52.28 % at 915 / 902 / 928 MHz, with drain efficiency 80.81 / 78.63 / 81.63 % (`output_network_printed.py`, typical part, V_PA 8.64 V, board 25 °C).
 **Gain:** 14.4 dB at the design point and 13.3–15.1 dB over −20 to +60 °C and the V_PA window, computed from the datasheet's typical curves (§2.1, §4.1). The datasheet gives no minimum or maximum transfer curve, so the part-to-part spread of the gain is not known until samples are measured (05-MEAS-1).
 **Read first:** `00_system/PRD.md` (stackup, toolchain, adjoint method §5, provenance rule §4.1) and `src/CLAUDE.md` (binding rules for programs and documents).
 **Prototype programs** (in `src/prototypes/`, stored outputs in `src/prototypes/results/`): `epc2038_sizing.py` (operating point, parasitic bounds), `epc2038_iv.py` (device curves from `data/epc2038_datasheet_curves.json`), `drain_hb.py` (harmonic balance of the drain), `output_network_printed.py` (output network, driver current, layout and picture), `meander_inductor.py` (field solver for the printed loops), `output_network_tuning.py` (tuning ranges against the device bounds), `input_stage.py` (input network from the driver to the gate; `src/prototypes/INPUT_STAGE.md`), `final_stage_drive.py` (drive, gain, drain efficiency into an idealised network), `efficiency_budget.py`, `vrm_spec.py`. Every start value below comes from one of them unless marked otherwise.
@@ -23,10 +23,10 @@
 
 | Port / plane | Description | Impedance | Level |
 |---|---|---|---|
-| `RP_05_IN` | GRF2013 RF_OUT (stage 04) into the input network (§4.1) | \|Γ\| ≤ 0.10 against 50 Ω, 902–928 MHz | +13.96 / +13.93 / +14.29 dBm at 915 / 902 / 928 MHz at the design point (24.91 / 24.74 / 26.88 mW); 31.1–36.0 mW with the board at 60 °C and V_PA at 8.54 V |
-| `RP_05_GATE` | Gate bump pad of Q5 | ≈ 7.9 Ω − j19.6 Ω (§4.1) | ±1.447 / ±1.463 / ±1.497 V swing about the bias at 915 / 902 / 928 MHz; peak V_GS 3.78 / 3.80 / 3.83 V |
+| `RP_05_IN` | GRF2013 RF_OUT (stage 04) into the input network (§4.1) | \|Γ\| ≤ 0.10 against 50 Ω, 902–928 MHz | +13.96 / +13.93 / +14.29 dBm at 915 / 902 / 928 MHz at the design point (24.90 / 24.73 / 26.88 mW); 31.1–36.0 mW with the board at 60 °C and V_PA at 8.54 V |
+| `RP_05_GATE` | Gate bump pad of Q5 | ≈ 7.9 Ω − j19.6 Ω (§4.1) | ±1.446 / ±1.463 / ±1.497 V swing about the bias at 915 / 902 / 928 MHz; peak V_GS 3.78 / 3.80 / 3.83 V |
 | `RP_05_PAD` | Drain pad: junction of CH, the LF loop and T1 | — | — |
-| `RP_05_INTR` | Intrinsic drain: behind the die, bump and board inductance, across the output capacitance. **The load R_L is defined here** | R_L = 56.5 Ω; the network gives 60.5 + j4.8 Ω at 915 MHz | — |
+| `RP_05_INTR` | Intrinsic drain: behind the die, bump and board inductance, across the output capacitance. **The load R_L is defined here** | R_L = 56.5 Ω; the network gives 60.5 + j4.9 Ω at 915 MHz | — |
 | `RP_05_OUT` | 50 Ω microstrip (2.08 mm) at the antenna connector launch | 50 Ω | +28.0 dBm, set by the drive |
 | `V_PA` | Drain supply from the V_PA converter (stage 06) | — | 8.643 V from the TPS63070 in forced PWM (8.541–8.745 V with tolerance), 98–105 mA |
 | `VG_FINAL` | Gate bias from stage 06, set per unit by firmware (stage 07) | — | 2.33 V on the typical curve for 10 mA; 1.4–3.2 V over the threshold spread; ramped |
@@ -116,7 +116,7 @@ The GRF2013 output is matched straight to the gate by a merged high-pass L-secti
 | Gate bias feed | 470 Ω 0402 from `VG_FINAL` to the gate node, 100 pF + 10 nF at the bus | Takes 2.1 mW of the drive at the design point. 2.2 kΩ would take less, but a part at the gate-leakage maximum would then shift its own bias by up to 0.2 V | open question 5 |
 | Damping, if 05-STAB needs it | 100 Ω + 22 pF in series from the gate trace to ground | — | optional |
 
-Result at nominal values: |Γ| at the GRF2013 0.046 / 0.070 / 0.100 at 902 / 915 / 928 MHz (condition ≤ 0.10); match loss 0.151 / 0.146 / 0.142 dB (information; `drain_hb.py`'s drive figures assume 0.3 dB); drive margin against OP1dB +0.77 dB at 24.1 mA and +1.38 dB at 40 mA with the board at 60 °C and V_PA at 8.54 V; the GRF2013 stable with this load at 15–70 mA, 10 MHz–10 GHz (largest |Γ_in| 0.943). Both stages together 14.61 × 10.72 mm. The field trim of this network (`src/prototypes/data/input_stage_field_trim.json`) is zero.
+Result at nominal values: |Γ| at the GRF2013 0.046 / 0.070 / 0.100 at 902 / 915 / 928 MHz (condition ≤ 0.10); match loss 0.151 / 0.146 / 0.142 dB (information; `drain_hb.py`'s drive figures assume 0.3 dB); drive margin against OP1dB +0.77 dB at 24.1 mA and +1.38 dB at 40 mA with the board at 60 °C and V_PA at 8.54 V; the GRF2013 stable with this load at 15–70 mA, 10 MHz–10 GHz (largest |Γ_in| 0.943). Both stages together 14.65 × 10.73 mm. The field trim of this network (`src/prototypes/data/input_stage_field_trim.json`) is zero.
 
 **Drive and gain (`final_stage_drive.py`).** The program runs the harmonic balance of `drain_hb.py` (the one used for the output network) on the current surface of §2.1 into an idealised network: a sinusoidal gate voltage, R_L = 56.5 Ω at f0 and |Z(3f)| (the output network's value, read from `results/output_network_printed.json`) at 3f, all other harmonics up to 7f shorted, and self-heating through R_θJB = 91 K/W. The power the driver must deliver is the loss in R_G, the power passed on through the source inductance, the loss in the bias feed, and 0.3 dB for the match.
 
@@ -125,7 +125,7 @@ Typical curves, V_PA = 8.64 V, board at 25 °C, quiescent current 10 mA:
 | Gate swing | Peak V_GS | At the antenna | Drain efficiency | Drive at `RP_05_IN` | Gain |
 |---|---|---|---|---|---|
 | ±1.00 V | 3.33 V | +26.02 dBm | 63.1 % | 12.8 mW | 15.2 dB |
-| ±1.20 V | 3.53 V | +27.28 dBm | 72.5 % | 18.1 mW | 15.0 dB |
+| ±1.20 V | 3.53 V | +27.29 dBm | 72.5 % | 18.1 mW | 15.0 dB |
 | **±1.42 V** | **3.75 V** | **+28.00 dBm** | **77.9 %** | **24.3 mW (+13.85 dBm)** | **14.4 dB** |
 | ±1.60 V | 3.93 V | +28.30 dBm | 79.9 % | 29.7 mW | 13.8 dB |
 | ±1.80 V | 4.13 V | +28.50 dBm | 80.9 % | 36.0 mW | 13.2 dB |
@@ -144,10 +144,10 @@ What moves the gain at +28.0 dBm, and where each figure comes from:
 | Board at −20 °C | 15.1 dB | 20.7 mW | Extrapolated below 25 °C |
 | Source inductance 0.15 / 0.35 nH | 15.1 / 13.8 dB | 20.9 / 27.7 mW | Layout estimate 0.25 nH ±0.1 nH; not device data |
 | C_ISS at its maximum (×1.2) | 13.2 dB | 31.9 mW | Datasheet limit |
-| Quiescent current 2 / 30 mA | 13.1 / 15.6 dB | 32.5 / 18.4 mW | Design choice: drain efficiency 79.8 / 74.9 % |
+| Quiescent current 2 / 30 mA | 13.1 / 15.6 dB | 32.5 / 18.4 mW | Design choice: drain efficiency 79.9 / 74.9 % |
 | +28.7 dBm instead of +28.0 dBm | 12.1 dB | 48.6 mW | Design choice: more saturation |
 | **Limit case:** R_DS(on) maximum, same current (R only) / less current (R and I), 25 °C | 11.6 / 11.1 dB | 46.2 / 52.3 mW | Datasheet maxima, plus an assumption about the transfer curve of such a part. Not evidence that such parts exist |
-| Limit case, board at 60 °C | 10.3 / 9.7 dB | 63.0 / 72.1 mW | Same |
+| Limit case, board at 60 °C | 10.3 / 9.7 dB | 63.0 / 72.0 mW | Same |
 | Limit case, board at 60 °C and V_PA at 8.54 V | 9.8 / 9.2 dB | 70.7 / 80.5 mW | Same |
 
 For a part on the typical curves the gain is 13.3–15.1 dB over −20 to +60 °C and the V_PA window. The limit case stacks datasheet maxima and needs an assumption, because the datasheet says nothing about the transfer curve of a 3.3 Ω part; the two readings in the program (extra resistance only, or less current as well) differ by about 0.5 dB. Whether parts near those limits ship is not known. A compression sweep on a handful of samples settles it (05-MEAS-1).
@@ -172,14 +172,14 @@ Topology, from the drain pad to the 50 Ω line: CH to ground – LF to V_PA – 
 | Ref | Value | Part or printed dimension | What it does |
 |---|---|---|---|
 | CH | 2.7 pF | Murata GJM1555 C0G 0402 (live stock check open); tuning trace `lH` = 2.45 mm × 0.4 mm to two vias | Branch series-resonant at 2.32 f0: the low impedance at 2f at the drain. Above resonance the branch is inductive and, with LF and T1, sets the 3f impedance at the die |
-| LF | 4.59 nH | Loop 3.04 mm side, trace 0.724 mm; Q 226 smooth, 189 with the roughness factor 1.2; stray 0.76 pF | Drain feed from the bypassed V_PA island; shunt inductance of the match |
-| T1 | — | Trace `l1` = 6.50 mm × 0.300 mm from the drain pad centre to node A, folded into a hairpin of depth `d1` = 2.00 mm | Series element of the match. The fold sets the position of node A: at constant length, a deeper fold moves node A and everything beyond it by −2·d1 |
+| LF | 4.59 nH | Loop 3.04 mm side, trace 0.726 mm; Q 227 smooth, 189 with the roughness factor 1.2; stray 0.76 pF | Drain feed from the bypassed V_PA island; shunt inductance of the match |
+| T1 | — | Trace `l1` = 6.50 mm × 0.300 mm from the drain pad centre to node A, folded into a hairpin of depth `d1` = 1.98 mm | Series element of the match. The fold sets the position of node A: at constant length, a deeper fold moves node A and everything beyond it by −2·d1 |
 | C2 | 1.5 pF | Murata GJM1555 C0G 0402 (live stock check open); tuning trace `l2` = 0.30 mm | Branch series-resonant at 4.75 f0, at node A |
 | L2 | 6.00 nH | Loop 2.59 mm side, trace 0.200 mm; Q 117 / 97; stray 0.40 pF | Series element of the first low-pass section, node A to CB |
 | CB | 47 pF | GJM1555C1H470FB01D (±1 %), in series | DC block |
 | C3 | 2.7 pF | Murata GJM1555 C0G 0402 (live stock check open); tuning trace `l3` = 0.64 mm | Branch series-resonant at 3.22 f0: rejection at 3f, node B |
-| L3 | 6.50 nH | Loop 2.84 mm side, trace 0.209 mm; Q 121 / 101; stray 0.44 pF | Series element of the second low-pass section, node B to node C |
-| C4 | 2.2 pF | GJM1555C1H2R2WB01D (±0.05 pF); tuning trace `l4` = 3.55 mm | Branch series-resonant at 2.25 f0: second 2f trap, at node C before the 50 Ω line |
+| L3 | 6.50 nH | Loop 2.84 mm side, trace 0.210 mm; Q 121 / 101; stray 0.44 pF | Series element of the second low-pass section, node B to node C |
+| C4 | 2.2 pF | GJM1555C1H2R2WB01D (±0.05 pF); tuning trace `l4` = 3.53 mm | Branch series-resonant at 2.26 f0: second 2f trap, at node C before the 50 Ω line |
 
 Nine elements: five capacitors, three printed loops, one printed trace. Loop traces and gaps are 0.20 mm or more; the 6 mil process limit is a reserve.
 
@@ -187,29 +187,29 @@ Result at nominal values, loops as drawn and field-solved, roughness factor 1.2 
 
 | Channel | Drain efficiency | Drain DC | From the cell | Battery-to-RF | Gate swing | Peak V_GS | Drive | Loss | Reflection at the die | \|Z(2f)\| | \|Z(3f)\| |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 915 MHz | 80.81 % | 830.9 mW | 1215.8 mW | **51.90 %** | ±1.447 V | 3.78 V | 24.91 mW | 0.270 dB | 0.054 | 6.3 Ω | 203 Ω |
-| 902 MHz | 78.63 % | 853.2 mW | 1241.8 mW | **50.81 %** | ±1.463 V | 3.80 V | 24.74 mW | 0.266 dB | 0.083 | 7.2 Ω | 108 Ω |
-| 928 MHz | 81.63 % | 823.3 mW | 1207.0 mW | **52.28 %** | ±1.497 V | 3.83 V | 26.88 mW | 0.274 dB | 0.045 | 5.5 Ω | 708 Ω |
+| 915 MHz | 80.81 % | 830.8 mW | 1215.7 mW | **51.91 %** | ±1.446 V | 3.78 V | 24.90 mW | 0.270 dB | 0.054 | 6.4 Ω | 204 Ω |
+| 902 MHz | 78.63 % | 853.1 mW | 1241.6 mW | **50.82 %** | ±1.463 V | 3.80 V | 24.73 mW | 0.266 dB | 0.083 | 7.2 Ω | 108 Ω |
+| 928 MHz | 81.63 % | 823.3 mW | 1206.9 mW | **52.28 %** | ±1.497 V | 3.83 V | 26.88 mW | 0.274 dB | 0.045 | 5.5 Ω | 715 Ω |
 
-Mean from the cell 1221.5 mW (the objective); mean drain efficiency 80.36 %. Battery-to-RF is the condition; drain efficiency against the budget's break-even (76.77 %) is information: +4.04 / +1.86 / +4.86 points at 915 / 902 / 928 MHz. Z at `RP_05_INTR` at 915 MHz: 60.5 + j4.8 Ω.
+Mean from the cell 1221.4 mW (the objective); mean drain efficiency 80.36 %. Battery-to-RF is the condition; drain efficiency against the budget's break-even (76.77 %) is information: +4.05 / +1.86 / +4.86 points at 915 / 902 / 928 MHz. Z at `RP_05_INTR` at 915 MHz: 60.5 + j4.9 Ω.
 
-- Driver (GRF2013, stage 04) at 24.1 mA (80 mW from 3.3 V), OP1dB 14.53 dBm: drive 13.96 / 13.93 / 14.29 dBm at 915 / 902 / 928 MHz; compressed gain 17.86 / 17.87 / 17.79 dB for 17.46 / 17.43 / 17.79 dB needed. Information: drive against DRIVE_MAX_MW −0.070 / −0.028 / +0.090 dB; drive at 8.54 V and a 60 °C board 32.3 / 31.1 / 36.0 mW.
-- Loss by element at 915 MHz: L3 0.077, LF 0.058, L2 0.050, CB 0.019, CH 0.018, T1 0.016, C4 0.014, C3 0.009, C2 0.003 dB; band average 0.270 dB (information; the load sizing assumes 0.25 dB).
+- Driver (GRF2013, stage 04) at 24.1 mA (80 mW from 3.3 V), OP1dB 14.53 dBm: drive 13.96 / 13.93 / 14.29 dBm at 915 / 902 / 928 MHz; compressed gain 17.86 / 17.87 / 17.79 dB for 17.46 / 17.43 / 17.79 dB needed. Information: drive against DRIVE_MAX_MW −0.071 / −0.031 / +0.089 dB; drive at 8.54 V and a 60 °C board 32.3 / 31.1 / 36.0 mW.
+- Loss by element at 915 MHz: L3 0.076, LF 0.058, L2 0.050, CB 0.019, CH 0.018, T1 0.016, C4 0.014, C3 0.009, C2 0.003 dB; band average 0.270 dB (information; the load sizing assumes 0.25 dB).
 - Harmonics at the load against the mask (2f −40 dBc, 3f–6f −70 dBc, 7f −55 dBc), with the assumed harmonic currents (half-sine even harmonics, odd harmonics 0.1 I1, 3f voltage at the die limited to V1/3):
 
 | Stray capacitance of the loops | 2f | 3f | 4f | 5f | 6f | 7f |
 |---|---|---|---|---|---|---|
-| × 0.8 | −42.6 | −70.9 | −79.9 | −90.9 | −85.1 | −67.1 dBc |
-| As computed | −42.6 | −70.5 | −78.6 | −88.1 | −80.3 | −59.6 dBc |
-| × 1.2 | −42.6 | −70.1 | −77.3 | −85.1 | −75.0 | −55.0 dBc |
+| × 0.8 | −42.5 | −71.2 | −80.0 | −90.9 | −85.2 | −67.0 dBc |
+| As computed | −42.4 | −70.8 | −78.7 | −88.1 | −80.3 | −59.6 dBc |
+| × 1.2 | −42.4 | −70.4 | −77.3 | −85.1 | −75.0 | −55.0 dBc |
 
-  With the balance's own harmonic currents, at the load: 915 MHz −45.5, −79.0, −76.8, −95.2, −74.0, −69.1 dBc; 902 MHz −43.8, −70.0, −71.4, −96.2, −79.2, −73.2 dBc; 928 MHz −47.7, −74.6, −83.8, −90.5, −70.0, −63.8 dBc (2f to 7f). Active conditions at the optimum: 7f with the stray capacitance ×1.2; 3f from the balance at 902 MHz; 6f from the balance at 928 MHz; the driver's compressed gain at 928 MHz. 05-HB-1 replaces the assumed currents.
+  With the balance's own harmonic currents, at the load: 915 MHz −45.3, −79.0, −76.9, −95.2, −74.0, −69.0 dBc; 902 MHz −43.6, −70.0, −71.5, −96.3, −79.2, −73.2 dBc; 928 MHz −47.5, −75.0, −83.9, −90.6, −70.0, −63.8 dBc (2f to 7f). Active conditions at the optimum: 7f with the stray capacitance ×1.2; 3f from the balance at 902 MHz; 6f from the balance at 928 MHz; the driver's compressed gain at 928 MHz. 05-HB-1 replaces the assumed currents.
 - 3f, 4f, 5f and part of 6f fall in FCC restricted bands (47 CFR 15.205); 2f (1804–1856 MHz) and 7f do not.
 - **Gate rating, limit cases** (+28.0 dBm at the load, peak gate voltage against 6 V): every case is within the rating; the highest is 5.29 V (RDS(on) maximum, less current, 928 MHz, 8.54 V, 60 °C). The RDS(on)-maximum part at 8.54 V and 60 °C needs 68.6–105.7 mW of drive, above the GRF2013's measured range (62 mW at 56 mA, its highest measured OP1dB).
-- **Unit spread, reported and not a constraint.** 2000 samples, nothing re-tuned, 2.5 % to 97.5 %: reflection 0.03–0.08; \|Z(2f)\| 5.8–6.9 Ω; \|Z(3f)\| 143–317 Ω; loss 0.27–0.28 dB; 2f −44.0 to −41.3 dBc; 3f −71.8 to −64.2 dBc; 4f −80.2 to −77.2; 5f −93.6 to −85.0; 6f −81.5 to −79.2; 7f −60.6 to −58.7 dBc. These are model estimates, to be compared with the first boards.
-- **Capacitor inductance is the largest unknown.** The network program uses 0.45 nH from the pad edge to the far end of the body; this is our own estimate, not vendor data. With that figure 20 % low the untrimmed levels are 2f −40.3, 3f −65.1, 7f −62.7 dBc; 20 % high, 2f −45.0, 3f −60.6, 7f −56.9 dBc. The tuning traces are trimmed once on the first board for this (05-EM-1 measures the figure before that).
+- **Unit spread, reported and not a constraint.** 2000 samples, nothing re-tuned, 2.5 % to 97.5 %: reflection 0.03–0.08; \|Z(2f)\| 5.8–6.9 Ω; \|Z(3f)\| 144–319 Ω; loss 0.26–0.27 dB; 2f −43.8 to −41.1 dBc; 3f −71.9 to −64.4 dBc; 4f −80.3 to −77.2; 5f −93.6 to −85.0; 6f −81.5 to −79.2; 7f −60.6 to −58.6 dBc. These are model estimates, to be compared with the first boards.
+- **Capacitor inductance is the largest unknown.** The network program uses 0.45 nH from the pad edge to the far end of the body; this is our own estimate, not vendor data. With that figure 20 % low the untrimmed levels are 2f −40.2, 3f −65.1, 7f −62.7 dBc; 20 % high, 2f −44.8, 3f −60.8, 7f −56.9 dBc. The tuning traces are trimmed once on the first board for this (05-EM-1 measures the figure before that).
 
-How the values are found: 19 variables. Thirteen are printed dimensions and all are continuous (the five tuning-trace and T1 lengths, the T1 width, the depth of the T1 fold, and the inductance and trace width of each loop). One is the driver's quiescent current (20–56 mA, continuous, start 30 mA): its DC power is in the objective. Five are capacitors, fixed one at a time at standard values with everything else re-optimised. Gradients come from automatic differentiation; the optimiser is local from the start point written in the program. Each loop is then drawn and field-solved and the line model recalibrated on it, until the calibration moves by less than 2 % (two iterations, largest change 0.1 %; 6.7 s of optimiser time). The circuit model treats the T1 fold as electrically neutral: the coupling of its legs comes from the field calibration of the hairpin as drawn, and in the field step from the adjoint gradient. Objective and conditions: the goals at the top of this PRD; the objective is computed by the harmonic balance of `drain_hb.py` (the EPC2038 on its datasheet curves, harmonics 1 to 7, self-heating, gate swing solved for +28.0 dBm at the load on each channel) into the network's impedance at `RP_05_INTR` and its transfer to the load; the gradient is exact (implicit function theorem). The network loss, the 2f short and the 3f open count by what they cost in power from the cell, not through a proxy.
+How the values are found: 19 variables. Thirteen are printed dimensions and all are continuous (the five tuning-trace and T1 lengths, the T1 width, the depth of the T1 fold, and the inductance and trace width of each loop). One is the driver's quiescent current (20–56 mA, continuous, start 30 mA): its DC power is in the objective. Five are capacitors, fixed one at a time at standard values with everything else re-optimised. Gradients come from automatic differentiation; the optimiser is local from the start point written in the program. Each loop is then drawn and field-solved and the line model recalibrated on it, until the calibration moves by less than 2 % (two iterations, largest change 0.1 %; 7.2 s of optimiser time). The circuit model treats the T1 fold as electrically neutral: the coupling of its legs comes from the field calibration of the hairpin as drawn, and in the field step from the adjoint gradient. Objective and conditions: the goals at the top of this PRD; the objective is computed by the harmonic balance of `drain_hb.py` (the EPC2038 on its datasheet curves, harmonics 1 to 7, self-heating, gate swing solved for +28.0 dBm at the load on each channel) into the network's impedance at `RP_05_INTR` and its transfer to the load; the gradient is exact (implicit function theorem). The network loss, the 2f short and the 3f open count by what they cost in power from the cell, not through a proxy.
 
 ### 4.4 Model of the printed loops, and what the EM work replaces
 
@@ -229,39 +229,39 @@ Picture: `src/prototypes/results/stage05_layout.png`, drawn by `output_network_p
 | Q5 | Origin, rotated 45° counter-clockwise: G (−0.318, 0), D (+0.318, 0), S (0, ±0.318) |
 | Drain pad | 1.0 × 1.0, centred on x = 1.1 |
 | CH | Capacitor on the pad edge; tuning trace to a via land at its end |
-| LF | Rises on +y from the drain pad's top edge (x 0.85) to y 6.18, loop x −1.18 … 1.86; cold end on the V_PA island beside the die. The V_PA feed rises beside LF to its top, leaving the −x side of the die to the input network |
-| T1 | From x 1.6 on y = 0, down a hairpin to y −2.00 (legs at x 1.9 and 2.9), back to node A on the axis |
+| LF | Rises on +y from the drain pad's top edge (x 0.85) to y 6.18, loop x −1.18 … 1.86; cold end on the V_PA island beside the die; the island ends flush with LF's cold lead, 0.30 mm clear of the hot lead. The V_PA feed rises beside LF to its top, leaving the −x side of the die to the input network |
+| T1 | From x 1.6 on y = 0, down a hairpin to y −1.98 (legs at x 1.91 and 2.93, each 0.16 mm clear of the drain pad and of node A), back to node A on the axis |
 | C2 | At node A; via land at the end of its tuning trace |
-| L2 | Hangs on −y between node A and CB; loop x 3.45 … 6.05, down to y −3.59 |
-| CB, node B, C3 | CB in line on y = 0 after L2; C3 at node B |
-| L3 | Hangs on −y between node B and node C; loop x 6.65 … 9.49, down to y −3.84 |
+| L2 | Hangs on −y between node A and CB; loop x 3.49 … 6.09, down to y −3.59 |
+| CB, node B, C3 | CB in line on y = 0 after L2; C3 at node B, centred 0.75 mm from its left end: its body 0.21 mm from CB's |
+| L3 | Hangs on −y between node B and node C; loop x 6.69 … 9.53, down to y −3.84 |
 | C4, 50 Ω line | C4 at node C; the 2.08 mm line to the board edge |
-| Extent | 11.64 × 10.49 mm (inside 12 × 12 mm); with the input network 14.61 × 10.72 mm (inside 15 × 15 mm) |
+| Extent | 11.68 × 10.49 mm (inside 12 × 12 mm); with the input network 14.65 × 10.73 mm (inside 15 × 15 mm) |
 
 Drawing conventions, which the KiCad layout must keep: every capacitor sits with 0.3 mm of each end on copper; a tuning length (`lH`, `l2`, `l3`, `l4`) runs from the capacitor's far end to the centre of its two ground vias; the trace ends in a ground land that carries both vias. `l1` runs from the centre of the drain pad to node A along the folded T1. Each loop has both terminals on one straight side.
 
-Checks made by the program on every run: clearance of 6 mil between every pair of shapes that is not joined and between non-adjacent segments of each loop (29 shapes and the three loops segment by segment: no violation); outline inside 12 × 12 mm. The 10 nF and 22 µF V_PA capacitors of stage 06 sit on the feed, outside the drawn outline. The field trim of this network (`src/prototypes/data/stage05_field_trim.json`) is zero.
+Checks made by the program on every run (`output_network_printed.clearances`; `src/geometry/final_stage.check` repeats them over both stages with the bump lands and the continued feeds): clearance of 6 mil between every pair of shapes that is not joined and between non-adjacent segments of each loop; the rules that hold whatever the nets (`process_rules`): no copper slot or notch narrower than 6 mil, within one net or across nets (closing the copper by 0.0762 mm, dilation then erosion with mitred corners, adds no piece above 0.001 mm²), no neck or sliver narrower than 6 mil (the opening, erosion then dilation, removes no piece above 0.001 mm²; mitred offsets restore every corner of 90° or more exactly, and below 0.001 mm² remain only the wedges where a slanted edge meets a straight one, up to 0.0003 mm² in this drawing), and part bodies at least 0.20 mm apart whatever their nets (0402 bodies; the owner's figure, the assembler's minimum replaces it if larger); outline inside 12 × 12 mm. No violation. The 10 nF and 22 µF V_PA capacitors of stage 06 sit on the feed, outside the drawn outline. The field trim of this network (`src/prototypes/data/stage05_field_trim.json`) is zero.
 
 ### 4.6 Tuning ranges: what the missing device data costs (`output_network_tuning.py`)
 
-The five trace lengths (`lH`, `l1`, `l2`, `l3`, `l4`) are the tunable elements. Tuning bounds [mm]: CH trace −2.15 … +2.00, T1 −2.70 … +2.00, C2 trace 0 … +2.00, C3 trace −0.34 … +2.00, C4 trace −3.25 … +2.00 (a tuning trace not shorter than 0.3 mm and at most 2.0 mm longer than designed; T1 at least as long as its least fold depth allows). The program's tuning conditions: reflection ≤ 0.10, \|Z(2f)\| ≤ 5.6 Ω, \|Z(3f)\| ≥ 169 Ω, every harmonic within 3 dB of its limit. Where the lengths alone cannot restore them, one capacitor changes to another value in the same footprint and the lengths are tuned again.
+The five trace lengths (`lH`, `l1`, `l2`, `l3`, `l4`) are the tunable elements. Tuning bounds [mm]: CH trace −2.15 … +2.00, T1 −2.66 … +2.00, C2 trace 0 … +2.00, C3 trace −0.34 … +2.00, C4 trace −3.23 … +2.00 (a tuning trace not shorter than 0.3 mm and at most 2.0 mm longer than designed; T1 at least as long as its least fold depth allows). The program's tuning conditions: reflection ≤ 0.10, \|Z(2f)\| ≤ 5.6 Ω, \|Z(3f)\| ≥ 169 Ω, every harmonic within 3 dB of its limit. Where the lengths alone cannot restore them, one capacitor changes to another value in the same footprint and the lengths are tuned again.
 
 | Device data | As built: reflection at f0 | \|Z(2f)\| | \|Z(3f)\| | Harmonic furthest above its limit | Tuning that restores the conditions |
 |---|---|---|---|---|---|
-| Design values (3.84 pF, 0.15 nH) | 0.05 (0.01 dB) | 6.3 Ω | 203 Ω | 3f −70.5 dBc (−0.5 dB) | CH trace +0.13 mm, C2 trace +0.01 mm, C3 trace +0.01 mm |
-| Die inductance 0 nH | 0.05 (0.01 dB) | 7.2 Ω | 48 Ω | 2f −42.8 dBc (−2.8 dB) | CH trace +0.50 mm, T1 +0.15 mm, C2 trace +0.31 mm, C3 trace +0.02 mm |
+| Design values (3.84 pF, 0.15 nH) | 0.05 (0.01 dB) | 6.4 Ω | 204 Ω | 3f −70.8 dBc (−0.8 dB) | CH trace +0.14 mm, C2 trace +0.01 mm, C3 trace +0.01 mm |
+| Die inductance 0 nH | 0.05 (0.01 dB) | 7.2 Ω | 48 Ω | 2f −42.7 dBc (−2.7 dB) | CH trace +0.50 mm, T1 +0.15 mm, C2 trace +0.30 mm, C3 trace +0.02 mm |
 | Die inductance 0.3 nH | 0.07 (0.02 dB) | 5.4 Ω | 158 Ω | 3f −68.3 dBc (+1.7 dB) | CH trace −0.03 mm, T1 −0.01 mm |
-| Output capacitance +10 % (4.22 pF) | 0.05 (0.01 dB) | 6.2 Ω | 436 Ω | 3f −67.0 dBc (+3.0 dB) | CH trace +0.11 mm, C2 trace +0.01 mm, C3 trace +0.01 mm |
-| Output capacitance −10 % (3.46 pF) | 0.11 (0.05 dB) | 6.5 Ω | 87 Ω | 2f −42.1 dBc (−2.1 dB) | CH trace +0.29 mm, T1 −0.01 mm, C2 trace +0.13 mm, C3 trace −0.01 mm, C4 trace −0.04 mm |
-| Output capacitance at the upper bound (4.98 pF) | 0.16 (0.11 dB) | 5.9 Ω | 67 Ω | 3f −73.0 dBc (−3.0 dB) | CH 2.7 → 2.2 pF, then CH trace +1.18 mm, T1 −1.65 mm, C3 trace +0.05 mm, C4 trace −0.30 mm |
-| Output capacitance at the lower bound (2.70 pF) | 0.23 (0.23 dB) | 6.9 Ω | 41 Ω | 2f −40.7 dBc (−0.7 dB) | C2 1.5 → 2.7 pF, then CH trace +0.67 mm, C2 trace +0.08 mm, C3 trace −0.12 mm, C4 trace +0.11 mm |
-| 4.98 pF with 0.3 nH | 0.17 (0.13 dB) | 5.0 Ω | 39 Ω | 2f −42.8 dBc (−2.8 dB) | CH 2.7 → 2.2 pF, then CH trace +0.89 mm, T1 −2.41 mm, C3 trace +1.10 mm, C4 trace −1.98 mm |
-| 2.70 pF with 0 nH | 0.23 (0.23 dB) | 7.9 Ω | 25 Ω | 4f −67.9 dBc (+2.1 dB) | C2 1.5 → 2.4 pF, then CH trace +1.30 mm, T1 +0.20 mm, C2 trace +0.32 mm, C3 trace −0.21 mm, C4 trace +0.07 mm |
+| Output capacitance +10 % (4.22 pF) | 0.05 (0.01 dB) | 6.2 Ω | 432 Ω | 3f −67.0 dBc (+3.0 dB) | CH trace +0.11 mm, C2 trace +0.01 mm, C3 trace +0.01 mm |
+| Output capacitance −10 % (3.46 pF) | 0.11 (0.05 dB) | 6.5 Ω | 88 Ω | 2f −41.9 dBc (−1.9 dB) | CH trace +0.29 mm, T1 −0.02 mm, C2 trace +0.13 mm, C3 trace −0.01 mm, C4 trace −0.05 mm |
+| Output capacitance at the upper bound (4.98 pF) | 0.16 (0.11 dB) | 5.9 Ω | 67 Ω | 3f −73.1 dBc (−3.1 dB) | CH 2.7 → 2.2 pF, then CH trace +1.18 mm, T1 −1.67 mm, C3 trace +0.05 mm, C4 trace −0.28 mm |
+| Output capacitance at the lower bound (2.70 pF) | 0.23 (0.23 dB) | 6.9 Ω | 41 Ω | 2f −40.6 dBc (−0.6 dB) | C2 1.5 → 2.7 pF, then CH trace +0.68 mm, T1 −0.01 mm, C2 trace +0.08 mm, C3 trace −0.14 mm, C4 trace +0.12 mm |
+| 4.98 pF with 0.3 nH | 0.17 (0.13 dB) | 5.1 Ω | 39 Ω | 2f −42.7 dBc (−2.7 dB) | CH 2.7 → 2.2 pF, then CH trace +0.90 mm, T1 −2.42 mm, C3 trace +1.10 mm, C4 trace −1.96 mm |
+| 2.70 pF with 0 nH | 0.23 (0.23 dB) | 7.9 Ω | 25 Ω | 4f −68.0 dBc (+2.0 dB) | C2 1.5 → 2.4 pF, then CH trace +1.30 mm, T1 +0.18 mm, C2 trace +0.33 mm, C3 trace −0.21 mm, C4 trace +0.09 mm |
 
 Reading:
 
 1. **The fundamental match does not need device data.** Over the whole range the mismatch at f0 is at most 0.23 dB.
-2. **The 3f open is the sensitive item.** It is a resonance of the output capacitance with the network, so it moves with that capacitance and with the die inductance: untuned, \|Z(3f)\| falls from 203 Ω to 48 Ω at 0 nH and to 87 Ω for −10 % of capacitance.
+2. **The 3f open is the sensitive item.** It is a resonance of the output capacitance with the network, so it moves with that capacitance and with the die inductance: untuned, \|Z(3f)\| falls from 204 Ω to 48 Ω at 0 nH and to 88 Ω for −10 % of capacitance.
 3. **The lengths alone restore the conditions for an output capacitance of 2.95–4.75 pF (−23 % to +23.7 %) and a die inductance of 0–0.30 nH.**
 4. **Beyond that range one capacitor changes in the same footprint:** CH from 2.7 pF to 2.2 pF (GJM1555C1H2R2WB01D, the C4 part) at the upper bound of the capacitance, also with 0.3 nH; C2 from 1.5 pF to 2.7 pF (the CH and C3 value) at the lower bound, or to 2.4 pF (GJM1555C1H2R4WB01D) at the lower bound with 0 nH.
 5. What this needs from the device is a capacitance figure to about ±20 %, not an S-parameter set: the datasheet's typical C_OSS curve gives 3.81–3.86 pF over the swing (§2.1), and one cold measurement on our own board (05-CV-1) gives the value of the parts in hand. The confirmation board carries selectable via positions on the four tuning traces and a movable C2 footprint for T1.
@@ -297,11 +297,11 @@ These are device-bound corners. Under the nominal-mask rule they are reported, a
 
 | ID | Criterion | Target |
 |---|---|---|
-| 05-1 | Battery-to-RF efficiency at +28.0 dBm in 05-COSIM, 902 / 915 / 928 MHz, typical part, V_PA 8.64 V, board 25 °C (SYS-3; the judged figure) | ≥ 50 % on each channel (network design: 50.81 / 51.90 / 52.28 %); drain efficiency reported (78.63 / 80.81 / 81.63 %; break-even 76.77 %, information) |
+| 05-1 | Battery-to-RF efficiency at +28.0 dBm in 05-COSIM, 902 / 915 / 928 MHz, typical part, V_PA 8.64 V, board 25 °C (SYS-3; the judged figure) | ≥ 50 % on each channel (network design: 50.82 / 51.91 / 52.28 %); drain efficiency reported (78.63 / 80.81 / 81.63 %; break-even 76.77 %, information) |
 | 05-2 | Output at `RP_05_OUT`, typical curves, V_PA = 8.54 V, board 60 °C, driver at 40 mA | ≥ +28.0 dBm (drive needed 31.1–36.0 mW; driver OP1dB 16.21 dBm at 40 mA) |
 | 05-3 | Output and peak I_D at V_PA = 8.75 V, typical curves, board −20 °C, driver at 40 mA (its hot setting) | Peak I_D ≤ 0.5 A (rating); the output figure and its limit: task 06-SIM-4 (open) |
 | 05-4 | Reflection at `RP_05_INTR` against R_L = 56.5 Ω, 902–928 MHz | Information, not pass or fail: a proxy for the power from the cell, which the objective counts directly (network design: 0.083 / 0.054 / 0.045) |
-| 05-5 | \|Z\| at `RP_05_INTR`, 2f / 3f | Information, not pass or fail: proxies for the drain efficiency, which battery-to-RF counts directly (network design at 915 MHz: 6.3 Ω / 203 Ω) |
+| 05-5 | \|Z\| at `RP_05_INTR`, 2f / 3f | Information, not pass or fail: proxies for the drain efficiency, which battery-to-RF counts directly (network design at 915 MHz: 6.4 Ω / 204 Ω) |
 | 05-6 | Network loss (delivered/available), band average, roughness 1.2 | Information (0.270 dB computed; the load sizing assumes 0.25 dB) |
 | 05-7 | Harmonics at `RP_05_OUT` in 05-COSIM, nominal values, with the loops' stray capacitance ×0.8 / 1.0 / 1.2 | 2f ≤ −40 dBc; 3f–6f ≤ −70 dBc; 7f ≤ −55 dBc (open question 6) |
 | 05-8 | Peak I_D; peak V_DS; peak V_GS at the design point; peak V_GS of the RDS(on)-maximum part at 8.54 V and 60 °C; junction rise above the board | ≤ 450 mA; ≤ 20 V; ≤ 5 V; ≤ 6 V (computed 5.29 V); ≤ 40 K |
@@ -316,7 +316,7 @@ These are device-bound corners. Under the nominal-mask rule they are reported, a
 | 05-17 | Couplings L2–L3, LF–T1, LF–L2 from the 3D model | Reported; final tuning lengths inside the §4.6 bounds |
 | 05-18 | Tuning range | The §4.6 conditions are restored for C_OUT 2.95–4.75 pF and die inductance 0–0.30 nH with the five lengths alone, and over 2.70–4.98 pF with one capacitor change in the same footprint |
 | 05-19 | No closed models | Every model file in `src/circuit/models/` is plain text built from datasheet or own measured data |
-| 05-20 | Clearance | ≥ 6 mil everywhere; loop traces and gaps ≥ 0.20 mm |
+| 05-20 | Clearance | ≥ 6 mil everywhere, within one net as across nets: no copper gap, slot, notch, neck or sliver under 6 mil; loop traces and gaps ≥ 0.20 mm; part bodies ≥ 0.20 mm apart |
 
 ## 7. Bench follow-up (outside the agent's scope; the agent prepares it)
 
