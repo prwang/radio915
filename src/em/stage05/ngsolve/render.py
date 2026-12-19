@@ -45,7 +45,7 @@ off = {"CH": (0.3, 0), "C2": (0.3, 0), "C3": (0.3, 0), "C4": (-1.15, 0), "CB": (
 for n, t in lab.items():
     c = lay["ports"][n][0][0].centroid
     ax.text(c.x + off[n][0], c.y + off[n][1], t, color=CAPC, fontsize=8.5, va="center", zorder=9)
-for t, x, y in (("gate", -3.1, 0.25), ("V_PA", -2.5, 2.45), ("LF", 0.4, 3.75), ("T1", 3.0, 0.25), ("L2", 6.1, -1.9), ("L3", 9.1, -2.4), ("50 Ω", 11.6, -0.1)):
+for t, x, y in (("gate", -3.1, 0.25), ("V_PA", -2.6, 5.6), ("LF", 0.4, 3.75), ("T1", 3.0, 0.25), ("L2", 6.1, -1.9), ("L3", 9.1, -2.4), ("50 Ω", 11.6, -0.1)):
     ax.text(x, y, t, fontsize=10, zorder=9)
 ax.set_xlim(-3.7, xe + 3.6); ax.set_ylim(-5.6, 6.6); ax.set_ylabel("y (mm)"); ax.set_title("Stage 05 EM model, top view. Blue: capacitor sites (internal ports). Ground plane solid on layer 2.", fontsize=11)
 for nm, (x, y) in {"G": (-g.B, 0), "D": (g.B, 0), "S": (0, g.B), "S ": (0, -g.B)}.items():

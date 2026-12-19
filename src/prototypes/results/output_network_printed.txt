@@ -1,13 +1,13 @@
 EPC2038 class F output network, all inductors printed. R_L = 48.0 ohm, C_OUT = 3.84 pF. 17 variables: 12 printed dimensions (continuous), 5 capacitors (standard values).
 Objective: power from the cell for +28.0 dBm at the load, typical part at the design point, mean of the 902, 915 and 928 MHz channels (drain_hb.py).
 Start point (the stored design of commit 41aaf20): CH 3, lH 2.32732, l1 5.40417, C2 1.8, l2 0.429405, C3 2.4, l3 0.93798, CB 47, LF 4.03488, L2 5.43204, L3 5.93547, C4 1.8, l4 5.13231, wF 0.563727, w2 0.2, w3 0.206038, w1 0.300874
-Loops field-solved and models compiled in 9.2 s (automatic differentiation: exact gradient of the power from the cell through the harmonic balance, exact Jacobian of 55 conditions).
+Loops field-solved and models compiled in 9.0 s (automatic differentiation: exact gradient of the power from the cell through the harmonic balance, exact Jacobian of 55 conditions).
 Drive limit (typical part, 8.28 V, 25 C; 915, 902, 928 MHz): 25.31, 24.90, 26.34 mW. Drain efficiency floor 73.73 % on every channel (efficiency_budget.py).
 Optimiser budget for the whole run: 45 s.
 
 Iteration 1: calibration of the loops (kL, kR, kC, lead length mm): LF 0.742 0.843 1.000 2.200; L2 0.728 0.936 1.000 2.250; L3 0.742 0.939 1.000 2.253
   continuous optimum (1.0 dB of harmonic margin): 1233.0 mW from the cell
-  E24 stage: 2.7 s, 8 optimiser calls
+  E24 stage: 2.6 s, 8 optimiser calls
   optimiser time this iteration 3.2 s; used so far 3.2 s of 45 s in 9 calls; 1229.7 mW from the cell
   LF drawn and solved: trace 0.563 mm, loop side 2.39 mm, L 4.03 nH, R 0.116 ohm, Q 200 smooth / 167 rough, stray 0.55 pF
   L2 drawn and solved: trace 0.200 mm, loop side 2.36 mm, L 5.42 nH, R 0.272 ohm, Q 115 smooth / 96 rough, stray 0.37 pF

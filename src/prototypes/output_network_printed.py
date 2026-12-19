@@ -32,6 +32,9 @@ Model (JAX, double precision; gradients and Jacobians by automatic differentiati
                equals the field solution at the calibration point and follows the line formulas around it.
                There is no capacitor across any inductor: no trap, the rejection comes from the ladder and the branches.
   outline      the width and height of the stage as functions of the same variables (the placement rules of build()).
+Layout (build): the chain on the +x axis from the drain, LF above it with the V_PA island at its foot; the V_PA feed rises beside LF to its top
+(vpa_feed), so that the -x side of the die is left to the input stage (input_stage.py). ports() gives the port sheets, the via centres and the
+board edge of the 50 ohm line (+x) for a field model.
 Objective: the power drawn from the cell for +28.0 dBm at the load (P_ANT_MIN of epc2038_sizing.py), typical part at the design point (V_PA 8.28 V,
 board 25 C, quiescent current 10 mA), averaged over the 902, 915 and 928 MHz channels: the drain's DC power over the VRM efficiency plus the
 driver for the drive needed and the rest of the transmitter (efficiency_budget.py). It comes from the harmonic balance of drain_hb.py (the EPC2038
@@ -45,8 +48,7 @@ Guard rails, the acceptance values of PRD 05: reflection at the die against R_L 
 |Z(3f)| >= 3 R_L at 915 MHz (05-5). One guard rail is tighter, because the efficiency optimum needs it: the load was sized so that the RDS(on)-
 maximum part reaches +28.0 dBm at the lowest V_PA (epc2038_sizing.py), and the typical part's optimum spends that headroom on a higher load
 resistance; so for the RDS(on)-maximum part of drain_hb.CORNERS (the "R and I" reading, which needs the larger gate swing of the two) at the
-lowest V_PA and a 60 C board, on each channel, the peak gate voltage for +28.0 dBm stays inside the datasheet's 6 V rating. Two more, set by the
-owner: the drive the final needs at the design point stays at or below DRIVE_MAX_MW (25.31, 24.90, 26.34 mW) on each channel (the driver has little margin
+lowest V_PA and a 60 C board, on each channel, the peak gate voltage for +28.0 dBm stays inside the datasheet's 6 V rating. Two more: the drive the final needs at the design point stays at or below DRIVE_MAX_MW (25.31, 24.90, 26.34 mW) on each channel (the driver has little margin
 against its compression point); and the drain efficiency at the design point is at least the break-even of the efficiency budget on each channel
 (results/efficiency_budget.json). The run reports which conditions are active at the optimum.
 
@@ -571,6 +573,19 @@ def t1_path(l1, w1, xa):
     return [(1.6, 0.0), (x1, 0.0), (x1, -h), (x2, -h), (x2, 0.0), (xa - 0.4, 0.0)]
 
 
+VPA_W, VPA_CLEAR = 0.30, 0.43                                     # V_PA feed width; clear gap from the LF loop's left side to its riser
+
+
+def vpa_feed(p_lf, wf, side):
+    """V_PA feed: from the island left at y 2.0 ... 2.3, then up beside the LF loop to the top of the square loop of the network design (side
+    'side'), where it leaves the stage upward; a field trim of the loop height does not move it. The riser keeps VPA_CLEAR from the loop's
+    left side: outside the 0.4 mm band beside the loop that the loop-height field of src/em/stage05/ngsolve/lengths.py moves. The left of
+    the stage is left free for the input stage (input_stage.py)."""
+    xl, top = min(px for px, py in p_lf) - wf / 2, 2.55 + 0.225 + wf + side
+    xv = xl - VPA_CLEAR - VPA_W
+    return unary_union([box(xv, 2.0, -0.7, 2.3), box(xv, 2.0, xv + VPA_W, top)])
+
+
 def build(x, geo, xa=None):
     """Copper and component outlines of the stage for the values x and the loops geo = {name: (width a, folded, height b)}; xa: node A, by default
     that of the design length of T1 in x."""
@@ -599,7 +614,7 @@ def build(x, geo, xa=None):
          "drain pad": box(0.6, -0.5, 1.6, 0.5), "T1": unary_union(seg_boxes(p_t1, w1)), "node A": box(xa - 0.4, -0.6, xa + 0.5, 0.6),
          "CB capacitor": box(cb_x, -0.25, cb_x + CAP, 0.25), "node B": box(xb, -0.6, xb + 1.2, 0.6), "node C": box(xc, -0.6, x50, 0.6),
          "50 ohm line": box(x50, -1.04, x50 + 2.0, 1.04),
-         "V_PA island": box(-0.7, 1.75, 0.43, 2.55), "V_PA bypass capacitor": box(-0.45, 1.2, 0.05, 2.2), "V_PA feed": box(-2.6, 2.0, -0.7, 2.3),
+         "V_PA island": box(-0.7, 1.75, 0.43, 2.55), "V_PA bypass capacitor": box(-0.45, 1.2, 0.05, 2.2), "V_PA feed": vpa_feed(p_lf, WIDTH["LF"], geo["LF"][0]),
          "LF": unary_union(seg_boxes(p_lf, WIDTH["LF"])), "L2": unary_union(seg_boxes(p_l2, WIDTH["L2"])), "L3": unary_union(seg_boxes(p_l3, WIDTH["L3"]))}
     for nm, xn, yn, ln, sgn in (("CH", CH_X, -0.5, v["lH_mm"], -1), ("C2", xa, 0.6, v["l2_mm"], 1), ("C3", xb + 0.6, 0.6, v["l3_mm"], 1), ("C4", xc + 0.5, 0.6, v["l4_mm"], 1)):
         s[f"{nm} trace"], s[f"{nm} ground land"], s[f"{nm} capacitor"] = sh(xn, yn, ln, sgn)
@@ -621,6 +636,36 @@ def drawn(values, side, folded, change=None):
 def stage_box(s):
     cu = unary_union([g for n, g in s.items() if n not in ("gate trace", "V_PA feed", "50 ohm line")] + [box(s["node C"].bounds[2], -1.04, s["node C"].bounds[2] + 0.3, 1.04)])
     return cu.bounds
+
+
+def ports(s, paths, bump_pad, via_offset):
+    """Port sheets of the field model, read from the shapes and paths of build(): name -> list of (polygon, unit vector from - to +; in the board
+    plane (x, y), except P2, which stands vertical on the board edge, (0, 0, 1)); the centres of the
+    ground vias; the board edge on which the 50 ohm line ends. bump_pad: side of the square land under each bump, via_offset: each via from the
+    centre of its ground land [mm] (both from src/params/stage05.yaml).
+      P1  drain bump to the two source bumps, one sheet along each die edge, driven in parallel
+      P2  end of the 50 ohm line on the board edge
+      CH C2 C3 C4  gap between the tuning trace and its node (the trace runs straight up or down from the node); CB the gap of the DC block;
+      CBY  gap of the V_PA bypass capacitor between the +y source pad and the V_PA island."""
+    r, q, out = bump_pad / math.sqrt(2), 1 / math.sqrt(2), {}
+    out["P1"] = [(Polygon([(B - r, 0), (B, sy * r), (r, sy * B), (0, sy * (B - r))]), (q, -sy * q)) for sy in (1, -1)]
+    l50 = s["50 ohm line"].bounds
+    out["P2"] = [(box(l50[2], l50[1], l50[2], l50[3]), (0.0, 0.0, 1.0))]            # a vertical sheet in the plane x = l50[2], ground plane (-) up to the line (+): +z
+    for nm, node in (("CH", "drain pad"), ("C2", "node A"), ("C3", "node B"), ("C4", "node C")):
+        tr, nd = s[f"{nm} trace"].bounds, s[node].bounds
+        up = tr[1] > nd[3] - 1e-9
+        y0, y1 = (nd[3], tr[1]) if up else (tr[3], nd[1])
+        out[nm] = [(box(tr[0], y0, tr[2], y1), (0.0, -1.0 if up else 1.0))]
+    l2, nb, w2 = s["L2"], s["node B"].bounds, paths["L2"][1]
+    xr = l2.intersection(box(-9, -0.01, 99, 0.01)).bounds[2]
+    out["CB"] = [(box(xr, -w2 / 2, nb[0], w2 / 2), (-1.0, 0.0))]                   # as wide as the exit trace of L2 under CB
+    isl, src, cap = s["V_PA island"].bounds, s["source pad +y"].bounds, s["V_PA bypass capacitor"].bounds
+    out["CBY"] = [(box(cap[0], src[3], cap[2], isl[1]), (0.0, 1.0))]
+    vias = [(vx, vy) for vy in (VIA_Y, -VIA_Y, -VIA_Y2) for vx in (-0.45, 0.05)]
+    for nm in ("CH", "C2", "C3", "C4"):
+        c = s[f"{nm} ground land"].centroid
+        vias += [(c.x - via_offset, c.y), (c.x + via_offset, c.y)]
+    return out, vias, "+x"
 
 
 def clearances(s, touch, paths):
@@ -683,7 +728,8 @@ def draw(s, paths, bad, x, sol, fname):
         bt = s[f"{nm} trace"].bounds
         T(bt[2] + 0.1, (bt[1] + bt[3]) / 2, f"{nm} {v[nm + '_pF']:g} pF\n{v['l' + {'CH': 'H', 'C2': '2', 'C3': '3', 'C4': '4'}[nm] + '_mm']:.2f} mm", va="center")
     T(s["CB capacitor"].bounds[0], 0.35, f"CB {v['CB_pF']:g} pF", va="bottom")
-    T(-3.3, 0.3, "gate", va="bottom"); T(-2.6, 2.4, "V_PA", va="bottom")
+    vb = s["V_PA feed"].bounds
+    T(-3.3, 0.3, "gate", va="bottom"); T(vb[0] - 0.1, vb[3], "V_PA", va="top", ha="right")
     T((1.6 + s["T1"].bounds[2]) / 2, 0.35, f"T1 {v['l1_mm']:.2f} mm, hairpin", ha="center", va="bottom")
     bx = stage_box(s)
     ax.add_patch(Rectangle((bx[0], bx[1]), bx[2] - bx[0], bx[3] - bx[1], fc="none", ec="#2a7", ls=":", lw=1.2))
