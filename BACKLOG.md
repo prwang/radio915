@@ -139,26 +139,22 @@ result, what is left) in the same commit as its work, and deletes it when the ta
    binds at −0.002 mm (L_D / +3.3 V island to the stage-05 V_PA feed), then −0.013 (R_BIAS lands to the −y source pad), −0.031 (C_BLK body to the
    die body, 0.20 mm rule); clearing all three buys 0.03 mm (about 0.02 nH of the 0.31 nH). A scratch step with the gate trace free to −0.25 mm
    takes −0.146 mm and saves 0.44 mW of 1215 mW, every judged row met either way: the clearance bound does not limit the step, so the layout
-   stays and the d80f09a1 field stays usable. (3) Done: stored design back to d80f09a1 (56 / 68 pF), step re-planned and stored (item 3: geometry
-   afbff976). Z_in at RF_OUT, design case (passive + feedback = Z_in): 915 MHz field 31.6 − j20.6 + (−4.9 + j4.9) = 26.7 − j15.7 Ω (|Γ| 0.359) →
-   step 55.2 + j13.3 + (−6.1 − j14.5) = 49.1 − j1.2 Ω (0.015); 902 MHz 29.4 − j16.3 → 51.9 + j6.6 Ω (0.067); 928 MHz 24.4 − j14.9 → 44.7 − j6.6 Ω
-   (0.089). Carried at 915 MHz (each unknown alone, passive / feedback): L_D height −1.08 mm +11.6 + j6.3 / −4.0 − j2.5 Ω, C_BYP 68→36 pF
-   +8.8 + j5.2 / −3.7 − j2.8, C_BLK 56→39 pF +8.3 − j2.8 / −2.3 + j0.1, the output network's unknowns below 1 Ω each, and together beyond the sum
-   −5.0 + j25.2 / +9.5 − j13.5 (the match is resonant). The 0.51 nH of the ground return at RF_OUT (diagnosis 3) has no unknown: the step
-   compensates it with L_D and the capacitors. Match loss (information) 0.90 / 0.94 / 0.87 dB. (4) Blocked by J1 (below): no solve started;
-   pictures at the step: `results/lengths_step.png`, `results/final_stage_em_3d.png`. J1 inside 15 × 15 mm does not fit at the step: both stages
-   are 14.96 × 11.91 mm (x from −4.51 to 10.45, the outline counts node C + 0.3 mm; the 50 Ω line beyond it is outside both outlines today).
-   J1 (pads x −2.05 … +1.10, y ±2.0 mm about its origin) with its centre pad at node C's end makes both stages about 16.8 mm wide; at the end of a
-   trace of length l, 17.8 + l mm. Below L3 (centre pad up, both stages 13.98 mm high) its feed has 0.35 mm between L3 and the outline edge for
-   about 3.3 mm (about 2.5 nH in series), and J1's upper ground pad blocks that side; the empty region above the output network (x 2.4–8.8,
-   y 2.4–7.0) holds J1 without growth, but its feed would cross the C4 stub. These are estimates, not yet a drawn layout check. Asked the owner
-   which placement (coordinator, 19 December 2026). Left: that
-   decision, J1 in `final_stage.py` (pads, ground vias, same-plane port P2, laminate past J1, field.motion's +x ramps), its picture, the solves
-   (≤ 3), `input_stage.py` with the calibrated gate model (it redesigns the copper the field holds: waits for the field-step design), and with it the
-   figures it produces: INPUT_STAGE.md's drive table, PRD 07's hot margin +1.38 dB, `results/input_stage.json` / `.txt` (PRD 04 / 05 / 06 drive
-   tables and `efficiency_budget.py` are rerun with 0.164 nH), `test_step.py` over 45 s at the stored step (24 s at d80f09a1; at the step its first try fails the layout check and the SLSQP after the
-   ranges are drawn in does not end inside the limit, cause not found). Control of the item-4 scratch run: with L_S 0.25 nH the same copy gives the
-   committed FAIL (928 MHz −0.16 dB).
+   stays and the d80f09a1 field stays usable. (3) Done: stored design back to d80f09a1 (56 / 68 pF), step re-planned with the owner's
+   capacitors (C3 2.2, C4 1.8; CB, C_BLK, C_BYP all 47 pF by the rounding): predicted |Γ| 0.044 / 0.057 / 0.097, battery-to-RF 52.2 / 51.5 /
+   52.1 %, 2f −40.3, 3f −70.4, 7f −55.3 dBc, drive margin +1.63 / +2.82 dB, match loss 0.71 dB (information); it cancels the mismatch as step 1
+   did, mostly with L_D height (−1.85 mm) and the large capacitors. Z_in decomposition of the previous plan (same mechanism): 915 MHz field
+   31.6 − j20.6 + (−4.9 + j4.9) = 26.7 − j15.7 Ω (|Γ| 0.359), passive + feedback; carried by L_D height, C_BYP and C_BLK (each 8–12 Ω alone),
+   the output network's unknowns below 1 Ω each; `input_diagnosis.py` section 5 prints it for the stored step. (4) J1 drawn in `final_stage.py`
+   (pads read from KiCad's footprint file, signal pad on node C's right end, two vias per ground pad, same-plane P2 of two sheets, laminate on
+   past J1; `field.motion` follows: C4's window stops at J1, the +x ramps die out beyond J1): layout check no clearance violation; both stages
+   with J1 17.66 × 11.91 mm (stage 05 11.85 × 11.91): 2.66 mm over the width. `lengths.py` now counts the width over 15 mm as a shortfall
+   (0.3 mm = 1) that the step reduces; only the T1 fold (−2 per mm, range to +0.28 mm at d80f09a1) and the gate trace (+1 per mm) move it,
+   about 0.6 mm at most, so the width will stay over 15 mm after the step: the owner decides how the rest is found. Pictures posted (layout,
+   3D); field.py at geometry ff03deac started 19 December 2026 (nice 19, background). Left: lengths.py (check of the step, next step) and
+   analyse.py on that field, input_diagnosis.py and final_stage_drive.py after them, the next solves (≤ 2 more), stock checks and
+   cap0402_sheet.py for C3 2.2 / C4 1.8 / 47 pF sites, `input_stage.py` with the calibrated gate model (redesigns copper) and its figures
+   (INPUT_STAGE.md drive table, PRD 07 hot margin +1.38 dB, input_stage.json), `test_step.py` / `test_snap.py` over 45 s with the stored step.
+
 26. **V_PA converter in power save (PFM) unless a real limit bites** (owner, 19 December 2026: "if the converter spur doesn't break the frequency
    mask and we can still receive it (MSK is phase modulation, the spur doesn't hurt the receiver's SNR), the −50 dBc should not exist; study what
    actually bites, if nothing, then PFM"). Owner decision: criterion 06-7's "≤ −50 dBc" converter-spur figure is removed; the judged limits are the
