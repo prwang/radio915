@@ -31,16 +31,22 @@ result, what is left) in the same commit as its work, and deletes it when the ta
    identical runs); documents.
 5. **Mesh refinement stops at its unknowns cap** before its two-pass criterion (remaining error 0.8–1.3 tolerances at 3.3–3.6 M unknowns). Resolve
    before acceptance (with task 1's goals).
-6. **Front-end KiCad layout** (branch `frontend-layout`). Inside each stage 0 open connections, no dangling copper, DRC 0. Between stages 17 open;
-   proposal: re-place the stage 06/07 control parts and move C11/L11 about 1 mm (feeds stage 03 under the mixer, frees the four PLL lines), one 1206
-   bridge for MUXOUT and the +5 V VP feed, no tracks on L2 (decision 9). Then the field-solved PA block in place of its keep-out.
+6. **Front-end KiCad layout, between-stage routing** (branch `frontend-layout`, worktree /home/ubuntu/tx915_frontend, `src/pcb/`). State:
+   inside each stage 0 open connections, no dangling copper, DRC 0, parity 0, ERC 0; between stages 17 open (README "Open connections").
+   Owner decision (19 December 2026): re-place the stage 06/07 control parts (U11–U15, the U14 / R611 group, the VCELL divider) and move C11/L11
+   about 1 mm, so stage 03's +3.3 V is fed from U4 under the mixer body and the four PLL lines (PLL_LE, PLL_DATA, PLL_CLK, REF_MCU) close by
+   topology, routed in a fixed order; 1206 zero-ohm bridges are allowed (several tracks in one pad gap, as C218 does), for MUXOUT and the +5V0_VP
+   leg to R102 and wherever else a crossing is left; 0603/0805 bridges as before, each a stocked part with a parts-log row and screenshot
+   (`src/CLAUDE.md` rule 11). Unchanged: floorplan, SAW / driver / LO-stage parts, L2 without tracks, dangling items set to error. DRC_TRIM_G and
+   VG_FINAL wait for the PA block. Deliver the best effort: as few open connections as reached, the rest listed with their stage pair; post the
+   top-copper picture on the desktop (`DISPLAY=:10`, `src/env/post.py`); commit on the branch, no merge to main; update this item. Then the
+   field-solved PA block in place of its keep-out (later item).
 
 ## Decisions (owner)
 
 7. **SYS-5** in PRD 00 reads ≤ −69 dBc for 2f–7f; the design mask is 2f −40, 3f–6f −70, 7f −55 dBc. Rewrite SYS-5 to the mask?
 8. **02-4, LO stage current ≤ 3.5 mA.** With the SAV-541+ drain held to its 5 V rating on +3.3 V RF the stage runs at about 24 %: 5.3 mA at +6 dBm,
    13.4 mA at +10 dBm; 3.5 mA gives +4.2 dBm. Raise the limit, or another LO-stage part.
-9. **Front-end routing between stages:** the proposal of task 6, or about 20–30 more 0603 bridges, or tracks on L2.
 10. **R_L sized for the typical part** instead of the RDS(on)-maximum part at the lowest V_PA (`src/CLAUDE.md` rule 4: no design on tolerance corners
     before samples). Reported effect: R_L 62.7 Ω, drain efficiency 80.9 % against 77.9 %, drive +0.6 dB; no help to the driver's gain.
 
