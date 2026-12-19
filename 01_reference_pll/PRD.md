@@ -12,7 +12,7 @@
 | `RF_FB` | Stage 02 PLL tap → ADF4106 RFIN A/B | −7 dBm nominal (datasheet window −10 to 0 dBm) |
 | `VTUNE` | Loop filter → stage 02 varactor | 0.4–3.8 V |
 | `SPI` (CLK/DATA/LE), `MUXOUT` (lock detect) | ADF4106 ↔ MCU (stage 07) | 2.8 V logic |
-| Rails | +2.8 V SYN (AVDD/DVDD; datasheet range 2.7–3.3 V); VP = +5.0 V VP (an LDO from V_PA, stage 06; V_PA itself is 8.28 V and above the 5.5 V limit of VP) through 100 Ω + 10 µF | from stage 06. The VRM must be on before the PLL is asked to lock |
+| Rails | +2.8 V SYN (AVDD/DVDD; datasheet range 2.7–3.3 V); VP = +5.0 V VP (an LDO from V_PA, stage 06; V_PA itself is 8.64 V and above the 5.5 V limit of VP) through 100 Ω + 10 µF | from stage 06. The VRM must be on before the PLL is asked to lock |
 
 ## 2. Design values
 
@@ -34,7 +34,7 @@
 
 ### 3.2 Synthesizer and loop filter
 - Loop filter components on the top layer between CP and the VTUNE output. The CP-to-C1 trace should be ≤ 5 mm.
-- The `VTUNE` trace to stage 02 is guarded by ground on both sides and runs inside the stage-02 shield can boundary. Keep it away from the RF output path and the bucks (≥ 20 mm).
+- The `VTUNE` trace to stage 02 is guarded by ground on both sides and runs inside the stage-02 shield can boundary. Keep it away from the RF output path and the two switching converters (≥ 20 mm).
 - Decoupling: 100 nF + 10 pF on each supply pin, vias in pad.
 
 ### 3.3 RF feedback input path (EM task)
