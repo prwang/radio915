@@ -14,7 +14,6 @@ Sources of the land patterns:
 - TI_RNM0015A_VQFN-HR-15: TPS63070 package RNM0015A, land pattern example of TI SLVSC58B (page 40, 4222000/B),
   pad positions read from the drawing at scale (0.5 mm pitch rows, the U-shaped VIN 12/13 and VOUT 7/8 pads,
   the PGND bar 10 of 1.7 mm and the L1/L2 bars 11/9 of 1.35 mm).
-- TI_DGR0008A_HVSSOP-8: TPS62842 package DGR0008A, land pattern example of TI SLVSEC6D (4224944/B, page 43).
 - PA_BLOCK_15x15: keep-out of the power amplifier (GRF2013 + EPC2038 + printed output network), laid out on its own
   branch; pads only where its interfaces cross its edge.
 - PADS_CELL_2x3mm, PADS_1x11_P1.27mm: wire pads (no part).
@@ -155,25 +154,10 @@ PA_PADS = {  # number: (x, y, w, h) on the edges of the 15 x 15 mm block, centre
     "1": (-7.0, 0.0, 1.0, 2.08),     # RF in from FL2, left edge on the centre line
     "2": (7.0, 0.0, 1.0, 2.08),      # 50 ohm RF out to the antenna, right edge on the centre line
     "3": (-5.0, -7.0, 2.0, 1.0),     # V_PA, top edge, left
-    "4": (-7.0, -5.5, 1.0, 1.0),     # +3.0 V RF, left edge, above the RF line
+    "4": (-7.0, -5.5, 1.0, 1.0),     # +3.3 V RF, left edge, above the RF line
     "5": (-7.0, -4.0, 1.0, 1.0),     # VG_FINAL, left edge
     "6": (-7.0, -2.5, 1.0, 1.0),     # DRV_TRIM (gated by PA_EN), left edge
 }
-
-
-def dgr():
-    f = FPW("TI_DGR0008A_HVSSOP-8", "TI DGR0008A PowerPAD HVSSOP-8 (TPS62842), land pattern of SLVSEC6D (4224944/B): "
-            "pads 1.45 x 0.3 mm, pitch 0.65 mm, rows 4.4 mm apart, thermal pad 2.2 x 3.1 mm")
-    for k in range(4):
-        f.pad(str(k + 1), -2.2, -0.975 + 0.65 * k, 1.45, 0.3, "roundrect")
-        f.pad(str(8 - k), 2.2, -0.975 + 0.65 * k, 1.45, 0.3, "roundrect")
-    f.pad("9", 0, 0, 2.2, 3.1)
-    f.rect(-1.5, -1.5, 1.5, 1.5, "F.Fab", 0.1)
-    f.line(-3.2, -1.6, -2.4, -1.6, "F.SilkS", 0.12)
-    f.rect(-3.2, -1.85, 3.2, 1.85, "F.CrtYd", 0.05)
-    f.text("Reference", "REF**", 0, -2.4, "F.SilkS", size=0.6)
-    f.text("Value", "TPS62842", 0, 2.4, "F.Fab", size=0.6)
-    f.write()
 
 
 def pa_block():
@@ -231,6 +215,6 @@ def sav541():
 
 
 if __name__ == "__main__":
-    for g in (tank, mca1, saw, rnm, dgr, pa_block, pads_cell, pads_11, sav541):
+    for g in (tank, mca1, saw, rnm, pa_block, pads_cell, pads_11, sav541):
         g()
     print("footprints written to", OUT)

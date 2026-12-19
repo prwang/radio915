@@ -2,7 +2,7 @@
 
 1. ground: a via next to every ground pad (L2 is the ground plane; nothing but ground vias goes through the board);
 2. the 50 ohm lines, drawn from the pad positions (2.08 mm, narrowed to the pad width at the pads), with via fences;
-3. the +3.0 V RF trunk along the top and left board edges, drawn;
+3. the +3.3 V RF trunk along the top and left board edges, drawn;
 4. every other net routed on L1 by an A* search on a 0.05 mm grid (astar.c): short connections first, then the long
    ones, then the rails; a net that fails rips up the nets in its way and goes first. Where a net has to cross the LO
    line it runs between the pads of a part in that line (C218, RJ1). A connection that still has no path is listed
@@ -30,11 +30,11 @@ TANK_CLEAR = 3.0                # PRD 02 §3.1: no other trace within 3 mm of th
 EDGE = 0.3                      # copper to board edge
 
 W_DEFAULT = 0.2
-WIDTH = {"V_CELL": 0.8, "V_PA_RAW": 0.5, "V_PA_F": 0.5, "V_PA": 0.5, "VRM_L1": 0.6, "VRM_L2": 0.6, "BUCK_SW": 0.5,
-         "+3V0_BUCK": 0.4, "+3V0_RF": 0.4, "SMPS_LX": 0.4, "VDD11": 0.3, "+2V8_DIG": 0.3, "+2V8_VCO": 0.2,
+WIDTH = {"V_CELL": 0.8, "V_PA_RAW": 0.5, "V_PA_F": 0.5, "V_PA": 0.5, "VRM_L1": 0.6, "VRM_L2": 0.6, "BUCK_L1": 0.6, "BUCK_L2": 0.6,
+         "+3V3_BUCK": 0.4, "+3V3_RF": 0.4, "SMPS_LX": 0.4, "VDD11": 0.3, "+2V8_DIG": 0.3, "+2V8_VCO": 0.2,
          "+2V8_SYN": 0.3, "+5V0_VP": 0.3, "VP_PLL": 0.3, "RF_FB": 0.3}
 TANK_NETS = {"VCO_T", "GND"}
-CORRIDOR_NETS = {"+3V0_RF", "GND"}
+CORRIDOR_NETS = {"+3V3_RF", "GND"}
 DETOUR = (2.5, 12.0)     # a connection longer than 2.5 x its straight distance + 12 mm counts as failed
 FINE = {"U6", "U1"}
 UNDER_BODY = {"U6": {"+2V8_DIG", "VDD11", "GND"}, "U1": {"+2V8_SYN", "GND"},
@@ -45,10 +45,10 @@ UNDER_BODY = {"U6": {"+2V8_DIG", "VDD11", "GND"}, "U1": {"+2V8_SYN", "GND"},
 # nets that cross the LO line between the pads of a bridge part (design.py), and the order in which the rail's
 # pads join its tree (buck output first, then the power region, then the regions reached through a bridge or the
 # corridor)
-BRIDGES = {"C218": {"+5V0_VP", "+3V0_RF"}, "RJ1": {"+3V0_RF", "+5V0_VP"}, "L701": {"+2V8_DIG"},
+BRIDGES = {"C218": {"+5V0_VP", "+3V3_RF"}, "RJ1": {"+3V3_RF", "+5V0_VP"}, "L701": {"+2V8_DIG"},
            "C208": {"+2V8_VCO"}, "C213": {"+2V8_VCO"}}
 TREE_ORDER = {"+2V8_VCO": ["U3.5", "C220.1", "R210.1", "R208.1", "R205.1", "R201.1"],
-              "+3V0_RF": ["L604.2", "C618.1", "U5.1", "U5.3", "C621.1", "U14.5", "C611.1", "PA1.4", "U10.5", "C301.1",
+              "+3V3_RF": ["L604.2", "C618.1", "U5.1", "U5.3", "C621.1", "U14.5", "C611.1", "PA1.4", "U10.5", "C301.1",
                           "C302.1", "U3.1", "U3.3", "C219.1", "L203.2", "C215.1", "C216.1", "U4.1", "U4.3", "C619.1"],
               "+5V0_VP": ["U7.5", "C613.1", "C624.1", "U12.5", "C626.1", "U13.5", "C627.1", "U15.5", "R102.1"]}
 
@@ -833,16 +833,16 @@ def rf_lines(R):
 
 
 def trunks(R):
-    """+3.0 V RF from the buck's output filter up to the top edge, along it over the VCO can and down the left edge
+    """+3.3 V RF from the buck-boost's output filter up to the top edge, along it over the VCO can and down the left edge
     to the PLL's LDO: the long run that would otherwise cut the board in two."""
     f = R.fps
-    w = WIDTH["+3V0_RF"]
+    w = WIDTH["+3V3_RF"]
     e = EDGE + w / 2 + 0.25
     x0, y0 = pad_xy(f, "L604", "2")
     _, yu4 = pad_xy(f, "U4", "1")
     pts = [(x0, y0), (x0, e), (e, e), (e, yu4)]
     for (x1, y1), (x2, y2) in zip(pts[:-1], pts[1:]):
-        R.track("+3V0_RF", x1, y1, x2, y2, w)
+        R.track("+3V3_RF", x1, y1, x2, y2, w)
     # VTUNE: from the loop filter's last resistor along the bottom of the VCO can to the varactor feed R204
     xa, ya = pad_xy(f, "R108", "2")
     xb, yb = pad_xy(f, "R204", "1")
@@ -919,7 +919,7 @@ def mcu_power(R):
 
 def prune_trunk(R):
     """Remove the drawn trunk's end segments that nothing joins (the router may have fed a load from elsewhere)."""
-    net = "+3V0_RF"
+    net = "+3V3_RF"
     while True:
         trs = R.tracks.get(net, [])
         pre = [tr for tr in trs if not tr[7]]
@@ -1158,7 +1158,7 @@ def run(b, nets, fps, fill=True):
         span = max(math.hypot(a[0] - c[0], a[1] - c[1]) for a in pos for c in pos) if len(pos) > 1 else 0
         order.append((span, net))
     order.sort()
-    rails = ["+3V0_RF", "+5V0_VP", "V_CELL", "V_PA_RAW", "V_PA_F", "V_PA", "+2V8_DIG", "+2V8_SYN", "+2V8_VCO"]
+    rails = ["+3V3_RF", "+5V0_VP", "V_CELL", "V_PA_RAW", "V_PA_F", "V_PA", "+2V8_DIG", "+2V8_SYN", "+2V8_VCO"]
     seq = [n for sp, n in order if sp < 4.0 and n not in rails] + \
           [n for sp, n in order if sp >= 4.0 and n not in rails] + [n for n in rails if n in allnets]
     route_all(R, seq)

@@ -51,14 +51,11 @@ SYMS = {
                                        ("9", "L2", P), ("10", "PGND", PI), ("11", "L1", P), ("12", "VIN", PI),
                                        ("13", "VIN", PI), ("14", "EN", I), ("15", "VSEL", I)],
                      left=["12", "13", "14", "1", "15", "11", "3", "4", "10"]),
-    "TPS62842": dict(prefix="U", pins=[("1", "VOS", I), ("2", "SW", PO), ("3", "MODE", I), ("4", "VSET", P),
-                                       ("5", "EN", I), ("6", "VIN", PI), ("7", "NC", NC), ("8", "GND", PI), ("9", "EP", PI)],
-                     left=["6", "5", "3", "4", "8", "9"]),
     "STM32U545CETxQ": dict(prefix="U", pins=None),   # read from the KiCad library (MCU_ST_STM32U5), below
     "UFL": dict(prefix="J", pins=[("1", "SIG", P), ("2", "GND", P)], left=["1"]),
     "CONN11": dict(prefix="J", pins=[(str(i), f"P{i}", P) for i in range(1, 12)], left=[str(i) for i in range(1, 12)]),
     "CONN2": dict(prefix="J", pins=[("1", "+", P), ("2", "-", P)], left=["1", "2"]),
-    "PA_BLOCK": dict(prefix="PA", pins=[("1", "RF_IN", P), ("2", "RF_OUT", P), ("3", "V_PA", PI), ("4", "+3V0_RF", PI),
+    "PA_BLOCK": dict(prefix="PA", pins=[("1", "RF_IN", P), ("2", "RF_OUT", P), ("3", "V_PA", PI), ("4", "+3V3_RF", PI),
                                         ("5", "VG_FINAL", I), ("6", "DRV_TRIM", I)], left=["1", "3", "4", "5", "6"]),
     "PWR_FLAG": dict(prefix="#FLG", pins=[("1", "pwr", PO)], left=["1"]),
 }
@@ -189,24 +186,24 @@ R("R210", "100k", "+2V8_VCO", "Q2C_G", S2, note="bias (start, 02-SIM-1)")
 R("R211", "33k", "Q2C_G", G, S2, note="bias (start, 02-SIM-1)")
 R("R212", "100", "Q2C_S", G, S2, note="source resistor (start)")
 C("C214", "100p", "Q2C_S", G, S2, note="source bypass")
-L("L203", "47n", "Q2C_D", "+3V0_RF", S2, note="drain choke; part of the match (02-SIM-1)")
-C("C215", "100p", "+3V0_RF", G, S2, note="LO stage decoupling")
-C("C216", "10n", "+3V0_RF", G, S2, note="LO stage decoupling")
+L("L203", "47n", "Q2C_D", "+3V3_RF", S2, note="drain choke; part of the match (02-SIM-1)")
+C("C215", "100p", "+3V3_RF", G, S2, note="LO stage decoupling")
+C("C216", "10n", "+3V3_RF", G, S2, note="LO stage decoupling")
 L("L204", "33n", "Q2C_D", "LO_M", S2, note="L-match series (PRD 02 §3.2 hand value 35 nH)")
 C("C217", "0.8p", "Q2C_D", G, S2, note="L-match shunt (PRD 02 §3.2)")
 C("C218", "100p", "LO_M", "LO_OUT", S2, size="1206", note="DC block to RP_02_LO; 1206, its pad gap is a crossing place")
 R("R213", "180", "LO_OUT", "RF_FB", S2, prd="R_tap", note="PLL tap, value from 01-EM-1 (hand estimate 180 ohm)")
 R("RJ1", "0", "LO_OUT", "LO_MX", S2, size="0805", mpn="Yageo RC0805JR-070RL", note="crossing jumper in the LO line: +5.0 V VP passes between its pads")
-part("U3", "LDO5", "LP5907-2.8", {"1": "+3V0_RF", "2": G, "3": "+3V0_RF", "4": None, "5": "+2V8_VCO"},
+part("U3", "LDO5", "LP5907-2.8", {"1": "+3V3_RF", "2": G, "3": "+3V3_RF", "4": None, "5": "+2V8_VCO"},
      "Package_TO_SOT_SMD:SOT-23-5", S2, mpn="TI LP5907MFX-2.8/NOPB", prd="U3", note="+2.8 V VCO")
-C("C219", "1u", "+3V0_RF", G, S2, note="LDO input")
+C("C219", "1u", "+3V3_RF", G, S2, note="LDO input")
 C("C220", "1u", "+2V8_VCO", G, S2, note="LDO output")
 
 # --- 03 digital IF modulator (PRD 03) --------------------------------------------------------------------------------
-part("U10", "BUF1G", "74LVC1G34", {"1": None, "2": "STREAM", "3": G, "4": "IF_DRV", "5": "+3V0_RF"},
+part("U10", "BUF1G", "74LVC1G34", {"1": None, "2": "STREAM", "3": G, "4": "IF_DRV", "5": "+3V3_RF"},
      "Package_TO_SOT_SMD:SOT-353_SC-70-5", S3, mpn="Nexperia 74LVC1G34GW,125", prd="U10", note="IF buffer")
-C("C301", "100n", "+3V0_RF", G, S3, note="U10 decoupling (PRD 03 §3)")
-C("C302", "10p", "+3V0_RF", G, S3, note="U10 decoupling (PRD 03 §3)")
+C("C301", "100n", "+3V3_RF", G, S3, note="U10 decoupling (PRD 03 §3)")
+C("C302", "10p", "+3V3_RF", G, S3, note="U10 decoupling (PRD 03 §3)")
 L("L10", "2.2u", "IF_DRV", "IF_A", S3, size="0805", mpn="Coilcraft 0805CS-222XGRC", prd="L10", note="IF filter series")
 C("C10", "47p", "IF_A", "IF", S3, mpn="Murata GRM1555C1H470JA01D", prd="C10", note="IF filter series")
 L("L11", "100n", "IF", G, S3, size="0603", mpn="Coilcraft 0603CS-R10XGRW", prd="L11", note="IF filter shunt")
@@ -222,7 +219,7 @@ part("FL2", "SAW", "SF2098H", {"1": "SAW_MID", "3": "SAW_OUT", "2": G, "4": G}, 
      mpn="RFMi SF2098H", prd="FL2")
 
 # --- PA block (laid out on another branch): interface pads only ------------------------------------------------------
-part("PA1", "PA_BLOCK", "PA block 15x15", {"1": "SAW_OUT", "2": "ANT", "3": "V_PA", "4": "+3V0_RF", "5": "VG_FINAL",
+part("PA1", "PA_BLOCK", "PA block 15x15", {"1": "SAW_OUT", "2": "ANT", "3": "V_PA", "4": "+3V3_RF", "5": "VG_FINAL",
                                            "6": "DRV_TRIM_G"}, "tx915:PA_BLOCK_15x15", PA,
      note="GRF2013 driver + EPC2038 final + printed output network: keep-out, laid out on the PA branch")
 part("J1", "UFL", "U.FL antenna", {"1": "ANT", "2": G}, "Connector_Coaxial:U.FL_Hirose_U.FL-R-SMT-1_Vertical", PA,
@@ -230,10 +227,10 @@ part("J1", "UFL", "U.FL antenna", {"1": "ANT", "2": G}, "Connector_Coaxial:U.FL_
 
 # --- 06 power and bias (PRD 06) --------------------------------------------------------------------------------------
 part("J3", "CONN2", "cell", {"1": "V_CELL", "2": G}, "tx915:PADS_CELL_2x3mm", S6, note="Li-ion cell wire pads (no part)")
-part("U9", "TPS63070", "TPS63070", {"1": "VRM_MODE", "2": "VRM_PG", "3": "VAUX", "4": G, "5": "VRM_FB", "6": G,
+part("U9", "TPS63070", "TPS63070", {"1": G, "2": "VRM_PG_U9", "3": "VAUX", "4": G, "5": "VRM_FB", "6": G,
                                     "7": "V_PA_RAW", "8": "V_PA_RAW", "9": "VRM_L2", "10": G, "11": "VRM_L1",
                                     "12": "V_CELL", "13": "V_CELL", "14": "VRM_ENI", "15": G},
-     "tx915:TI_RNM0015A_VQFN-HR-15", S6, mpn="TI TPS63070RNMR", prd="U9", note="VRM, 8.28 V")
+     "tx915:TI_RNM0015A_VQFN-HR-15", S6, mpn="TI TPS63070RNMR", prd="U9", note="VRM, 8.643 V, forced PWM (PS/SYNC to ground)")
 L("L601", "1.5u", "VRM_L1", "VRM_L2", S6, size="XFL4020", note="XFL4020-152ME class (PRD 06 §2), not selected")
 C("C601", "10u", "V_CELL", G, S6, size="0805", note="VRM input (PRD 06 §2)")
 C("C602", "10u", "V_CELL", G, S6, size="0805", note="VRM input (PRD 06 §2)")
@@ -241,24 +238,26 @@ C("C603", "100n", "V_CELL", G, S6, note="VRM input")
 C("C604", "100n", "VAUX", G, S6, note="VAUX (PRD 06 §2)")
 for k in range(4):
     C(f"C60{5 + k}", "22u 16V", "V_PA_RAW", G, S6, size="1206", note="VRM output, 4 x 22 uF (PRD 06 §2)")
-R("R601", "187k", "V_PA_RAW", "VRM_FB", S6, note="feedback, 8.28 V (vrm_spec.py)")
-R("R602", "20.0k", "VRM_FB", G, S6, note="feedback, 8.28 V (vrm_spec.py)")
-R("R603", "1.2M", "VRM_TRIM_F", "VRM_FB", S6, note="set-point trim (PRD 06 §2)")
+R("R601", "100k", "V_PA_RAW", "VRM_FB", S6, mpn="Panasonic ERA-2AEB104X", note="feedback 0.1 %: 0.8 V x (1 + 100/10.2) = 8.643 V")
+R("R602", "10.2k", "VRM_FB", G, S6, mpn="Panasonic ERA-2AEB1022X", note="feedback 0.1 %, set-point 8.643 V")
+R("R603", "620k", "VRM_TRIM_F", "VRM_FB", S6, note="set-point trim (PRD 06 §2)")
 R("R604", "10k", "VRM_TRIM", "VRM_TRIM_F", S6, note="PWM filter (start)")
 C("C609", "1u", "VRM_TRIM_F", G, S6, note="PWM filter (start)")
 R("R605", "270k", "V_CELL", "VRM_ENI", S6, note="EN divider: VRM held off below about 3.0 V (start)")
 R("R606", "100k", "VRM_ENI", G, S6, note="EN divider (start)")
 R("R607", "1k", "VRM_EN", "VRM_ENI", S6, note="MCU pulls EN low to turn the VRM off (start; PRD 06 open)")
 R("R608", "100k", "+2V8_DIG", "VRM_PG", S6, note="VRM PG pull-up (PRD 06 §2)")
+R("RJ2", "0", "VRM_PG", "VRM_PG_U9", S6, size="0603", mpn="Yageo RC0603JR-070RL",
+  note="crossing jumper in the VRM PG line: the +3.3 V RF trunk passes between its pads")
 part("D2", "D", "MMSZ5239B", {"1": "V_PA_RAW", "2": G}, "Diode_SMD:D_SOD-123", S6, mpn="Vishay MMSZ5239B-G3-08",
      prd="D2", note="9.1 V backstop (SYS-8)")
 L("L602", "1u", "V_PA_RAW", "V_PA_F", S6, size="2016", note="post-filter (PRD 06 §2), not selected")
 C("C610", "22u 16V", "V_PA_F", G, S6, size="1206", note="post-filter (PRD 06 §2)")
 R("R609", "1", "V_PA_F", "V_PA", S6, size="0805", note="quiescent-current sense (PRD 06 §3)")
 R("R610", "0", "V_PA_F", "V_PA", S6, size="0805", dnp=True, note="sense short, fitted after calibration (PRD 06 §3)")
-part("U14", "CSA", "current-sense amp", {"1": "IDQ_SENSE", "2": G, "3": "V_PA_F", "4": "V_PA", "5": "+3V0_RF"},
+part("U14", "CSA", "current-sense amp", {"1": "IDQ_SENSE", "2": G, "3": "V_PA_F", "4": "V_PA", "5": "+3V3_RF"},
      "Package_TO_SOT_SMD:SOT-23-5", S6, note="not selected (PRD 06 §9.5); gain 100 start")
-C("C611", "100n", "+3V0_RF", G, S6, note="U14 decoupling")
+C("C611", "100n", "+3V3_RF", G, S6, note="U14 decoupling")
 part("U7", "LDO5", "BD50FA1MG", {"1": "V_PA_F", "2": G, "3": "V_PA_F", "4": None, "5": "+5V0_VP"},
      "Package_TO_SOT_SMD:SOT-23-5", S6, mpn="ROHM BD50FA1MG-MTR", prd="U7", note="+5.0 V VP, SSOP5")
 C("C612", "1u 25V", "V_PA_F", G, S6, size="0603", note="U7 input")
@@ -269,23 +268,30 @@ C("C614", "10n", "VPA_SENSE", G, S6, note="ADC filter")
 R("R613", "68k", "V_CELL", "VCELL_SENSE", S6, note="V_CELL to 0-2.5 V (PRD 07 §1)")
 R("R614", "100k", "VCELL_SENSE", G, S6, note="V_CELL divider")
 C("C615", "10n", "VCELL_SENSE", G, S6, note="ADC filter")
-part("U2", "TPS62842", "TPS62842", {"1": "+3V0_BUCK", "2": "BUCK_SW", "3": "V_CELL", "4": "BUCK_VSET", "5": "V_CELL",
-                                    "6": "V_CELL", "7": None, "8": G, "9": G},
-     "tx915:TI_DGR0008A_HVSSOP-8", S6, mpn="TI TPS62842DGRR", prd="U2",
-     note="+3.0 V buck, MODE high = forced PWM (PRD 06 §1)")
-R("R615", "21.5k", "BUCK_VSET", G, S6, note="VSET 3.0 V (TI SLVSEC6D Table 1)")
-L("L603", "2.2u", "BUCK_SW", "+3V0_BUCK", S6, size="2016", note="TI SLVSEC6D: 2.2 uH (DFE201612E class), not selected")
-C("C616", "4.7u", "V_CELL", G, S6, size="0603", note="buck input (SLVSEC6D)")
-C("C617", "10u", "+3V0_BUCK", G, S6, size="0805", note="buck output")
-L("L604", "1u", "+3V0_BUCK", "+3V0_RF", S6, size="2016", note="post-filter (PRD 06 §1), not selected")
-C("C618", "10u", "+3V0_RF", G, S6, size="0805", note="post-filter (PRD 06 §1)")
-part("U4", "LDO5", "LP5907-2.8", {"1": "+3V0_RF", "2": G, "3": "+3V0_RF", "4": None, "5": "+2V8_SYN"},
+part("U2", "TPS63070", "TPS63070", {"1": "BUCK_PS", "2": None, "3": "BUCK_VAUX", "4": G, "5": "BUCK_FB", "6": G,
+                                    "7": "+3V3_BUCK", "8": "+3V3_BUCK", "9": "BUCK_L2", "10": G, "11": "BUCK_L1",
+                                    "12": "V_CELL", "13": "V_CELL", "14": "V_CELL", "15": G},
+     "tx915:TI_RNM0015A_VQFN-HR-15", S6, mpn="TI TPS63070RNMR", prd="U2",
+     note="+3.3 V RF buck-boost, power-save mode (PS/SYNC high); same parts and layout pattern as the VRM U9")
+L("L603", "1.5u", "BUCK_L1", "BUCK_L2", S6, size="XFL4020", note="XFL4020-152ME class, the same part as L601 (PRD 06 §2), not selected")
+C("C616", "10u", "V_CELL", G, S6, size="0805", note="U2 input, as C601")
+C("C617", "10u", "V_CELL", G, S6, size="0805", note="U2 input, as C602")
+C("C628", "100n", "V_CELL", G, S6, note="U2 input, as C603")
+C("C629", "100n", "BUCK_VAUX", G, S6, note="U2 VAUX, as C604")
+for k in range(4):
+    C(f"C63{k}", "22u 16V", "+3V3_BUCK", G, S6, size="1206", note="U2 output, 4 x 22 uF, as C605-C608")
+R("R615", "100k", "+3V3_BUCK", "BUCK_FB", S6, mpn="Panasonic ERA-2AEB104X", note="feedback 0.1 %: 0.8 V x (1 + 100/32.0) = 3.30 V")
+R("R620", "32.0k", "BUCK_FB", G, S6, mpn="Panasonic ERA-2AEB323X", note="feedback 0.1 %, R615/R620 = 3.125")
+R("R621", "100k", "V_CELL", "BUCK_PS", S6, note="PS/SYNC pulled high: power-save mode (TI: 1 kohm to 1 Mohm)")
+L("L604", "1u", "+3V3_BUCK", "+3V3_RF", S6, size="2016", note="post-filter (PRD 06 §1), not selected")
+C("C618", "10u", "+3V3_RF", G, S6, size="0805", note="post-filter (PRD 06 §1)")
+part("U4", "LDO5", "LP5907-2.8", {"1": "+3V3_RF", "2": G, "3": "+3V3_RF", "4": None, "5": "+2V8_SYN"},
      "Package_TO_SOT_SMD:SOT-23-5", S6, mpn="TI LP5907MFX-2.8/NOPB", prd="U4", note="+2.8 V SYN")
-C("C619", "1u", "+3V0_RF", G, S6, note="LDO input")
+C("C619", "1u", "+3V3_RF", G, S6, note="LDO input")
 C("C620", "1u", "+2V8_SYN", G, S6, note="LDO output")
-part("U5", "LDO5", "LP5907-2.8", {"1": "+3V0_RF", "2": G, "3": "+3V0_RF", "4": None, "5": "+2V8_DIG"},
+part("U5", "LDO5", "LP5907-2.8", {"1": "+3V3_RF", "2": G, "3": "+3V3_RF", "4": None, "5": "+2V8_DIG"},
      "Package_TO_SOT_SMD:SOT-23-5", S6, mpn="TI LP5907MFX-2.8/NOPB", prd="U5", note="+2.8 V DIG")
-C("C621", "1u", "+3V0_RF", G, S6, note="LDO input")
+C("C621", "1u", "+3V3_RF", G, S6, note="LDO input")
 C("C622", "1u", "+2V8_DIG", G, S6, note="LDO output")
 # bias (PRD 06 §3)
 part("U11", "AND3", "3-input AND", {"1": "PA_EN", "2": G, "3": "MUXOUT", "4": "PA_EN_G", "5": "+2V8_DIG", "6": "VRM_PG"},
@@ -311,8 +317,8 @@ MCU = {"1": "+2V8_DIG", "2": "PLL_LE", "3": "PLL_DATA", "4": "PLL_CLK", "5": "RE
        "8": G, "9": "+2V8_DIG", "10": None, "11": None, "12": None,
        "13": "PA_EN", "14": "VG_TRIM", "15": "DRV_TRIM", "16": "IDQ_SENSE", "17": "STREAM", "18": "VPA_SENSE",
        "19": "VCELL_SENSE", "20": "SMPS_LX", "21": "+2V8_DIG", "22": G, "23": "VDD11", "24": G,
-       "25": "+2V8_DIG", "26": None, "27": None, "28": None, "29": "VRM_TRIM", "30": "VRM_EN", "31": "VRM_PG",
-       "32": "VRM_MODE", "33": None, "34": "SWDIO", "35": G, "36": "+2V8_DIG",
+       "25": "+2V8_DIG", "26": None, "27": None, "28": None, "29": "VRM_PG", "30": "VRM_EN", "31": "VRM_TRIM",
+       "32": None, "33": None, "34": "SWDIO", "35": G, "36": "+2V8_DIG",
        "37": "SWCLK", "38": "VID_CS", "39": "VID_CLK", "40": "VID_MISO", "41": "VID_MOSI", "42": "UART_TX",
        "43": "UART_RX", "44": G, "45": "VID_READY", "46": "VDD11", "47": G, "48": "+2V8_DIG"}
 part("U6", "STM32U545CETxQ", "STM32U545CET6Q", MCU, "Package_QFP:LQFP-48_7x7mm_P0.5mm", S7, mpn="ST STM32U545CET6Q",
@@ -332,7 +338,7 @@ part("J5", "CONN11", "video MCU, UART, SWD", {"1": "+2V8_DIG", "2": G, "3": "VID
                                               "9": "VID_CS", "10": "SWCLK", "11": "SWDIO"},
      "tx915:PADS_1x11_P1.27mm", S7, note="video MCU SPI (PRD 07 §1.1), test UART (07-HIL) and SWD: wire / pogo pads (no part)")
 
-POWER_FLAGS = ["GND", "V_CELL", "+3V0_RF", "VP_PLL", "V_PA_F", "V_PA", "VDD11", "SMPS_LX"]
+POWER_FLAGS = ["GND", "V_CELL", "+3V3_RF", "VP_PLL", "V_PA_F", "V_PA", "VDD11", "SMPS_LX"]
 
 
 def nets():

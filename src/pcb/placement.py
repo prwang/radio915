@@ -5,10 +5,10 @@ the top-left corner of the board outline, y down (KiCad's convention). Floor pla
   (15 x 15 mm keep-out) -> U.FL J1 at the right edge. On one copper layer it divides the board in two:
   left / below the chain: PLL U1 with its loop filter, TCXO Y1 and the PLL LDO U4 (under the VCO can);
   right of the LO line / above the RF line: the MCU U6 with the J5 pads at the top edge, the IF modulator U10 at
-  the mixer's right side, the power region (cell pads J3, VRM U9, buck U2, VP LDO U7, V_PA filter and sense) and
+  the mixer's right side, the power region (cell pads J3, VRM U9, +3.3 V buck-boost U2, VP LDO U7, V_PA filter and sense) and
   the PA bias next to the PA block's left edge.
 - crossings of the LO line: between the pads of C218 (1206) and RJ1 (0805), and under the mixer body (the gap
-  between its pad rows); the +3.0 V RF trunk runs along the top and left board edges around the VCO can.
+  between its pad rows); the +3.3 V RF trunk runs along the top and left board edges around the VCO can.
 - the VRM and the buck are at least 20 mm from the VCO can and the PLL (PRD 01 §3.2, PRD 06 §5).
 """
 
@@ -131,7 +131,7 @@ PLACE = {
     "C622": (57.2, 20.4, 90),
     "U11": (60.4, 27.6, 0),
     "C623": (60.4, 25.2, 0),
-    "R608": (59.8, 17.4, 90),
+    "R608": (58.8, 16.8, 90),
     # --- power region (top right): cell pads, VRM column (V_PA down to the PA's top-left), buck left of it ----------
     "J3": (86.0, 3.6, 0),
     "R613": (88.6, 8.6, 90),
@@ -148,14 +148,14 @@ PLACE = {
     "C608": (83.4, 13.0, 90),
     "R601": (74.6, 9.0, 0),
     "R602": (74.6, 10.0, 0),
-    "R603": (72.4, 10.0, 0),
-    "R604": (70.2, 10.0, 0),
-    "C609": (70.2, 11.0, 0),
+    "R603": (72.4, 3.6, 0),
+    "R604": (70.6, 3.6, 0),
+    "C609": (70.6, 4.6, 0),
     "C604": (74.6, 7.6, 0),
     "R605": (74.6, 3.6, 0),
     "R606": (74.6, 4.6, 0),
     "R607": (74.6, 5.6, 0),
-    "D2": (71.6, 13.4, 0),
+    "D2": (73.6, 16.4, 90),
     "L602": (76.2, 17.6, 90),
     "C610": (79.0, 18.0, 90),
     "R609": (74.4, 21.4, 90),
@@ -168,14 +168,23 @@ PLACE = {
     "U7": (69.0, 18.0, 0),
     "C612": (69.0, 15.4, 0),
     "C613": (69.0, 20.6, 0),
-    "U2": (68.5, 5.0, 0),
-    "L603": (63.6, 4.4, 90),
-    "C616": (72.2, 7.4, 90),
-    "C617": (63.6, 7.6, 0),
-    "R615": (65.9, 7.6, 90),
-    "L604": (60.6, 5.4, 90),
-    "C618": (60.6, 8.4, 0),
-    # --- PA bias: next to the PA block's left edge (VG_FINAL, DRV_TRIM_G, +3.0 V RF pads) --------------------------
+    "U2": (66.6, 7.4, 0),
+    "L603": (71.2, 7.8, 270),
+    "C616": (66.6, 1.6, 0),
+    "C617": (63.0, 1.6, 0),
+    "R615": (63.2, 9.0, 0),
+    "L604": (61.6, 16.6, 180),
+    "C618": (61.2, 18.6, 0),
+    "C628": (67.2, 4.0, 0),
+    "C629": (63.2, 7.6, 0),
+    "R620": (63.2, 10.0, 0),
+    "R621": (63.2, 6.5, 0),
+    "RJ2": (60.9, 12.3, 0),
+    "C630": (64.2, 13.0, 90),
+    "C631": (66.8, 13.0, 90),
+    "C632": (69.4, 13.0, 90),
+    "C633": (72.0, 13.0, 90),
+    # --- PA bias: next to the PA block's left edge (VG_FINAL, DRV_TRIM_G, +3.3 V RF pads) --------------------------
     "U12": (64.0, 25.0, 0),
     "C624": (64.0, 22.6, 0),
     "R616": (66.6, 24.4, 90),
