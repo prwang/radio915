@@ -10,12 +10,11 @@ result, what is left) in the same commit as its work, and deletes it when the ta
 ## Now
 
 3. **Field steps** of stage 05 and the input stage until every judged row holds in the field: mask, battery-to-RF ≥ 50 % per channel, |Γ| ≤ 0.10 at
-   RF_OUT, drive margin, 6 V gate rating, stability, 15 × 15 mm and the layout rules (PRD 05). State: field at geometry d80f09a1 (3.25 M
-   unknowns, adaption not converged, gradient check 2.7e-5): 2f −38.4, 3f −58.0 dBc, battery-to-RF 49.8 / 49.1 / 50.1 %, |Γ| 0.36 / 0.32 / 0.39.
-   Step re-planned from it under item 25 (calibrated models, design-point drive from the step's own operating point) and stored, geometry
-   afbff976, not solved: predicts every judged row met, |Γ| 0.015 / 0.067 / 0.089, battery-to-RF 52.2 / 51.4 / 52.2 %, 2f −40.3, 3f −70.3,
-   7f −55.3 dBc (0.3 dB margin, binding), drive margin +1.61 / +2.72 dB; C3 2.4, C4 1.8, C_BLK 39, C_BYP 36 pF (stock checks and
-   cap0402_sheet.py for the changed values, item 22). The next solve waits for J1 in the field model (item 25).
+   RF_OUT, drive margin, 6 V gate rating, stability, stage 05 inside 12 × 12 mm and the layout rules (PRD 05; the 15 × 15 mm limit for both
+   stages was dropped by the owner on 20 December 2026). State: every judged row holds in the field of geometry 40d83d41 (item 25, solve 2;
+   `analyse.py` RESULT PASS): 2f −40.6, 3f −70.9, 7f −61.0 dBc; battery-to-RF 51.6 / 51.0 / 51.5 %; |Γ| 0.065 / 0.092 / 0.092; drive margin
+   +2.20 / +2.67 dB. Left before acceptance: item 5 (adaption at its unknowns cap, remaining error 1.35 tolerances) and item 22 (cap0402_sheet.py
+   for the changed capacitor values).
 5. **Mesh refinement stops at its unknowns cap** before its two-pass criterion (remaining error 0.8–1.3 tolerances at 3.3–3.6 M unknowns; the
    port-level goals of `field.py` behave the same, 0.95 at 3.34 M). Resolve before acceptance.
 6. **Front-end KiCad layout: RF chain on one side, PLL and converter/bias reach the MCU without crossing it** (branch `frontend-layout`, worktree
@@ -161,16 +160,14 @@ result, what is left) in the same commit as its work, and deletes it when the ta
    solve 3 started 19 December 2026. The width cannot reach 15 mm by the step (T1 fold and gate trace only): about 1.9 mm stays over.
    Owner (20 December 2026): "that 17 mm is not important; on the system board the PA sits rotated −90° with FL1 and FL2 above it, the room is
    loose". The 15 × 15 mm limit for both stages is dropped (owner's change of limit; stage 05 keeps 12 × 12 mm); the board placement governs.
-   Solve 3 (77207927) only pulled the width, so it is moot: stopped. Do: design of record is solve 2, geometry 40d83d41 (every electrical
-   row met). Revert the step of a640130 (inputs back to 40d83d41, C_BLK/C_BYP as solved there, within {33, 47} pF), remove the width
-   condition from `lengths.py`, `analyse.py` and the PRD 05 rows (§1 line "together fit in 15 × 15 mm", the conditions list, the extent row:
-   report the width as information), confirm `field.load()` finds 40d83d41 and `analyse.py` ends PASS, update `input_stage.py`/INPUT_STAGE.md
-   and the prototypes README to the same, commit, then do item 26 (merge vpa-pfm) and tell the layout (item 6) the block outline
-   17.66 × 11.91 mm.
-   Left: lengths.py (check of the step, next step) and
-   analyse.py on that field, input_diagnosis.py and final_stage_drive.py after them, the next solve (≤ 1 more), stock checks and
+   Solve 3 (77207927) only pulled the width, so it is moot: stopped. Done (20 December 2026): the design of record is solve 2, geometry
+   40d83d41 (inputs restored: C3 2.2, C4 1.8, CB / C_BLK / C_BYP 47 pF); `field.load()` finds it, `analyse.py` RESULT PASS (the outline of both
+   stages with J1, 17.66 × 11.91 mm, an information row); the width condition is removed from `lengths.py`, `final_stage.check`, `analyse.py`,
+   `input_stage.py` (optimiser and conditions), `test_step.py`, PRD 05 (§1, conditions, extent row), INPUT_STAGE.md and the prototypes README;
+   `results/lengths.*` record the width step as not taken. Item 6: the PA block outline is 17.66 × 11.91 mm (input stage, output network, J1).
+   Left: input_diagnosis.py on 40d83d41 and final_stage_drive.py after it (the calibration file is still d80f09a1's), stock checks and
    cap0402_sheet.py for C3 2.2 / C4 1.8 / 47 pF sites, `input_stage.py` with the calibrated gate model (redesigns copper) and its figures
-   (INPUT_STAGE.md drive table, PRD 07 hot margin +1.38 dB, input_stage.json), `test_step.py` / `test_snap.py` over 45 s with the stored step.
+   (INPUT_STAGE.md drive table, PRD 07 hot margin +1.38 dB, input_stage.json), `test_step.py` / `test_snap.py` timing at the stored design.
 
 26. **V_PA converter in power save (PFM) unless a real limit bites** (owner, 19 December 2026: "if the converter spur doesn't break the frequency
    mask and we can still receive it (MSK is phase modulation, the spur doesn't hurt the receiver's SNR), the −50 dBc should not exist; study what

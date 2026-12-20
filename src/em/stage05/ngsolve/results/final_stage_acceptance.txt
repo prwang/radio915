@@ -145,11 +145,11 @@ Acceptance of the final stage (harmonics: the worst of the 902, 915 and 928 MHz 
   stability    GRF2013 |Gamma_in| with the final as its load, largest             1.000       0.943       0.943   met
   stability    information: least mu at the bias point (at 0.012 GHz)             1.000         nan      -1.063   
   stability    information: least mu at the largest g_m of the load line, 367 mS (at 0.012 GHz)     1.000         nan      -1.042   
-  layout       both stages, larger side [mm]                                     15.000      14.650      17.663   MISSED
+  layout       both stages with J1, larger side [mm] (information)                  nan      14.650      17.663   
   layout       stage 05, larger side [mm]                                        12.000      11.684      11.908   met
   layout       clearance violations at 6 mil                                      0.000       0.000       0.000   met
 
-RESULT: FAIL: see the rows marked MISSED
+RESULT: PASS: the field solution accepts both stages
 
 Convergence over the passes (the field's adaption, for its reference-terminated goals), read with the design's parts. Remaining error: the
 adaption's estimate for the worst of its goals, in units of its tolerance

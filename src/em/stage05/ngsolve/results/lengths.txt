@@ -30,7 +30,7 @@ Capacitors (pF): CH 2.7 (2.7 to 5.1; stock 2.7, 3, 3.3, 3.9, 4.3, 4.7, 5.1), C2 
 Step inside the ranges, capacitors continuous: CH -0.018, T1 +0.007, C2 +0.009, C3 +0.011, C4 +0.000, LF height +0.000, L2 height +0.006, L3 height +0.004, L_D height -0.000, gate trace +0.000, T1 fold +0.366; CH 2.720, C2 1.580, C3 2.200, C4 1.800, CB 47.000, C_BLK 47.000, C_BYP 47.000 pF
 Standard capacitors, one at a time: CB 47.000 -> 47 pF; C_BLK 47.000 -> 33 pF; CH 2.700 -> 2.7 pF; C2 1.500 -> 1.8 pF; C_BYP 46.103 -> 33 pF
 Step taken: CH +0.024, T1 -0.341, C2 -0.151, C3 -0.162, C4 -0.000, LF height -0.380, L2 height +0.466, L3 height +0.091, L_D height +1.237, gate trace +0.000, T1 fold +0.366; CH 2.700, C2 1.800, C3 2.200, C4 1.800, CB 47.000, C_BLK 33.000, C_BYP 33.000 pF; length at the end of its range: C2, C3, C4, L2 height, L3 height, gate trace, T1 fold
-Geometry at the step: clearance at 0.1524 mm no violation; stage 05 11.12 x 12.00 mm, both stages with J1 16.93 x 12.00 mm (start 17.66 mm wide) OUTSIDE 12 x 12 or 15 x 15 mm
+Geometry at the step: clearance at 0.1524 mm no violation; stage 05 11.12 x 12.00 mm, inside 12 x 12 mm; both stages with J1 16.93 x 12.00 mm (start 17.66 mm wide; information)
 Picture: results/lengths_step.png
 
 Capacitors (pF): CH, C2, C3, C4, CB, C_BLK, C_BYP
@@ -64,6 +64,6 @@ SYS-3; |Gamma| at RF_OUT 0.1 over, the drive margin 0.3 dB short, the loop 0.2 o
   step, predicted                          0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000
   step, capacitors continuous, predicted       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000       0.000
 
-The step is the stored design now (data/stage05_field_trim.json, data/input_stage_field_trim.json, data/final_stage_field_parts.json), geometry 7720792761c31886971d: solve its field (field.py), then run this program again: the field there checks the step and starts the next one
+The step was not taken (owner, 20 December 2026: the outline of both stages is information, the step only narrowed it): the stored design is the start point, geometry 40d83d41.
 
 Whole run 28 s
