@@ -1,0 +1,305 @@
+{
+ "frame": "unit x = model x - 4.311 mm, unit y = 1.175 mm - model y; on the board the unit turns as one rigid body",
+ "box_mm": [
+  [
+   -8.840824,
+   -5.953471
+  ],
+  [
+   8.840321,
+   5.954485
+  ]
+ ],
+ "parts": [
+  {
+   "ref": "C501",
+   "value": "2.7p",
+   "footprint": "tx915:PA_C0402",
+   "at": [
+    -3.341,
+    1.875
+   ],
+   "angle": 90,
+   "model": "CH capacitor",
+   "pads": {
+    "1": "GND",
+    "2": "V_PA"
+   }
+  },
+  {
+   "ref": "C502",
+   "value": "1.5p",
+   "footprint": "tx915:PA_C0402",
+   "at": [
+    -0.506664,
+    0.375
+   ],
+   "angle": 90,
+   "model": "C2 capacitor",
+   "pads": {
+    "1": "V_PA",
+    "2": "GND"
+   }
+  },
+  {
+   "ref": "C503",
+   "value": "2.2p",
+   "footprint": "tx915:PA_C0402",
+   "at": [
+    2.393336,
+    0.375
+   ],
+   "angle": 90,
+   "model": "C3 capacitor",
+   "pads": {
+    "1": "ANT",
+    "2": "GND"
+   }
+  },
+  {
+   "ref": "C504",
+   "value": "1.8p",
+   "footprint": "tx915:PA_C0402",
+   "at": [
+    5.070529,
+    0.375
+   ],
+   "angle": 90,
+   "model": "C4 capacitor",
+   "pads": {
+    "1": "ANT",
+    "2": "GND"
+   }
+  },
+  {
+   "ref": "C505",
+   "value": "47p",
+   "footprint": "tx915:PA_C0402",
+   "at": [
+    1.443336,
+    1.175
+   ],
+   "angle": 0,
+   "model": "CB capacitor",
+   "pads": {
+    "1": "V_PA",
+    "2": "ANT"
+   }
+  },
+  {
+   "ref": "C506",
+   "value": "100p",
+   "footprint": "tx915:PA_C0402",
+   "at": [
+    -4.511,
+    -0.525
+   ],
+   "angle": 90,
+   "model": "V_PA bypass capacitor",
+   "pads": {
+    "1": "GND",
+    "2": "V_PA"
+   }
+  },
+  {
+   "ref": "C507",
+   "value": "47p",
+   "footprint": "tx915:PA_C0402",
+   "at": [
+    -5.676424,
+    1.175
+   ],
+   "angle": 0,
+   "model": "C_BLK capacitor",
+   "pads": {
+    "1": "+3V3_PA",
+    "2": "PA_GATE"
+   }
+  },
+  {
+   "ref": "C508",
+   "value": "47p",
+   "footprint": "tx915:PA_C0402",
+   "at": [
+    -7.090824,
+    -2.433795
+   ],
+   "angle": 90,
+   "model": "C_BYP capacitor",
+   "pads": {
+    "1": "+3V3_PA",
+    "2": "GND"
+   }
+  },
+  {
+   "ref": "C509",
+   "value": "100n",
+   "footprint": "tx915:PA_C0402",
+   "at": [
+    -7.990824,
+    -2.433795
+   ],
+   "angle": 90,
+   "model": "C_DEC capacitor",
+   "pads": {
+    "1": "+3V3_PA",
+    "2": "GND"
+   }
+  },
+  {
+   "ref": "C510",
+   "value": "100p",
+   "footprint": "tx915:PA_C0402",
+   "at": [
+    -6.179304,
+    4.43852
+   ],
+   "angle": 90,
+   "model": "C_IN capacitor",
+   "pads": {
+    "1": "SAW_OUT",
+    "2": "PA_RFIN"
+   }
+  },
+  {
+   "ref": "R501",
+   "value": "470",
+   "footprint": "tx915:PA_R0402",
+   "at": [
+    -5.424053,
+    2.425
+   ],
+   "angle": 90,
+   "model": "R_BIAS resistor",
+   "pads": {
+    "1": "VG_PA",
+    "2": "PA_GATE"
+   }
+  },
+  {
+   "ref": "R502",
+   "value": "1000",
+   "footprint": "tx915:PA_R0402",
+   "at": [
+    -7.079304,
+    4.54852
+   ],
+   "angle": 90,
+   "model": "R_EN resistor",
+   "pads": {
+    "1": "DRV_TRIM",
+    "2": "PA_VENABLE"
+   }
+  },
+  {
+   "ref": "U8",
+   "value": "GRF2013",
+   "footprint": "tx915:GRF2013_DFN6",
+   "at": [
+    -6.579304,
+    2.73852
+   ],
+   "angle": 90,
+   "model": "GRF2013",
+   "pads": {
+    "1": "PA_VENABLE",
+    "2": "GND",
+    "3": "PA_RFIN",
+    "4": "+3V3_PA",
+    "5": "GND",
+    "6": "GND",
+    "7": "GND"
+   }
+  },
+  {
+   "ref": "Q5",
+   "value": "EPC2038",
+   "footprint": "tx915:EPC2038_45",
+   "at": [
+    -4.311,
+    1.175
+   ],
+   "angle": 45,
+   "model": "EPC2038",
+   "pads": {
+    "G": "PA_GATE",
+    "D": "V_PA",
+    "S": "GND"
+   }
+  },
+  {
+   "ref": "J1",
+   "value": "U.FL",
+   "footprint": "Connector_Coaxial:U.FL_Hirose_U.FL-R-SMT-1_Vertical",
+   "at": [
+    7.740321,
+    1.175
+   ],
+   "angle": 0,
+   "model": "J1",
+   "pads": {
+    "1": "ANT",
+    "2": "GND"
+   }
+  }
+ ],
+ "interfaces": {
+  "V_PA": {
+   "at": [
+    -6.438371,
+    -5.953471
+   ],
+   "width_mm": 0.3
+  },
+  "+3V3_PA": {
+   "at": [
+    -8.840824,
+    -1.538195
+   ],
+   "width_mm": 0.2
+  },
+  "VG_PA": {
+   "at": [
+    -5.424053,
+    5.954485
+   ],
+   "width_mm": 0.2
+  },
+  "SAW_OUT": {
+   "at": [
+    -6.179304,
+    5.954485
+   ],
+   "width_mm": 0.5
+  },
+  "DRV_TRIM": {
+   "at": [
+    -7.079304,
+    5.954485
+   ],
+   "width_mm": 0.2
+  },
+  "ANT": {
+   "at": [
+    6.215321,
+    1.175
+   ],
+   "width_mm": null,
+   "note": "J1 signal pad (inside the unit)"
+  }
+ },
+ "nets": [
+  "+3V3_PA",
+  "ANT",
+  "DRV_TRIM",
+  "GND",
+  "PA_GATE",
+  "PA_RFIN",
+  "PA_VENABLE",
+  "SAW_OUT",
+  "VG_PA",
+  "V_PA"
+ ],
+ "vias": 24,
+ "source": "src/geometry/final_stage.py layout(), field geometry key 40d83d41e74b4b93e373"
+}
