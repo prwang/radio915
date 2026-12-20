@@ -21,7 +21,7 @@ the routed first layout under one rotation and translation each.
 BOARD_W, BOARD_H = 52.0, 63.9
 
 MX = (7.69, 51.0)                # mixer centre: LO pin 10 at (x - 2.54, y - 2.855), RF pin 5 at (x + 2.54, y + 2.855)
-PA_C = (32.0, 54.3)              # PA block centre (17.66 x 11.91 mm, both stages with J1), turned a quarter clockwise:
+PA_C = (32.0, 54.3)              # PA unit origin (box centre, 17.66 x 11.91 mm, both stages with J1; pa_unit.place, 270), turned a quarter clockwise:
                                  # 11.91 mm wide, 17.66 mm tall, the RF input and the gate / driver pads on its west edge,
                                  # +3.3 V on its top edge, V_PA at its north-east corner, J1 at the bottom
 CAN = (1.45, 15.9, 17.0, 42.7)    # VCO shield can outline (x0, y0, x1, y1), round the VCO unit's copper

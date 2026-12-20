@@ -1,4 +1,4 @@
-"""TX915 front end (everything except the power amplifier): parts, pins and nets. The one source of the schematic
+"""TX915 front end with the PA block (the PA as the rigid unit units/pa_block.kicad_pcb, its parts from its table): parts, pins and nets. The one source of the schematic
 (gen_schematic.py) and of the board (gen_board.py); the board is checked against the schematic by DRC with schematic parity.
 
 Values: from the stage PRDs and src/prototypes/results/*.json where they give one; otherwise an engineering start value,

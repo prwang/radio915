@@ -37,18 +37,24 @@ result, what is left) in the same commit as its work, and deletes it when the ta
    a screenshot (`src/CLAUDE.md` rule 11); each open connection and long detour (over about 2x the straight distance) of the previous
    board listed in README with its blocking net, before and after; board as small as this allows, size reported; VTUNE, RF_FB and LO
    lengths reported; the open-connection picture posted first, then the routed one (black straight lines pad to pad).
-   State (this commit; `src/pcb/README.md` is the record): placement approved by the owner; routed, **52.0 x 63.9 mm**,
-   **2 open connections** (one net, +5V0_VP_B: RJ10 to the gate buffer U12, and to the PLL's VP filter R102 in the PLL's
-   north-west corner, which RF_FB / C114 / RFINA, U1's pin rows and the PLL lines close off), DRC 0 errors, ERC 0, parity 0,
-   no tracks on L2, no dangling copper, no detour over 2x. VTUNE 8.0 mm, RF_FB 43.6 mm (west side), RFINA 7.5 mm (under U1),
-   LO line 8.1 mm; can 15.55 x 26.8 mm. L601 30.3 mm from the can and 36.0 mm from the PLL (L603 29.5 / 27.9 mm). Bridges
-   (all RC1206JR-070RL / RC0603JR-070RL, stock-checked, BOM and parts-log rows): RJ1, RJ2, RJ3, RJ4, RJ7, RJ8, RJ9, RJ10,
-   RJ11, RJ12, RJ14; RJ2 has nothing in its gap (the can's +3.3 V entry). Owner to decide for +5V0_VP_B: one or two more
-   bridges, or U7 moved to the west corridor. Pictures: `src/pcb/pictures/open_routed.png` (posted), `open_placement.png`.
+   State (this commit; `src/pcb/README.md` is the record): placement approved by the owner; routed with the PA unit of item 28,
+   **52.0 x 63.9 mm**, **2 open connections** (one net, +5V0_VP_B), ERC 0, parity 0, no tracks on L2, no dangling copper, no
+   detour over 2x; DRC errors only the PA model's known exceptions (8 via diameter, 8 annular ring, J1 / C504 courtyard; warnings
+   9 hole-to-hole, 5 connection width, all inside the unit). VTUNE 8.0 mm, RF_FB 43.6 mm (west side), RFINA 7.5 mm (under U1),
+   LO line 8.1 mm; can 15.55 x 26.8 mm. L601 30.3 mm from the can and 36.0 mm from the PLL (L603 29.5 / 27.9 mm). Bridges (all
+   RC1206JR-070RL / RC0603JR-070RL, stock-checked, BOM and parts-log rows): RJ1, RJ3, RJ4, RJ7, RJ8, RJ9, RJ10, RJ11, RJ12, RJ14
+   (RJ2 dropped, coordinator: it crossed nothing; +3V3_VCO runs from RJ14 into the can).
+   Open for the owner, +5V0_VP_B (coordinator: close both with bridges, no U7 move). A least-crossing search (RF lines, RF parts
+   and pads closed) gives: RJ10 to U12 crosses V_PA_F, V_PA, IDQ_SENSE + VPA_SENSE, +3V3_PA, DRV_TRIM, VG_FINAL (5 to 6 bridges;
+   the V_PA crossing has no room beside RJ12 and the PA box); to R102 the PLL's VP corner is closed by RF_FB / C114 / RFINA (no
+   jumper over RF_FB) and by MUXOUT, LE, DATA, CLK_B dropping from the board's top edge into U1, so without RF_FB it is about 8
+   bridges (those four lines, PLL_CLK twice, +2V8_SYN, +3V3_VCO, STREAM_B, VG_FB); with one bridge over RF_FB's 3.6 mm stub west
+   of C114 it is 4 (that one, +3V3_VCO, STREAM_B, VG_FB). Decide: the bridge over RF_FB's stub, a different VP feed for the PLL,
+   or the chains. Pictures (posted): `src/pcb/pictures/open_routed.png`, `pa_unit_on_board.png`; `open_placement.png`.
 
 28. **PA block into KiCad, exact copy of the field model of record** (owner, 20 December 2026: "did the PA integrate, at least is the external
    fanout pad at the right coordinates? how do you do the direct layout interop copy? how do they put the connector and components exactly at
-   what we prescribed?"). State: done on branch `pa-interop` (worktree /home/ubuntu/tx915_pa_interop), waiting for the layout (item 6) to merge it.
+   what we prescribed?"). State: done; merged into `frontend-layout` (item 6): the unit placed with `pa_unit.place(board, (72, 94.3), 270)`, its feeds routed to the interface points, `pa_roundtrip.py` on the routed board RESULT PASS; the model's DRC exceptions below are listed in `src/pcb/README.md` (Checks).
    - `src/pcb/pa_unit.py` writes the unit `src/pcb/units/pa_block.kicad_pcb` from `final_stage.layout()` (geometry key 40d83d41e74b4b93e373),
      in integer nm, frame of today's PA_BLOCK (unit x = model x − 4.311 mm, unit y = 1.175 mm − model y): the 19 F.Cu polygons as filled
      net-assigned copper polygons, clipped to the 17.66 × 11.91 mm box (the field model continues the feeds 10.4 mm beyond it); the 24 vias; 15
