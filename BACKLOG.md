@@ -49,6 +49,24 @@ result, what is left) in the same commit as its work, and deletes it when the ta
    Item 26: the MCU's VRM_MODE and VRM_TRIM lines go (PS/SYNC of U9 tied high, no V_PA set-point trim, PRD 06 §2.1, PRD 07 §1): remove them
    from the schematic and the board.
 
+28. **PA block into KiCad, exact copy of the field model of record** (owner, 20 December 2026: "did the PA integrate, at least is the external
+   fanout pad at the right coordinates? how do you do the direct layout interop copy? how do they put the connector and components exactly at
+   what we prescribed?"). Today the board's PA1 is a keep-out footprint (`src/pcb/gen_footprints.py` PA_BLOCK, branch `frontend-layout`) with
+   six interface pads and J1's position typed in by hand from the model ("model x ...") and never checked against it; none of the PA copper
+   or parts is on the board. Do (branch `pa-interop` from drain-connection, worktree /home/ubuntu/tx915_pa_interop):
+   1. Export from the geometry of record (40d83d41: `src/geometry/final_stage.py`, `src/prototypes/input_stage.py` drawn_b/ports_b, the
+      field key's copper polygons, vias, port sheets in integer nm) a KiCad unit for `src/pcb/units.py`: F.Cu copper as it is drawn (polygons as
+      custom-shape pads or zones, net-assigned), the L1-L2 vias, and every part (GRF2013 U8, EPC2038, the 0402 capacitors and resistors, L_D,
+      J1 `Connector_Coaxial:U.FL_Hirose_U.FL-R-SMT-1_Vertical`) as real footprints at the model's positions and rotations, with the
+      reference designators and nets of `src/pcb/design.py`; the interface pads (RF in from FL2, V_PA, +3.3 V RF, VG_FINAL, DRV_TRIM) at
+      the ends of the model's feed traces.
+   2. Round-trip check, generated not typed: read the KiCad unit back (pcbnew), rebuild the field key's geometry from it and compare with the
+      model in nm (copper polygons, via centres, part pad centres, J1 pad centres); the check passes only if every item agrees within 1 µm
+      (or the field key hash is identical). Report the six interface-pad coordinates from the model next to the ones in today's PA_BLOCK.
+   3. A picture (KiCad render of the unit with the model outline overlaid) posted; commit; then tell the layout (item 6) to merge: the
+      layout replaces PA1's keep-out with this unit as a rigid unit (rotation 270 as today), no edits inside it.
+   Done: round-trip PASS, picture posted, branch ready for frontend-layout to merge; this item updated or deleted.
+
 ## Decisions (owner)
 
 7. **SYS-5** in PRD 00 reads ≤ −69 dBc for 2f–7f; the design mask is 2f −40, 3f–6f −70, 7f −55 dBc. Rewrite SYS-5 to the mask?
