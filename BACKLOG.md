@@ -17,59 +17,30 @@ result, what is left) in the same commit as its work, and deletes it when the ta
    for the changed capacitor values).
 5. **Mesh refinement stops at its unknowns cap** before its two-pass criterion (remaining error 0.8–1.3 tolerances at 3.3–3.6 M unknowns; the
    port-level goals of `field.py` behave the same, 0.95 at 3.34 M). Resolve before acceptance.
-6. **Front-end KiCad layout: RF chain on one side, PLL and converter/bias reach the MCU without crossing it** (branch `frontend-layout`, worktree
-   /home/ubuntu/tx915_frontend, `src/pcb/`). Owner (19 December 2026), on the picture of the open connections (`src/pcb/floorplan_owner.webp`,
-   his sketch over it): "the floorplan fails: the big 8 V and PLL blocks against the MCU are crossing the RF chain; do the floorplan with the RF
-   all on one side, to give way for the PLL and the converter/bias to reach the MCU". His sketch: the RF chain down the left side (VCO with its
-   can at the top left, then the mixer and the IF/SAW filter, the PA block with J1 at the bottom left), the PLL in the bottom middle next to
-   it, the 8.6 V converter (U9 and its chain) at the bottom right, the MCU and the +3.3 V converter at the top. Do: re-floorplan with the rigid
-   units (keep their internal routing), keep the RF path short and continuous along the left, route the links between units and the bottom
-   band; bridges 1206 or 0603/0805 where a crossing remains (stocked, parts-log row, screenshot, `src/CLAUDE.md` rule 11); L2 without tracks;
-   dangling items are errors; DRC 0, ERC 0, parity 0; board as small as this allows, reported. Converter spacing (owner, 19 December 2026):
-   no fixed distance; each converter's inductor and SW nodes face away from the PLL and VCO, only the filtered output runs toward them
-   (PRD 06 §5, PRD 01 §3); report the inductor's distance to the PLL and the can. Post the placement picture with the open connections as
-   black straight lines from pad to pad, then the routed result the same way.
-   State (frontend-layout, this commit; README is the record): re-floorplan built, **52.0 × 59.8 mm**, 23 open connections, DRC 0 errors,
-   ERC 0, parity 0. Left column: can turned a quarter clockwise, outline (0.6, 1.3)-(17.0, 28.1) (widened to enclose the VCO unit's
-   +2V8_VCO copper, which ran 0.9 mm outside the planned can); LO straight down through C218 (now 0402: no crossing in its gap) into MX1
-   pin 10, LO line 7.5 mm; mixer + IF chain east; SAWs under the mixer; PA block turned (centre (8.0, 52.1), DC pads and V_PA on its east
-   edge, north to south +3.3 V, DRV_TRIM, VG_FINAL, V_PA). PLL below the MCU, east of the IF chain (box (24.6, 28.1)-(38.1, 45.5)), 4 mm
-   below the MCU for the channel of the MCU lines. U9 bottom right, L601 on its east side: 8.8 mm from the PLL, 34.6 mm from the can (U2's
-   L603 19.6 / 28.9 mm). RJ3, RJ5, the edge lanes, the channel keep-out and the 20 mm pass/fail removed; MCU pins reassigned (README).
-   Pictures posted: `src/pcb/pictures/open_placement.png`, `open_routed.png`.
-   VTUNE: only the clockwise turn puts the LO exit at the mixer end; it puts R204 at the can's north-west corner (far side), and the PLL does
-   not fit against the can's east side (MCU unit to x 21.2 down to y 22.9, IF chain to x 23.3 below y 32). VTUNE drawn from R108 between
-   RJ1's pads, up outside the can's east wall, along the top edge into R204: 57.7 mm. Anticlockwise turn: VTUNE about 5 mm but the LO exit at
-   the can's top, LO line about 40 mm down past the can, crossing VTUNE: not built. Owner to decide: accept 57.7 mm, or VTUNE about 23 mm with
-   the PLL between the can and the MCU (MCU and U2 about 9 mm east, U2 below J3 on the right: not the sketch).
-   Crossings found (topology, not the router): VTUNE and RF_FB tie the PLL to the RF column, so the can and the IF/PLL/PA side get +3.3 V from
-   U2 only across them: +3.3 V lane along the top edge above J5 and down beside the can into RJ1 (over VTUNE and RF_FB) and RJ2 (over RF_FB),
-   RC1206JR-070RL (stock-checked; BOM and parts-log rows updated). Still open (README "Open connections"): (a) VRM lines on MCU pins 29-31 are
-   trapped by the MCU unit's U5/C621/C622/R608 and the lane; VRM_PG routes 98 mm round the MCU and blocks the channel for the PLL lines,
-   REF_MCU, DACs and sense lines; (b) REF_MCU (PH0 only) forces PLL_CLK to cross it; (c) STREAM (PA7 only) crosses the two DAC lines (PA4/PA5);
-   (d) +5V0_VP to R102 crosses the MCU-PLL lines; (e) U14's +3.3 V crosses DRV_TRIM/VG_FINAL; (f) +3V3_VCO cannot reach U3 pin 1 inside the
-   VCO unit's +2V8_VCO copper.
-   Owner (20 December 2026), on R608: bad routing, learn from the example. R608 (VRM_PG pull-up) sits in the MCU unit with U5/C621/C622 and
-   walls off MCU pins 29-31; VRM_PG, a low-priority status net, then took 98 mm round the MCU and blocked the channel, and the lines behind it
-   came up open. Rule from now on: a low-priority net (pull-ups, status, enable, sense, slow control) never detours to block other nets; it
-   takes a 0 Ω bridge (1206, 0805 or 0603) over what is in its way, one or two bridges if needed. Next round:
-   1. R608: move it east of the MCU, out of the MCU unit, reached through one or two 0 Ω bridges, so pins 29-31 open downward.
-   2. Find every similar case on the board: each open connection and each long detour (route length over about 2x the straight distance),
-      name the low-priority net that blocks it, and fix it the same way (bridge it or move its part). List them in README, before and after.
-   3. Bridges for (b)-(e), (f) from inside the can; then route to 0 open, DRC 0, ERC 0, parity 0; stock check of any new bridge part
-      (rule 11); post the open-connection picture before and the routed picture after.
-   Item 26: the MCU's VRM_MODE and VRM_TRIM lines go (PS/SYNC of U9 tied high, no V_PA set-point trim, PRD 06 §2.1, PRD 07 §1): remove them
-   from the schematic and the board.
-   PA block (owner, 20 December 2026): both stages with J1 are 17.66 x 11.91 mm, not 15 x 15; the block sits turned -90 degrees with
-   FL1 / FL2 above it. Fit it.
-   Floor plan (owner, 20 December 2026, `src/pcb/floorplan_owner2.webp`; it replaces the floor plan above): "floorplan still need
-   work, push VCO, Mixer, PA, bias and 8.6V counterclockwise, and get the top left corner for the PLL." As rigid units: top row the PLL
-   unit (U1, loop filter, TCXO) in the top-left corner, the MCU U6 top middle, U2 (+3.3 V) top right; left middle the VCO can directly
-   below the PLL (VTUNE and RF_FB short); bottom left the mixer MX1 with the IF chain and SAWs; bottom middle the PA block (17.66 x 11.91,
-   J1); bottom right of the PA the bias / U7; right middle the 8.6 V converter (U9, L601, switching side facing the board edge, away from
-   the PLL and VCO); the centre left open for the MCU's lines down to bias and converter. The bridge rule for low-priority nets and R608
-   east through bridges stay. Report VTUNE, RF_FB and LO lengths and the board size; post the open-connection picture first, then the
-   routed one.
+6. **Front-end KiCad layout on the owner's floor plan** (branch `frontend-layout`, worktree /home/ubuntu/tx915_frontend, `src/pcb/`).
+   Floor plan (owner, 20 December 2026, `src/pcb/floorplan_owner2.webp`): "push VCO, Mixer, PA, bias and 8.6V counterclockwise, and get the
+   top left corner for the PLL." As rigid units (internal routing kept): top row the PLL unit (U1, loop filter, TCXO) in the top-left
+   corner, the MCU U6 top middle, U2 (+3.3 V) top right; left middle the VCO can directly below the PLL; bottom left the mixer MX1 with the
+   IF chain and the SAWs; bottom middle the PA block (both stages with J1, 17.66 x 11.91 mm, turned -90 degrees, FL1 / FL2 above its RF
+   input); bottom right of the PA the bias / U7; right middle the 8.6 V converter (U9, L601, switching side facing the board edge, away from
+   the PLL and the VCO; report the inductor's distance to the PLL and the can); the centre left open for the MCU's lines down to bias and
+   converter. Inside the can, U3 (the VCO's LDO) turned +90 degrees so that the can gets narrower.
+   Priorities (owner): VTUNE as short as possible from the loop filter to the varactor (R204 / D1); LO_OUT is a large signal and may run
+   longer. RF_FB (the LO tap R213 to the PLL's RF input) runs up the west side of the can to the PLL, with no jumper over it.
+   Rule (owner): a low-priority net (pull-ups, status, enable, sense, slow control) never detours to block other nets; it takes a 0 ohm
+   bridge (1206, 0805 or 0603) over what is in its way, one or two bridges if needed; R608 (VRM_PG pull-up) sits east of the MCU, out of
+   the MCU unit. Item 26: no VRM_MODE / VRM_TRIM lines (U9's PS/SYNC tied high).
+   Done when: 0 open connections, DRC 0, ERC 0, parity 0, no tracks on L2, no dangling items; every bridge stocked with a parts-log row and
+   a screenshot (`src/CLAUDE.md` rule 11); each open connection and long detour (over about 2x the straight distance) of the previous
+   board listed in README with its blocking net, before and after; board as small as this allows, size reported; VTUNE, RF_FB and LO
+   lengths reported; the open-connection picture posted first, then the routed one (black straight lines pad to pad).
+   State (this commit): units placed on the floor plan, 52.0 x 63.9 mm, routing not run. PLL turned half a turn (VTUNE and the RF input on
+   its south side over the can, the digital pins north): VTUNE 6.3 mm (the collage's quarter-turn PLL: about 17 mm). Owner to decide, with
+   the picture posted (`conflict.png`): (1) RF_FB up the west side must cross VTUNE in the gap between the PLL and the can (R108 on the
+   PLL's south side to R204 at the can's north-west corner splits that gap; the RF input C114 is east of it) in either PLL orientation:
+   a 0603 0 ohm in RF_FB with VTUNE between its pads, or RF_FB east of the can (52 mm, no jumper over it); (2) the can's east wall can come
+   in only to x 15.8 (the tank's 3 mm keep-clear round L1, PRD 02 section 3.1), 1.2 mm narrower than now once U3 is turned and moved in;
+   (3) U3 +90 degrees as KiCad counts it puts its +3.3 V pins away from the can's supply entry; -90 degrees puts them facing it.
 
 ## Decisions (owner)
 

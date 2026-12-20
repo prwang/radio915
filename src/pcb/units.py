@@ -13,16 +13,20 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = json.load(open(os.path.join(HERE, "units", "copper_35890e7.json")))
 STAGE = {p["ref"]: p["stage"][:2] for p in design.PARTS}
 
+PLL_T = (35.82, 34.38)   # translation of the PLL unit (half a turn about the origin of the source layout)
+VCO_DY = 14.6             # the VCO can and the mixer moved down under the PLL
+
 # unit: (parts, (a, b, c, d, e, f, turn)) with new x = a*x + b*y + c, new y = d*x + e*y + f, orientation + turn
 UNITS = {
-    # VCO can, a quarter turn clockwise into the top of the left column: tank at the top, the LO stage at the bottom
+    # PLL, loop filter and reference in the top-left corner, turned half a turn: the loop filter (VTUNE) and the RF input
+    # on the south side facing the can, the digital pins north, the reference east
+    "01 PLL": ([r for r in STAGE if STAGE[r] == "01"], (-1, 0, PLL_T[0], 0, -1, PLL_T[1], 180)),
+    # VCO can directly below the PLL, a quarter turn clockwise: tank and varactor feed R204 at the top under the loop
+    # filter (shortest VTUNE, owner), the LO stage at the bottom
     "02 VCO": ([r for r in STAGE if STAGE[r] == "02" and r not in ("C218", "R213")],
-               (0, -1, 21.5, 1, 0, -9.3, -90)),
-    # PLL, loop filter and reference, a quarter turn anticlockwise: loop filter (VTUNE) and RF input on the west, the
-    # digital pins east, below the MCU and east of the IF chain
-    "01 PLL": ([r for r in STAGE if STAGE[r] == "01"], (0, 1, 4.72, -1, 0, 63.32, 90)),
-    # mixer and IF modulator: the mixer under the LO drop, the IF chain running east
-    "03 IF": (["MX1", "C11", "L11", "C10", "L10"], (1, 0, -36.16, 0, 1, 2.2, 0)),
+               (0, -1, 21.5, 1, 0, -9.3 + VCO_DY, -90)),
+    # mixer and IF chain under the LO drop at the bottom left, the IF chain running east
+    "03 IF": (["MX1", "C11", "L11", "C10", "L10"], (1, 0, -36.16, 0, 1, 2.2 + VCO_DY, 0)),
     # MCU with its decoupling, J5 pads and its LDO
     "07 MCU": ([r for r in STAGE if STAGE[r] == "07"] + ["U5", "C621", "C622"], (1, 0, -22.6, 0, 1, 0.2, 0)),
     # +3.3 V RF converter with its filter
@@ -33,9 +37,8 @@ OF = {r: u for u, (refs, _) in UNITS.items() for r in refs}
 # parts taken out of a unit, placed by placement.py and joined by the router (owner, 20 December 2026: R608, the VRM_PG
 # pull-up, walled the MCU's pins 29-31 off inside the MCU unit). The unit's nets still count as internal without the part's
 # pads; the unit tracks left with a free end where the part's pads were are pruned by routing.lay_units().
-# R608: east of the MCU's right pins, on VRM_PG's line. R102: the PLL's VP filter, a 1206 at the PLL's east side whose pad
-# gap the MCU-PLL lines pass. U10: the IF buffer turned half a turn, its STREAM pin facing east to the corridor beside the PLL.
-TAKEN_OUT = {"R608": "07 MCU", "R102": "01 PLL", "U10": "03 IF"}
+# R608: east of the MCU's right pins, on VRM_PG's line. U10: the IF buffer turned half a turn, its STREAM pin facing east.
+TAKEN_OUT = {"R608": "07 MCU", "U10": "03 IF"}
 
 
 def xf(t, x, y):

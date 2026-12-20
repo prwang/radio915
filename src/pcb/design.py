@@ -125,7 +125,7 @@ C("C104", "10p", "+2V8_SYN", G, S1, note="DVDD")
 C("C105", "100n", "VP_PLL", G, S1, note="VP")
 C("C106", "10p", "VP_PLL", G, S1, note="VP")
 C("C107", "10u", "VP_PLL", G, S1, size="0805", note="VP filter (PRD 01 §1)")
-R("R102", "100", "+5V0_VP_B", "VP_PLL", S1, size="1206", note="VP filter (PRD 01 §1); a 1206: the four MCU-PLL lines and REF_MCU pass between its pads")
+R("R102", "100", "+5V0_VP_B", "VP_PLL", S1, note="VP filter (PRD 01 §1)")
 part("Y1", "TCXO", "26 MHz TCXO", {"1": None, "2": G, "3": "REF_OSC", "4": "+2V8_SYN"},
      "Oscillator:Oscillator_SMD_SiT_PQFN-4Pin_2.0x1.6mm", S1, mpn="ABRACON FT1MHUPM26.0-T1",
      note="pin 1 assumed NC, pinout to be confirmed (task 01-DAT-1)")
