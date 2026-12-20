@@ -7,3 +7,4 @@ src/prototypes/results/.jax_cache/
 # worktrees of agents
 .claude/
 src/prototypes/results/.field_cache.json
+src/pcb/units/*.kicad_prl

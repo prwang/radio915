@@ -51,21 +51,36 @@ result, what is left) in the same commit as its work, and deletes it when the ta
 
 28. **PA block into KiCad, exact copy of the field model of record** (owner, 20 December 2026: "did the PA integrate, at least is the external
    fanout pad at the right coordinates? how do you do the direct layout interop copy? how do they put the connector and components exactly at
-   what we prescribed?"). Today the board's PA1 is a keep-out footprint (`src/pcb/gen_footprints.py` PA_BLOCK, branch `frontend-layout`) with
-   six interface pads and J1's position typed in by hand from the model ("model x ...") and never checked against it; none of the PA copper
-   or parts is on the board. Do (branch `pa-interop` from drain-connection, worktree /home/ubuntu/tx915_pa_interop):
-   1. Export from the geometry of record (40d83d41: `src/geometry/final_stage.py`, `src/prototypes/input_stage.py` drawn_b/ports_b, the
-      field key's copper polygons, vias, port sheets in integer nm) a KiCad unit for `src/pcb/units.py`: F.Cu copper as it is drawn (polygons as
-      custom-shape pads or zones, net-assigned), the L1-L2 vias, and every part (GRF2013 U8, EPC2038, the 0402 capacitors and resistors, L_D,
-      J1 `Connector_Coaxial:U.FL_Hirose_U.FL-R-SMT-1_Vertical`) as real footprints at the model's positions and rotations, with the
-      reference designators and nets of `src/pcb/design.py`; the interface pads (RF in from FL2, V_PA, +3.3 V RF, VG_FINAL, DRV_TRIM) at
-      the ends of the model's feed traces.
-   2. Round-trip check, generated not typed: read the KiCad unit back (pcbnew), rebuild the field key's geometry from it and compare with the
-      model in nm (copper polygons, via centres, part pad centres, J1 pad centres); the check passes only if every item agrees within 1 µm
-      (or the field key hash is identical). Report the six interface-pad coordinates from the model next to the ones in today's PA_BLOCK.
-   3. A picture (KiCad render of the unit with the model outline overlaid) posted; commit; then tell the layout (item 6) to merge: the
-      layout replaces PA1's keep-out with this unit as a rigid unit (rotation 270 as today), no edits inside it.
-   Done: round-trip PASS, picture posted, branch ready for frontend-layout to merge; this item updated or deleted.
+   what we prescribed?"). State: done on branch `pa-interop` (worktree /home/ubuntu/tx915_pa_interop), waiting for the layout (item 6) to merge it.
+   - `src/pcb/pa_unit.py` writes the unit `src/pcb/units/pa_block.kicad_pcb` from `final_stage.layout()` (geometry key 40d83d41e74b4b93e373),
+     in integer nm, frame of today's PA_BLOCK (unit x = model x − 4.311 mm, unit y = 1.175 mm − model y): the 19 F.Cu polygons as filled
+     net-assigned copper polygons, clipped to the 17.66 × 11.91 mm box (the field model continues the feeds 10.4 mm beyond it); the 24 vias; 15
+     footprints: Q5 EPC2038 (bump lands, die at 45°), U8 GRF2013 (DFN-6 lands of `input_stage.build_b`, 90°), C501–C510 and R501–R502 (CH, C2,
+     C3, C4, CB, V_PA bypass, C_BLK, C_BYP, C_DEC, C_IN; R_BIAS, R_EN; values of `final_stage_field_parts.json` and `stage05.yaml`), J1 from KiCad's
+     library as it is. Every pad is the model's copper under it, so no pad adds copper. One net per copper polygon (a polygon is one DC node:
+     LF joins the drain to V_PA, L_D the driver output to +3.3 V, the tuning traces are ground): PA1's nets SAW_OUT, V_PA, +3V3_PA, VG_PA,
+     DRV_TRIM, ANT (the whole output from CB to J1), GND, and inside PA_GATE, PA_VENABLE, PA_RFIN. Table of parts, pad nets and interface
+     points: `units/pa_block.json`. The printed inductors are copper of their polygon, not footprints.
+   - `src/pcb/pa_roundtrip.py` reads the board back with pcbnew and compares with a fresh `layout()`: RESULT PASS on the unit file and on a copy
+     placed by `pa_unit.place()` at PA1's (72, 94.3) mm, rotation 270: 19 / 19 copper polygons identical in nm vertex for vertex, 24 / 24 via
+     centres within 1 nm, 38 pads on 15 footprints within 1 nm, every pad inside the copper on its own net, each part's port sheet between the
+     copper of its two pads; DRC of the unit board 0 shorts, 0 unconnected. A unit moved by 0.5 µm fails. The field key itself is not
+     reproduced, because the unit leaves out the feeds' continuation outside the box.
+   - Interface points of the model against today's PA_BLOCK (unit frame, mm, feed centre on the box edge; PA_BLOCK's pads are 0.8 mm long, centred
+     0.4 mm inside the edge): RF in (SAW_OUT) x −6.179304 / −6.179; RF out (J1 signal pad) (6.215321, 1.175) / (6.215, 1.175); V_PA x −6.438371 /
+     −6.438; +3V3_PA y −1.538195 / −1.538; VG_PA x −5.424053 / −5.424; DRV_TRIM x −7.079304 / −7.079; J1 centre x 7.740321 / 7.740; box half
+     8.8406 × 5.9540 / 8.841 × 5.954. PA_BLOCK agrees within 0.4 µm. Its pads are wider than the feeds (V_PA 0.4 for 0.3 mm, +3V3_PA 0.4 for
+     0.2, VG_PA and DRV_TRIM 0.3 for 0.2).
+   - Pictures (posted): `src/pcb/pictures/pa_unit.png`, `pa_unit_input.png` (KiCad plot with the model's outline from `layout()` overlaid).
+   - The model's copper does not meet the board rules (`tx915_frontend.kicad_pro`) at these points. The unit keeps the model as it is and
+     DRC reports them; changing them changes the field geometry: 8 vias narrower than 0.60 mm because their land is (the source pads' six
+     at 0.50 mm, U8 paddle's two outer at 0.40 mm; annular ring 0.10 / 0.05 mm against 0.15); hole-to-hole 0.05 mm between U8's paddle vias
+     (0.35 mm pitch, 0.30 mm drill) and 0.20 mm in the source and C_DEC / C_BYP via rows against 0.25; copper 0.0995 mm wide between the
+     source-pad vias against 0.1524; J1's library courtyard overlaps C504's body. The model's 0402 ends overlap their copper unevenly (C_IN's SAW
+     end 0.10 mm, R_BIAS 0.20 mm, the others 0.25–0.30 mm).
+   Merge into frontend-layout (item 6): merge `pa-interop`; remove PA1 (and the PA_BLOCK footprint) and the separate J1; put the unit with
+   `pa_unit.place(board, (x, y), 270)` as one rigid unit, no edits inside; add its parts with the refs and pad nets of `units/pa_block.json` to
+   `design.py` for schematic parity; route to the interface points; run `pa_roundtrip.py <board> <x> <y> 270` on the placed board (PASS needed).
 
 ## Decisions (owner)
 
