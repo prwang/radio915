@@ -127,12 +127,12 @@ Acceptance of the final stage (harmonics: the worst of the 902, 915 and 928 MHz 
   stage 05     5f (worst channel)                                               -70.000     -88.132     -85.555   met
   stage 05     6f (worst channel)                                               -70.000     -80.298     -83.084   met
   stage 05     7f (worst channel)                                               -55.000     -59.589     -61.005   met
-  final stage  battery-to-RF (SYS-3), 915 MHz                                     0.500       0.516       0.516   met
-  final stage  battery-to-RF (SYS-3), 902 MHz                                     0.500       0.506       0.510   met
-  final stage  battery-to-RF (SYS-3), 928 MHz                                     0.500       0.520       0.515   met
-  stage 05     drain efficiency against its break-even (information), 915 MHz     0.773       0.808       0.815   
-  stage 05     drain efficiency against its break-even (information), 902 MHz     0.773       0.786       0.803   
-  stage 05     drain efficiency against its break-even (information), 928 MHz     0.773       0.816       0.813   
+  final stage  battery-to-RF (SYS-3), 915 MHz                                     0.500       0.526       0.526   met
+  final stage  battery-to-RF (SYS-3), 902 MHz                                     0.500       0.515       0.520   met
+  final stage  battery-to-RF (SYS-3), 928 MHz                                     0.500       0.530       0.525   met
+  stage 05     drain efficiency against its break-even (information), 915 MHz     0.754       0.808       0.815   
+  stage 05     drain efficiency against its break-even (information), 902 MHz     0.754       0.786       0.803   
+  stage 05     drain efficiency against its break-even (information), 928 MHz     0.754       0.816       0.813   
   input stage  |Gamma| at RF_OUT, 915 MHz                                         0.100       0.070       0.065   met
   input stage  match loss, 915 MHz                                                0.300       0.146       0.613   
   input stage  |Gamma| at RF_OUT, 902 MHz                                         0.100       0.046       0.092   met

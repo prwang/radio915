@@ -7,7 +7,8 @@ Used by digital_if_table.py (the stored patterns) and digital_if_chain.py (level
   above it from the next channel, so the image (30 MHz from the carrier) and its mirror stay below 960 MHz.
 - SAW: RFMi SF2098H at its guaranteed attenuation (RFM datasheet of 9/20/11, minimum attenuation), zero phase, linear in dB
   between the passband edge and the first guaranteed point; nothing is guaranteed at 882.5-902 and 928-970 MHz.
-- Final: a hard limiter (worst case for the mirrored image); only the zone around the carrier.
+- Final: a hard limiter (worst case for the mirrored image); only the zone around the carrier. Optionally its output is multiplied by a supply
+  modulation, the complex gain of the final against time (the V_PA converter's burst ripple through the final, vpa_pfm.py).
 Not in the model: clock jitter, unequal edges of the stream, SAW ripple and group delay, AM-PM of the real driver and final.
 Outputs per channel: share of power in +/-1.5 MHz (1.5 chip rates), error vector in that band, highest 100 kHz outside 902-928 MHz against
 the highest inside, highest 1 MHz from 960 MHz up against the total. Limit of the last: -41.2 dBm/MHz EIRP at +28 dBm = -69.2 dBc/MHz.
@@ -22,10 +23,11 @@ SAW_F = [0, 857.4, 857.5, 882.5, 902, 928, 970, 1005, 1006, 1110, 1111, 3000]
 SAW_A = [40, 40, 35, 35, 0, 0, 35, 35, 45, 45, 30, 30]
 
 
-def chain(label, x, v, ch, lc, ifshape, leak_dbc, saws):
+def chain(label, x, v, ch, lc, ifshape, leak_dbc, saws, supply=None):
     """x: ideal complex envelope per bit; v: the +/-1 stream; ch: channel in MHz; lc(f): IF filter transfer, f in MHz;
     ifshape: the IF port's nonlinearity on the filtered waveform; leak_dbc: LO through the mixer against the signal; saws: number of
-    SAWs. Prints one line and returns (before, after) the limiter."""
+    SAWs; supply(t): complex gain of the final at the times t [us], applied after the limiter (None: constant). Prints one line and returns
+    (before, after) the limiter."""
     n = len(v) * OS
     f = np.fft.fftfreq(n, 1 / (FS * OS))
     V = np.fft.fft(ifshape(np.real(np.fft.ifft(np.fft.fft(np.repeat(v, OS)) * lc(f)))))
@@ -37,7 +39,10 @@ def chain(label, x, v, ch, lc, ifshape, leak_dbc, saws):
     B = B * 10 ** (-saws * np.interp(rf, SAW_F, SAW_A) / 20)
     s = np.fft.ifft(B)
     out = []
-    for y in (s, s / np.maximum(np.abs(s), 1e-12)):
+    lim = s / np.maximum(np.abs(s), 1e-12)
+    if supply is not None:
+        lim = lim * supply(np.arange(n) / (FS * OS))
+    for y in (s, lim):
         Y = np.fft.fft(y)
         P = np.abs(Y) ** 2
         P /= P.sum()

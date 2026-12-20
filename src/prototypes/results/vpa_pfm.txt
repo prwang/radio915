@@ -1,0 +1,174 @@
+Window in power save, 0.1 % divider: 8.541 ... 8.918 V (reference -1 / +3 %, divider +/-0.18 %); typically 8.730 V (+1 %)
+Burst calibration: Figure 32 (5 V in, boost) inductor current in a burst 0.580 A; Figure 34 (12 V in, buck) 0.580 A; TI board's effective output capacitance 10.2 / 13.4 uF; rates 133 / 115 kHz
+
+Final at the design point, 915 MHz, stored network (gate swing 1.446 V held, 8.643 V): AM 9.43 %/V of V_PA (0.815 dB/V), AM-to-PM 0.207 deg/V (static model); incremental load on V_PA 115.9 ohm (89.9 ohm DC)
+  gate bias: AM 35.1 %/V, AM-to-PM -4.46 deg/V
+
+Bursts in time (comparator window 50 mV, post-filter 1 uH + 22 uF, ESR 3 mohm, resonance 33.9 kHz):
+  cell  load   C_out    DCR      rate   converter p-p   feed ripple pk   first sideband bound [dBc]
+  3.0   90   13.6 uF  20 mohm   25.7 kHz    52.1 mV         24.6 mV         -58.7
+  3.0   90   13.6 uF  50 mohm   26.0 kHz    51.7 mV         23.9 mV         -58.9
+  3.0   90   17.7 uF  20 mohm   23.3 kHz    51.7 mV         23.6 mV         -59.1
+  3.0   90   17.7 uF  50 mohm   23.5 kHz    51.5 mV         23.3 mV         -59.2
+  3.0   90   23.0 uF  20 mohm   21.0 kHz    51.2 mV         22.2 mV         -59.6
+  3.0   90   23.0 uF  50 mohm   21.1 kHz    51.3 mV         22.4 mV         -59.5
+  3.0   90   30.0 uF  20 mohm   18.7 kHz    51.0 mV         20.7 mV         -60.2
+  3.0   90   30.0 uF  50 mohm   18.6 kHz    50.9 mV         21.8 mV         -59.8
+  3.0   90   39.0 uF  20 mohm   12.5 kHz    50.6 mV         35.7 mV         -55.5
+  3.0   90   39.0 uF  50 mohm   16.2 kHz    50.3 mV         22.2 mV         -59.6
+  3.0   90   50.7 uF  20 mohm   11.3 kHz    50.6 mV         30.1 mV         -57.0
+  3.0   90   50.7 uF  50 mohm   11.6 kHz    50.5 mV         29.6 mV         -57.1
+  3.0   90   66.0 uF  20 mohm    9.9 kHz    50.4 mV         26.2 mV         -58.2
+  3.0   90   66.0 uF  50 mohm    9.9 kHz    50.4 mV         26.3 mV         -58.1
+  3.0  100   13.6 uF  20 mohm   23.5 kHz    52.4 mV         37.5 mV         -55.0
+  3.0  100   13.6 uF  50 mohm   23.7 kHz    52.2 mV         35.8 mV         -55.4
+  3.0  100   17.7 uF  20 mohm   21.5 kHz    51.1 mV         28.3 mV         -57.5
+  3.0  100   17.7 uF  50 mohm   21.8 kHz    51.2 mV         27.4 mV         -57.8
+  3.0  100   23.0 uF  20 mohm   19.6 kHz    51.3 mV         26.8 mV         -57.9
+  3.0  100   23.0 uF  50 mohm   19.7 kHz    50.9 mV         25.6 mV         -58.3
+  3.0  100   30.0 uF  20 mohm   17.6 kHz    51.0 mV         25.0 mV         -58.6
+  3.0  100   30.0 uF  50 mohm   17.6 kHz    50.8 mV         23.7 mV         -59.0
+  3.0  100   39.0 uF  20 mohm   13.0 kHz    50.6 mV         34.8 mV         -55.7
+  3.0  100   39.0 uF  50 mohm   15.3 kHz    50.5 mV         24.5 mV         -58.7
+  3.0  100   50.7 uF  20 mohm   11.7 kHz    50.5 mV         28.8 mV         -57.3
+  3.0  100   50.7 uF  50 mohm   11.8 kHz    50.5 mV         27.7 mV         -57.7
+  3.0  100   66.0 uF  20 mohm    9.2 kHz    50.3 mV         32.0 mV         -56.4
+  3.0  100   66.0 uF  50 mohm    9.7 kHz    50.4 mV         28.0 mV         -57.6
+  3.0  110   13.6 uF  20 mohm   39.2 kHz    52.4 mV         29.7 mV         -57.1
+  3.0  110   13.6 uF  50 mohm   21.0 kHz    51.3 mV         30.0 mV         -57.0
+  3.0  110   17.7 uF  20 mohm   19.2 kHz    51.1 mV         29.7 mV         -57.1
+  3.0  110   17.7 uF  50 mohm   19.4 kHz    50.5 mV         29.0 mV         -57.3
+  3.0  110   23.0 uF  20 mohm   17.6 kHz    51.1 mV         28.2 mV         -57.5
+  3.0  110   23.0 uF  50 mohm   17.7 kHz    50.5 mV         27.3 mV         -57.8
+  3.0  110   30.0 uF  20 mohm   15.9 kHz    51.0 mV         26.8 mV         -58.0
+  3.0  110   30.0 uF  50 mohm   15.9 kHz    50.5 mV         25.7 mV         -58.3
+  3.0  110   39.0 uF  20 mohm   13.5 kHz    50.7 mV         28.3 mV         -57.5
+  3.0  110   39.0 uF  50 mohm   13.7 kHz    50.6 mV         26.0 mV         -58.2
+  3.0  110   50.7 uF  20 mohm   11.8 kHz    50.5 mV         24.2 mV         -58.8
+  3.0  110   50.7 uF  50 mohm   11.8 kHz    50.4 mV         24.5 mV         -58.7
+  3.0  110   66.0 uF  20 mohm    8.8 kHz    50.3 mV         30.8 mV         -56.7
+  3.0  110   66.0 uF  50 mohm    9.1 kHz    50.3 mV         29.3 mV         -57.2
+  3.7   90   13.6 uF  20 mohm   94.6 kHz    53.4 mV          5.7 mV         -71.4
+  3.7   90   13.6 uF  50 mohm   94.1 kHz    53.0 mV          5.0 mV         -72.5
+  3.7   90   17.7 uF  20 mohm   34.5 kHz    52.5 mV         41.8 mV         -54.1
+  3.7   90   17.7 uF  50 mohm   34.6 kHz    52.9 mV         40.7 mV         -54.3
+  3.7   90   23.0 uF  20 mohm   21.2 kHz    51.6 mV         46.4 mV         -53.2
+  3.7   90   23.0 uF  50 mohm   29.2 kHz    51.1 mV         42.3 mV         -54.0
+  3.7   90   30.0 uF  20 mohm   19.2 kHz    50.6 mV         32.2 mV         -56.4
+  3.7   90   30.0 uF  50 mohm   19.6 kHz    50.9 mV         30.8 mV         -56.8
+  3.7   90   39.0 uF  20 mohm   17.3 kHz    51.0 mV         28.3 mV         -57.5
+  3.7   90   39.0 uF  50 mohm   17.5 kHz    50.9 mV         27.1 mV         -57.9
+  3.7   90   50.7 uF  20 mohm   15.4 kHz    50.4 mV         25.3 mV         -58.5
+  3.7   90   50.7 uF  50 mohm   15.2 kHz    50.4 mV         24.7 mV         -58.7
+  3.7   90   66.0 uF  20 mohm   11.8 kHz    50.5 mV         30.6 mV         -56.8
+  3.7   90   66.0 uF  50 mohm   12.1 kHz    50.4 mV         28.5 mV         -57.4
+  3.7  100   13.6 uF  20 mohm   36.4 kHz    54.0 mV         45.7 mV         -53.3
+  3.7  100   13.6 uF  50 mohm   95.9 kHz    53.0 mV          4.9 mV         -72.8
+  3.7  100   17.7 uF  20 mohm   78.9 kHz    52.5 mV          7.1 mV         -69.5
+  3.7  100   17.7 uF  50 mohm   26.9 kHz    51.6 mV         28.8 mV         -57.3
+  3.7  100   23.0 uF  20 mohm   29.9 kHz    52.7 mV         47.5 mV         -53.0
+  3.7  100   23.0 uF  50 mohm   24.1 kHz    51.4 mV         27.5 mV         -57.7
+  3.7  100   30.0 uF  20 mohm   20.6 kHz    51.2 mV         29.5 mV         -57.1
+  3.7  100   30.0 uF  50 mohm   21.1 kHz    51.2 mV         27.3 mV         -57.8
+  3.7  100   39.0 uF  20 mohm   18.4 kHz    50.9 mV         25.3 mV         -58.4
+  3.7  100   39.0 uF  50 mohm   18.6 kHz    50.9 mV         24.6 mV         -58.7
+  3.7  100   50.7 uF  20 mohm   16.1 kHz    50.7 mV         22.7 mV         -59.4
+  3.7  100   50.7 uF  50 mohm   16.0 kHz    50.7 mV         23.2 mV         -59.2
+  3.7  100   66.0 uF  20 mohm   11.6 kHz    50.5 mV         33.1 mV         -56.1
+  3.7  100   66.0 uF  50 mohm   12.1 kHz    50.4 mV         31.1 mV         -56.7
+  3.7  110   13.6 uF  20 mohm   66.4 kHz    54.7 mV         37.4 mV         -55.1
+  3.7  110   13.6 uF  50 mohm   96.3 kHz    53.0 mV          4.5 mV         -73.5
+  3.7  110   17.7 uF  20 mohm   79.2 kHz    52.4 mV          6.9 mV         -69.7
+  3.7  110   17.7 uF  50 mohm   79.1 kHz    52.3 mV          6.2 mV         -70.6
+  3.7  110   23.0 uF  20 mohm   23.8 kHz    51.8 mV         25.9 mV         -58.3
+  3.7  110   23.0 uF  50 mohm   23.9 kHz    51.5 mV         26.3 mV         -58.1
+  3.7  110   30.0 uF  20 mohm   21.4 kHz    51.2 mV         24.1 mV         -58.9
+  3.7  110   30.0 uF  50 mohm   21.5 kHz    51.2 mV         24.6 mV         -58.7
+  3.7  110   39.0 uF  20 mohm   18.9 kHz    51.0 mV         22.2 mV         -59.6
+  3.7  110   39.0 uF  50 mohm   18.9 kHz    50.9 mV         23.1 mV         -59.3
+  3.7  110   50.7 uF  20 mohm   16.4 kHz    50.8 mV         21.4 mV         -59.9
+  3.7  110   50.7 uF  50 mohm   16.3 kHz    50.7 mV         22.7 mV         -59.4
+  3.7  110   66.0 uF  20 mohm   11.5 kHz    50.5 mV         33.6 mV         -56.0
+  3.7  110   66.0 uF  50 mohm   12.1 kHz    50.4 mV         32.0 mV         -56.4
+  4.2   90   13.6 uF  20 mohm   98.2 kHz    53.7 mV          5.9 mV         -71.1
+  4.2   90   13.6 uF  50 mohm   98.0 kHz    53.5 mV          4.5 mV         -73.5
+  4.2   90   17.7 uF  20 mohm   40.3 kHz    53.0 mV         40.5 mV         -54.4
+  4.2   90   17.7 uF  50 mohm   40.5 kHz    52.8 mV         40.1 mV         -54.5
+  4.2   90   23.0 uF  20 mohm   35.9 kHz    52.8 mV         40.0 mV         -54.5
+  4.2   90   23.0 uF  50 mohm   35.6 kHz    52.4 mV         38.2 mV         -54.9
+  4.2   90   30.0 uF  20 mohm   19.4 kHz    51.3 mV         47.9 mV         -52.9
+  4.2   90   30.0 uF  50 mohm   19.2 kHz    51.2 mV         42.6 mV         -53.9
+  4.2   90   39.0 uF  20 mohm   17.1 kHz    50.6 mV         33.7 mV         -56.0
+  4.2   90   39.0 uF  50 mohm   17.4 kHz    50.6 mV         33.0 mV         -56.1
+  4.2   90   50.7 uF  20 mohm   15.3 kHz    50.5 mV         28.9 mV         -57.3
+  4.2   90   50.7 uF  50 mohm   15.4 kHz    50.5 mV         28.5 mV         -57.4
+  4.2   90   66.0 uF  20 mohm   13.2 kHz    50.7 mV         27.1 mV         -57.9
+  4.2   90   66.0 uF  50 mohm   13.2 kHz    50.6 mV         26.1 mV         -58.2
+  4.2  100   13.6 uF  20 mohm  101.7 kHz    53.3 mV          5.2 mV         -72.3
+  4.2  100   13.6 uF  50 mohm  101.8 kHz    53.6 mV          3.6 mV         -75.5
+  4.2  100   17.7 uF  20 mohm   83.0 kHz    53.1 mV          7.8 mV         -68.7
+  4.2  100   17.7 uF  50 mohm   41.1 kHz    53.4 mV         39.9 mV         -54.5
+  4.2  100   23.0 uF  20 mohm   42.2 kHz    52.7 mV         47.4 mV         -53.0
+  4.2  100   23.0 uF  50 mohm   27.7 kHz    51.5 mV         31.3 mV         -56.6
+  4.2  100   30.0 uF  20 mohm   25.3 kHz    51.4 mV         32.7 mV         -56.2
+  4.2  100   30.0 uF  50 mohm   25.0 kHz    51.1 mV         30.0 mV         -57.0
+  4.2  100   39.0 uF  20 mohm   18.2 kHz    51.1 mV         34.5 mV         -55.8
+  4.2  100   39.0 uF  50 mohm   18.7 kHz    50.9 mV         32.4 mV         -56.3
+  4.2  100   50.7 uF  20 mohm   16.3 kHz    50.7 mV         28.6 mV         -57.4
+  4.2  100   50.7 uF  50 mohm   16.5 kHz    50.7 mV         27.7 mV         -57.7
+  4.2  100   66.0 uF  20 mohm   14.2 kHz    50.6 mV         26.1 mV         -58.2
+  4.2  100   66.0 uF  50 mohm   14.1 kHz    50.5 mV         25.6 mV         -58.3
+  4.2  110   13.6 uF  20 mohm  104.2 kHz    53.7 mV          4.8 mV         -72.8
+  4.2  110   13.6 uF  50 mohm  104.3 kHz    53.5 mV          4.2 mV         -74.0
+  4.2  110   17.7 uF  20 mohm   84.4 kHz    52.8 mV          7.9 mV         -68.6
+  4.2  110   17.7 uF  50 mohm   84.6 kHz    52.6 mV          5.7 mV         -71.3
+  4.2  110   23.0 uF  20 mohm   26.8 kHz    51.2 mV         32.9 mV         -56.2
+  4.2  110   23.0 uF  50 mohm   26.5 kHz    51.6 mV         31.3 mV         -56.6
+  4.2  110   30.0 uF  20 mohm   24.4 kHz    51.4 mV         32.8 mV         -56.2
+  4.2  110   30.0 uF  50 mohm   24.0 kHz    51.1 mV         29.1 mV         -57.2
+  4.2  110   39.0 uF  20 mohm   19.4 kHz    50.9 mV         32.6 mV         -56.3
+  4.2  110   39.0 uF  50 mohm   20.1 kHz    50.9 mV         29.6 mV         -57.1
+  4.2  110   50.7 uF  20 mohm   17.3 kHz    50.8 mV         26.8 mV         -58.0
+  4.2  110   50.7 uF  50 mohm   17.4 kHz    50.7 mV         25.8 mV         -58.3
+  4.2  110   66.0 uF  20 mohm   15.0 kHz    50.7 mV         24.2 mV         -58.8
+  4.2  110   66.0 uF  50 mohm   14.8 kHz    50.6 mV         24.4 mV         -58.8
+  burst rates 9 ... 104 kHz (below the post-filter's resonance the bursts see C_OUT and its 22 uF together)
+  largest feed ripple 47.9 mV pk at 4.2 V, 90 mA, 30.0 uF, 20 mohm, 19.4 kHz -> -52.9 dBc per sideband at most (AM -52.9, PM -81.2 dBc)
+  06-5 (ripple at the feed <= 20 mV pk): NOT MET (48 mV); damping the post-filter to Q = 1 needs about 0.21 ohm in series (2.4 mW at 105 mA)
+  switching inside a burst (2.1-2.7 MHz, 0.65 A peak): 14.8 mV p-p at the converter, x3.5e-04 -> -138 dBc at +/-2.1-2.7 MHz
+
+Charge-pump supply: at most 48 mV at the LDO, through 100 ohm + 10 uF (x0.018 at 9 kHz and above): 863 uV pk at VP. VTUNE ripple that would take the error vector to 10 %: 0.13 rad x 9 kHz / 54 MHz/V = 21 uV pk (no credit for the loop, whose crossover is above the bursts): VP-to-VTUNE rejection of the LDO, the ADF4106 and the loop together >= 32 dB at 9-104 kHz (a requirement: 06-CHK-1, 06-MEAS-1)
+Gate bias (buffer on +5.0 V VP, 1 kohm + 1 nF): the same ripple on the gate would give -41.3 dBc; LDO + buffer supply rejection >= 32 dB at 9-104 kHz keeps it 20 dB under the drain's sidebands (a requirement on the buffer, PRD 06 open question 7)
+
+Chain (digital_if_chain.py's), columns: channel | before the limiter | after the final: in band %, EVM %, outside 902-928 dB, from 960 MHz dBc/MHz
+supply constant                          903   99.4   5.7  -31.2  -102.0 |  99.6   3.4  -28.2   -81.5
+power save, 19 kHz bursts                903   99.4   5.7  -31.2  -102.0 |  99.6   3.4  -28.2   -81.5
+supply constant                          915   99.4   5.7  -34.6  -110.0 |  99.5   3.4  -42.0  -105.4
+power save, 19 kHz bursts                915   99.4   5.7  -34.6  -110.0 |  99.5   3.4  -42.0  -105.4
+supply constant                          927   99.5   5.7  -31.2   -86.6 |  99.6   3.4  -28.2   -71.3
+power save, 19 kHz bursts                927   99.5   5.7  -31.2   -86.6 |  99.6   3.4  -28.2   -71.3
+
+Window top 8.918 V; converter output crest 8.975 V with the whole ripple above it and a load release inside a burst (06-3 / SYS-8: <= 9.0 V, the converter's output range; 25 mV left); at the feed, the window's top plus the largest feed ripple, 8.966 V (the EPC2038 is rated 100 V, the VP LDO's input 25 V)
+  output with the gate fully driven, typical RDS(on), at 8.966 V: +28.81 dBm (<= +30 dBm); +28.42 dBm with RDS(on) maximum
+  PSD at that power: +5.7 dBm / 3 kHz (<= 8 dBm)
+Harmonics at the load, +28.0 dBm, stored network (drain_hb), 2f..7f [dBc] (limits -40 -70 -70 -70 -70 -55); judged at 8.643 and 8.730 V with the computed stray capacitance:
+  stray x 1.0, 915 MHz: 8.64 V  -45.3  -79.0  -76.9  -95.2  -74.0  -69.0 (-3.99) | 8.73 V  -45.2  -79.4  -76.7  -96.9  -74.8  -68.9 (-4.82) | 8.92 V  -45.1  -80.2  -76.4  -99.7  -76.9  -69.3 (-5.14)
+  stray x 1.0, 902 MHz: 8.64 V  -43.6  -70.0  -71.5  -96.3  -79.2  -73.2 (-0.00) | 8.73 V  -43.6  -70.4  -71.6  -96.6  -80.3  -73.2 (-0.37) | 8.92 V  -43.5  -71.2  -71.7  -96.7  -83.3  -74.2 (-1.21)
+  stray x 1.0, 928 MHz: 8.64 V  -47.5  -75.0  -83.9  -90.6  -70.0  -63.8 (+0.00) | 8.73 V  -47.4  -75.3  -82.8  -92.6  -70.7  -64.1 (-0.74) | 8.92 V  -47.3  -76.2  -81.0  -98.4  -72.6  -65.0 (-2.57)
+  stray x 0.8, 915 MHz: 8.64 V  -45.4  -79.1  -77.7  -97.0  -78.6  -76.9 (-5.40) | 8.73 V  -45.4  -79.4  -77.6  -98.5  -79.4  -76.6 (-5.35) | 8.92 V  -45.3  -80.3  -77.3 -101.1  -81.5  -76.8 (-5.26)
+  stray x 0.8, 902 MHz: 8.64 V  -43.8  -70.0  -72.3  -98.2  -83.7  -80.8 (-0.00) | 8.73 V  -43.8  -70.4  -72.4  -98.5  -84.8  -80.7 (-0.36) | 8.92 V  -43.7  -71.2  -72.5  -98.7  -87.8  -81.5 (-1.19)
+  stray x 0.8, 928 MHz: 8.64 V  -47.6  -75.1  -85.2  -92.7  -74.8  -71.5 (-4.81) | 8.73 V  -47.5  -75.5  -84.2  -94.7  -75.5  -71.8 (-5.50) | 8.92 V  -47.4  -76.3  -82.5 -100.3  -77.3  -72.6 (-6.34)
+  stray x 1.2, 915 MHz: 8.64 V  -45.2  -78.9  -76.0  -93.2  -68.9  -63.7 (+1.13) | 8.73 V  -45.1  -79.3  -75.8  -95.1  -69.7  -63.7 (+0.27) | 8.92 V  -45.0  -80.1  -75.3  -98.3  -71.9  -64.4 (-1.86)
+  stray x 1.2, 902 MHz: 8.64 V  -43.5  -70.0  -70.7  -94.2  -74.1  -67.7 (+0.03) | 8.73 V  -43.4  -70.3  -70.7  -94.5  -75.3  -67.8 (-0.34) | 8.92 V  -43.4  -71.2  -70.7  -94.6  -78.2  -68.9 (-0.73)
+  stray x 1.2, 928 MHz: 8.64 V  -47.4  -74.8  -82.4  -88.0  -64.7  -58.8 (+5.32) | 8.73 V  -47.3  -75.2  -81.3  -90.1  -65.5  -59.3 (+4.54) | 8.92 V  -47.2  -76.0  -79.4  -96.0  -67.3  -60.3 (+2.66)
+  worst margin to the mask, judged rows: +0.003 dB (in brackets: the largest harmonic less its limit; the stored network sits on its active conditions, 3f at 902 MHz and 6f at 928 MHz, at the set-point). With stray x 1.2 the harmonic balance exceeds the mask at the set-point already: the stray conditions are judged on output_network_printed.py's current-ratio model, which V_PA does not change
+
+Efficiency, Figure 13 (PFM/PWM, 9 V) at 110 mA: 86.6 % at 3.0 V, 88.1 % at 3.7 V, 89.1 % at 4.2 V
+Battery-to-RF per channel, stored network, overhead 256 mW (efficiency_budget.py):
+  915 MHz: 8.64 V 51.9 / 52.6 / 53.1 % at 3.0 / 3.7 / 4.2 V; 8.73 V 51.6 / 52.3 / 52.7 % at 3.0 / 3.7 / 4.2 V
+  902 MHz: 8.64 V 50.8 / 51.5 / 52.0 % at 3.0 / 3.7 / 4.2 V; 8.73 V 50.5 / 51.2 / 51.6 % at 3.0 / 3.7 / 4.2 V
+  928 MHz: 8.64 V 52.3 / 53.0 / 53.5 % at 3.0 / 3.7 / 4.2 V; 8.73 V 52.0 / 52.7 / 53.2 % at 3.0 / 3.7 / 4.2 V
+
+Judged limits, worst channel, worst burst rate: error vector 3.4 % (constant supply 3.4 %; <= 10 %), outside 902-928 MHz -28.2 dB (<= -20), from 960 MHz -71.3 dBc/MHz (<= -69.2), output +28.81 dBm (<= +30), PSD +5.7 dBm / 3 kHz (<= 8), 6 dB bandwidth 820 kHz (sidebands -53 dBc do not move it), harmonic mask +0.00 dB, converter crest 8.975 V (<= 9.0)
+
+RESULT: PASS: no judged limit bites in power save

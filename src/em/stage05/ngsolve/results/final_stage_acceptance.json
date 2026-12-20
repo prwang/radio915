@@ -95,8 +95,8 @@
    "row": "battery-to-RF (SYS-3), 915 MHz",
    "limit": 0.5,
    "kind": "min",
-   "circuit": 0.5163618009611372,
-   "field": 0.5157978143898744,
+   "circuit": 0.5262789795220036,
+   "field": 0.5257070828701006,
    "met": true
   },
   {
@@ -104,8 +104,8 @@
    "row": "battery-to-RF (SYS-3), 902 MHz",
    "limit": 0.5,
    "kind": "min",
-   "circuit": 0.5056462140642527,
-   "field": 0.5101701725999446,
+   "circuit": 0.5154120161844866,
+   "field": 0.5200001635085237,
    "met": true
   },
   {
@@ -113,14 +113,14 @@
    "row": "battery-to-RF (SYS-3), 928 MHz",
    "limit": 0.5,
    "kind": "min",
-   "circuit": 0.5200974838730016,
-   "field": 0.5146941402753291,
+   "circuit": 0.5300668960071718,
+   "field": 0.5245879110030236,
    "met": true
   },
   {
    "group": "stage 05",
    "row": "drain efficiency against its break-even (information), 915 MHz",
-   "limit": 0.7725241435657647,
+   "limit": 0.7541098336737316,
    "kind": "info",
    "circuit": 0.8081496600370447,
    "field": 0.8146052185254015,
@@ -129,7 +129,7 @@
   {
    "group": "stage 05",
    "row": "drain efficiency against its break-even (information), 902 MHz",
-   "limit": 0.7725241435657647,
+   "limit": 0.7541098336737316,
    "kind": "info",
    "circuit": 0.7863312841438653,
    "field": 0.8027415258984792,
@@ -138,7 +138,7 @@
   {
    "group": "stage 05",
    "row": "drain efficiency against its break-even (information), 928 MHz",
-   "limit": 0.7725241435657647,
+   "limit": 0.7541098336737316,
    "kind": "info",
    "circuit": 0.8163219640337152,
    "field": 0.8130943494582534,
