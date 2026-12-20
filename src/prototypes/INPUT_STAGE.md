@@ -20,7 +20,7 @@ the load all of Guerrilla RF's data are measured into; this is a condition, beca
   printed choke and 0.215–0.232 dB with the maker's chip choke; it is reported, not judged, against the 0.3 dB that the drive figures of
   `drain_hb.py` assume. The case for B is path length, area and part count.
 - **Footprint.** The input network and the stage-05 output network together measure **14.65 × 10.73 mm** (x −4.51 … 10.14, y −4.17 …
-  6.56 in the stage-05 coordinates), inside the owner's 15 × 15 mm. No violation of the layout rules (6 mil clearance, slots and slivers, part bodies) over both stages (section 5).
+  6.56 in the stage-05 coordinates); the outline is information (the board placement governs it). No violation of the layout rules (6 mil clearance, slots and slivers, part bodies) over both stages (section 5).
 - **Drive.** At the design point the driver must deliver 23.8 mW (+13.76 dBm) through B for +28.0 dBm at the antenna (typical part,
   8.64 V, 25 °C; `final_stage_drive.json`). The margin against the GRF2013's OP1dB at 3.3 V is **+0.77 dB at 24.1 mA** (the design's
   driver current, OP1dB 14.53 dBm) and **+1.38 dB at 40 mA** with the board at 60 °C and V_PA at 8.54 V (OP1dB 16.21 dBm).
@@ -96,7 +96,7 @@ The optimiser works locally, from the start point written in `input_stage.py`, w
   bars) as drawn and solved, so that the drawing is what the model evaluates.
 - The capacitors are fixed to E24 one at a time (C_BLK 53.7 → 56 pF, C_BYP 68 pF).
 - The placement is part of the same optimisation: the GRF2013 position, the bars of L_D (its height follows from its length), the offsets
-  of C_IN and R_EN. The gaps between parts that can approach each other and the outline of both stages (≤ 14.9 × 14.9 mm) are conditions;
+  of C_IN and R_EN. The gaps between parts that can approach each other are conditions;
   0.002 dB per mm of outline width + height in the objective packs the free placement.
 
 ## 4. Comparison, at nominal values (`input_stage.txt` sections 1–5)
@@ -131,7 +131,7 @@ B is the design on path length, area and part count; the loss difference is smal
 ## 5. Layout (`results/input_stage_layout.png`)
 
 The die is at the origin of `output_network_printed.py` and the gate bump at (−0.318, 0). The picture shows both stages complete, their
-common outline and the 15 × 15 mm box. Arrangement: C_BLK and R_BIAS at the gate on the RF axis; the GRF2013 turned by 90° below the
+common outline. Arrangement: C_BLK and R_BIAS at the gate on the RF axis; the GRF2013 turned by 90° below the
 axis, its RF_OUT land feeding node D from below, the SAW arriving from below; L_D above the axis as a C (left along the axis, up, right)
 with its cold end and bypasses at the top. Stage 05's V_PA feed rises beside its LF loop to the top (`output_network_printed.vpa_feed`),
 which frees the space above the axis on −x.
@@ -171,8 +171,8 @@ for each case, divided by the network's efficiency:
 V_PA 8.54 V; OP1dB 16.21 dBm, the firmware's temperature term). OP1dB is the 1 dB compression point, not saturation, and the
 constant-envelope signal allows compression; the supply current under compression is not published.
 
-**Efficiency** (`results/efficiency_budget.txt`, driver at 24.1 mA from +3.3 V RF, LO +6 dBm): battery-to-RF 50.1 / 50.3 / 50.5 % at a 3.0 / 3.7 / 4.2 V
-cell at the design point, 49.7 / 49.9 / 50.1 % with the board at 60 °C and 50.1 / 50.3 / 50.5 % at 60 °C and 8.54 V. The driver's DC
+**Efficiency** (`results/efficiency_budget.txt`, driver at 24.1 mA from +3.3 V RF, LO +6 dBm): battery-to-RF 50.6 / 51.3 / 51.8 % at a 3.0 / 3.7 / 4.2 V
+cell at the design point, 50.2 / 50.9 / 51.4 % with the board at 60 °C and 50.6 / 51.3 / 51.7 % at 60 °C and 8.54 V (V_PA converter in power save). The driver's DC
 power is set by its quiescent current, not by the drive, so B, A and the 0.3 dB assumption give the same figures. At 24.1 mA the driver's
 compressed gain falls short of what it needs from the −5.60 dBm SAW output (PRD 04, task 04-SIM-2); its current and the LO level, and with them these figures
 and the hot cases (task 06-SIM-5), follow from that task.

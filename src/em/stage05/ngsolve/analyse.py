@@ -14,7 +14,7 @@ break-even, the input match loss.
                below the lowest solved frequency the quasi-static extension network.quasi_static, whose error at field.F_CHECK is printed), in its own
                terminations: the loop of the GRF2013's output and the final's input |S22_GRF| |S11| < 1, and |Gamma_in| of the GRF2013 loaded by the final
                < 1; information: the least mu (unconditional stability) at the bias point and at the largest g_m of the design point's load line
-  layout       both stages inside 15 x 15 mm, stage 05 inside 12 x 12 mm, no clearance violation (final_stage.check)
+  layout       stage 05 inside 12 x 12 mm, no clearance violation (final_stage.check); the outline of both stages with J1 is information
 Writes results/final_stage_acceptance.json, results/final_stage_acceptance.txt, results/stage05_network.json (read by stage05_end_to_end.py and
 test_drain_hb.py) and results/stage05.s2p.
 """
@@ -111,7 +111,7 @@ rows.append(("stability", f"information: least mu at the largest g_m of the load
 
 lay = g.layout()
 bad, s5, sa, fits = g.check(lay)
-rows.append(("layout", "both stages, larger side [mm]", inp.OUTLINE, "max", max(IS["with_stage05_mm"][2] - IS["with_stage05_mm"][0], IS["with_stage05_mm"][3] - IS["with_stage05_mm"][1]), max(sa)))
+rows.append(("layout", "both stages with J1, larger side [mm] (information)", float("nan"), "info", max(IS["with_stage05_mm"][2] - IS["with_stage05_mm"][0], IS["with_stage05_mm"][3] - IS["with_stage05_mm"][1]), max(sa)))
 rows.append(("layout", "stage 05, larger side [mm]", net.OUTLINE, "max", max(json.load(open(os.path.join(g.ROOT, g.PAR["network"])))["stage_outline_mm"]), max(s5)))
 rows.append(("layout", "clearance violations at 6 mil", 0, "max", 0, len(bad)))
 

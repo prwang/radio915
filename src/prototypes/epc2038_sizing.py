@@ -7,9 +7,9 @@ bound on the die and bump parasitics taken from the 0.9 mm footprint.
     I1 = (pi/2) I_dc, I_pk = pi I_dc; knee Vk = RDS(on) x I_pk.
   * The load is sized for +28.0 dBm at V_PA_SIZING (the lowest VRM voltage, rounded down to 10 mV) with
     the MAXIMUM RDS(on), so the specification holds for every part; a typical part gives more.
-  * VRM: TI TPS63070 in forced PWM (PS/SYNC low) whenever it feeds the final, set-point
-    0.8 V x (1 + 100k / 10.2k) = 8.643 V with 0.1 % thin-film resistors (Vishay TNPW0603); window from the feedback
-    accuracy in forced PWM (+/-1 %, SLVSC58B) and the divider tolerance. Its output range ends at 9 V.
+  * VRM: TI TPS63070 in power save (PS/SYNC high), set-point 0.8 V x (1 + 100k / 10.2k) = 8.643 V with 0.1 % thin-film
+    resistors (Vishay TNPW0603); window from the feedback accuracy in power save (-1 / +3 %, SLVSC58B, V_IN >= 3 V) and the
+    divider tolerance. Its output range ends at 9 V.
 Datasheet: RDS(on) 2.1 ohm typ / 3.3 max (VGS 5 V, 0.05 A, 25 degC); ID 0.5 A continuous and pulsed;
 VDS 100 V; VGS 6 V max; VGS(th) 1.7 V typ; COSS 1.6 pF at 50 V, COSS(TR) 2.7 pF (0-50 V);
 CISS 7-8.4 pF; RG 4.8 ohm; RthJA 100 K/W, RthJB 91 K/W.
@@ -20,7 +20,7 @@ import numpy as np
 
 P_ANT_MIN, LOSS_DB = 0.631, 0.25        # +28.0 dBm at the antenna; output network + pads
 P_C = P_ANT_MIN * 10 ** (LOSS_DB / 10)
-V_FB, FB_TOL = 0.8, 0.01                  # TPS63070 feedback reference and its accuracy in forced PWM (SLVSC58B: +/-1 % with PS/SYNC = GND)
+V_FB, FB_TOL_LO, FB_TOL_HI = 0.8, 0.01, 0.03   # TPS63070 feedback reference and its accuracy in power save (SLVSC58B: -1 / +3 %, PS/SYNC high, V_IN >= 3 V)
 R1, R2, R_TOL = 100e3, 10.2e3, 0.001      # feedback divider, 0.1 % thin film in 0603 (Vishay TNPW0603100KBEEA, TNPW060310K2BEEA)
 V_PA_NOM = V_FB * (1 + R1 / R2)
 RON_TYP, RON_MAX, ID_MAX, VDS_MAX, V_VRM_MAX = 2.1, 3.3, 0.5, 100.0, 9.0
@@ -37,7 +37,7 @@ GAMMA_V = 2 / np.sqrt(3)
 
 
 DIV_TOL = 2 * R_TOL * (1 - V_FB / V_PA_NOM)            # relative error of V_PA from the two resistors at their opposite tolerance ends
-V_PA_MIN, V_PA_MAX = V_PA_NOM * (1 - FB_TOL - DIV_TOL), V_PA_NOM * (1 + FB_TOL + DIV_TOL)
+V_PA_MIN, V_PA_MAX = V_PA_NOM * (1 - FB_TOL_LO - DIV_TOL), V_PA_NOM * (1 + FB_TOL_HI + DIV_TOL)
 V_PA_SIZING = np.floor(V_PA_MIN * 100) / 100             # the load is sized at the lowest V_PA, rounded down to 10 mV
 
 
@@ -67,9 +67,9 @@ VK = point(V_PA_NOM, RON_TYP, R_L)["vk"]
 
 if __name__ == "__main__":
     print(f"EPC2038 class F final. Load sized at V_PA = {V_PA_SIZING} V with RDS(on) max {RON_MAX} ohm: R_L = {R_L:.1f} ohm")
-    print(f"VRM (forced PWM): R1 = {R1/1e3:.0f} k, R2 = {R2/1e3:.1f} k ({R_TOL*100:.1f} %) -> {V_PA_NOM:.3f} V; window +/-{(FB_TOL+DIV_TOL)*100:.2f} % "
-          f"(reference {FB_TOL*100:.0f} %, divider {DIV_TOL*100:.2f} %): {V_PA_MIN:.3f} ... {V_PA_MAX:.3f} V, {(V_VRM_MAX-V_PA_MAX)*1e3:.0f} mV below the "
-          f"{V_VRM_MAX} V end of the TPS63070's output range")
+    print(f"VRM (power save): R1 = {R1/1e3:.0f} k, R2 = {R2/1e3:.1f} k ({R_TOL*100:.1f} %) -> {V_PA_NOM:.3f} V; window -{(FB_TOL_LO+DIV_TOL)*100:.2f} / "
+          f"+{(FB_TOL_HI+DIV_TOL)*100:.2f} % (reference -{FB_TOL_LO*100:.0f} / +{FB_TOL_HI*100:.0f} %, divider {DIV_TOL*100:.2f} %): {V_PA_MIN:.3f} ... "
+          f"{V_PA_MAX:.3f} V, {(V_VRM_MAX-V_PA_MAX)*1e3:.0f} mV below the {V_VRM_MAX} V end of the TPS63070's output range")
     print("  V_PA   RDS(on)   P_ant[dBm]  I_dc[mA]  I_pk[mA]  knee[V]  Vds_pk[V]  ideal drain eff[%]")
     for v in (V_PA_SIZING, V_PA_MIN, V_PA_NOM, V_PA_MAX):
         for ron, tag in ((RON_MAX, "max"), (RON_TYP, "typ")):

@@ -19,9 +19,7 @@
 | SPI (CLK, DATA, LE) | out → ADF4106 | R, N, function and initialisation latches |
 | MUXOUT | in (external interrupt) ← ADF4106 | Digital lock detect; a falling edge during transmission sets both bias DACs to 0 V in its interrupt |
 | VRM_EN | out → VRM enable | V_PA on; needed before the PLL can lock (charge pump runs from V_PA) |
-| VRM_PG | in ← TPS63070 PG (open drain, pull-up to +2.8 V DIG) | High when V_PA is above 96 % of its set-point; drops at 92 % |
-| VRM_MODE | out → PS/SYNC of the V_PA converter (TPS63070) | Held low whenever V_PA is on: forced PWM, the one mode of the V_PA converter. The +3.3 V RF converter's PS/SYNC is tied high in hardware (PRD 06 §2.2) |
-| VRM_TRIM | out (timer PWM with RC filter, 0–2.8 V) → 620 kΩ → V_PA converter feedback node, optional | Trims the V_PA set-point for power calibration: +129 / −323 mV (8.22–8.87 V over the window). Firmware keeps V_PA ≤ 8.8 V |
+| VRM_PG | in ← TPS63070 PG (open drain, pull-up to +2.8 V DIG) | High when V_PA is above 96 % of its set-point; drops at 92 %. Both TPS63070 converters have PS/SYNC tied high in hardware (power save, PRD 06 §2); the MCU has no line to them besides enable and power good |
 | VG_TRIM | out (DAC1 channel 1, 0–2.8 V) → ×1.25 buffer in stage 06 → `VG_FINAL` (0–3.5 V) | Gate bias of the EPC2038, set per unit for 10 mA of quiescent current: 2.33 V on the typical curve, 1.4–3.2 V over the threshold spread. It is also the final's enable: 0 V = off |
 | DRV_TRIM | out (DAC1 channel 2) → series resistor → VENABLE of the stage-04 driver (GRF2013) | Driver quiescent current, range 20–56 mA (the driver model's range): 24.1 mA at the design point, 40 mA hot; PRD 04 task 04-SIM-2 (open) sets them again. It sets the output power: a per-unit value plus a temperature term. It is also the driver's enable: 0 V = off |
 | IDQ_SENSE | in (ADC) ← stage 06 sense amplifier | Quiescent drain current of the final during bias calibration |
@@ -60,7 +58,7 @@ A missing bit clock shifts the IF by 69° (15 / 78 of a cycle) and every later c
 ## 3. Control sequences
 
 ```
-Wake:       assert VRM_EN -> wait for VRM_PG (TPS63070 power good, about 1 ms; time out at 5 ms) -> check VPA_SENSE in 8.54..8.75 V
+Wake:       assert VRM_EN -> wait for VRM_PG (TPS63070 power good, about 1 ms; time out at 5 ms) -> check VPA_SENSE in 8.54..8.92 V
 TX request: program ADF4106 (R=26, P=8, N = LO in MHz: channel - 15 for 903..920 MHz, channel + 15 for 921..927 MHz;
             function latch with the channel's charge-pump setting, then the N latch; after power-up the data sheet's
             initialization-latch sequence: initialization, function, R, N latch) -> wait MUXOUT lock (timeout 200 us)
@@ -88,9 +86,9 @@ The values come from `src/prototypes/results/pll_loop_filter.json` and change wh
 
 **Gate-bias calibration (production, before the power calibration):** with the VRM on, no RF drive and the sense resistor in circuit, step VG_TRIM up from 0 V until IDQ_SENSE reads 10 mA; store the code; short the sense resistor. Abort if 10 mA is not reached by 3.3 V at the gate (the datasheet threshold maximum puts it at 3.2 V).
 
-**Drive and power calibration (production, after the gate bias):** with CW into a load (§4, 07-HIL) and V_PA at its set-point, step DRV_TRIM up from its minimum until the output reads +28.2 dBm; store the code. The final is not driven into hard saturation: at the design point the output follows the drive (`final_stage_drive.py`: +28.0 dBm at 21.3 mW at 8.64 V and 25 °C). The final needs more drive hot (26.1 mW at a 60 °C board, +0.9 dB on the model), so firmware adds a temperature term to DRV_TRIM from the MCU's temperature sensor: the driver runs at 40 mA hot, where its OP1dB is 16.21 dBm (`input_stage.py`: drive margin +1.38 dB at a 60 °C board and V_PA 8.54 V). The slope is replaced by the measured one (05-MEAS-1). DRV_TRIM is limited to 56 mA, the top of the driver model's range; PRD 04 task 04-SIM-2 may move both currents.
+**Drive and power calibration (production, after the gate bias):** with CW into a load (§4, 07-HIL) and V_PA at its set-point, step DRV_TRIM up from its minimum until the output reads +28.2 dBm; store the code. The final is not driven into hard saturation: at the design point the output follows the drive (`final_stage_drive.py`: +28.0 dBm at 21.3 mW at 8.64 V and 25 °C). The final needs more drive hot (26.0 mW at a 60 °C board, +0.9 dB on the model), so firmware adds a temperature term to DRV_TRIM from the MCU's temperature sensor: the driver runs at 40 mA hot, where its OP1dB is 16.21 dBm (`input_stage.py`: drive margin +1.38 dB at a 60 °C board and V_PA 8.54 V). The slope is replaced by the measured one (05-MEAS-1). DRV_TRIM is limited to 56 mA, the top of the driver model's range; PRD 04 task 04-SIM-2 may move both currents.
 
-**V_PA trim (optional):** VRM_TRIM centres V_PA at 8.64 V before the drive calibration; the drive calibration absorbs what is left of the TPS63070's tolerance (the output across the window at a fixed drive is task 06-SIM-4). The trim is a 620 kΩ resistor from the filtered PWM output into the V_PA converter's feedback node: 0 V raises V_PA by 129 mV, 2.8 V lowers it by 323 mV (`vrm_spec.py`), and 0.8 V leaves it unchanged. There is no drive back-off and no cell-voltage power table: the converter holds V_PA constant over the discharge.
+**V_PA:** no trim (PRD 06 §2.1): the drive calibration absorbs the TPS63070's tolerance in power save (8.54–8.92 V; the output across the window at a fixed drive is task 06-SIM-4). There is no drive back-off and no cell-voltage power table: the converter holds V_PA over the discharge.
 
 ## 4. Verification tasks
 
@@ -107,7 +105,7 @@ The values come from `src/prototypes/results/pll_loop_filter.json` and change wh
 | 07-1 | Lock-to-RF-on time (VRM already on) | ≤ 150 µs including the lock wait |
 | 07-2 | PA disabled on lock loss | ≤ 2 µs |
 | 07-3 | PSD with worst-case payload (all zeros, scrambler on) | ≤ 8 dBm / 3 kHz at +29 dBm |
-| 07-4 | Output across V_CELL 3.0–4.2 V, after the drive calibration | ≥ +28.0 dBm, untrimmed and with VRM_TRIM; the range across the V_PA window and its upper limit: task 06-SIM-4 (open) |
+| 07-4 | Output across V_CELL 3.0–4.2 V, after the drive calibration | ≥ +28.0 dBm; the range across the V_PA window and its upper limit: task 06-SIM-4 (open) |
 | 07-5 | Unit-test coverage of the pattern selection and scrambler | 100 % of table and state paths |
 | 07-6 | Packet interface at the full radio rate, 10 minutes, 1 Mchip/s | no lost or corrupted packet; every injected bad packet rejected |
 | 07-7 | Stream at 78 Mbit/s, 10 minutes, video SPI busy (07-BENCH-1) | no early transmission-complete flag; IF phase locked to the reference |

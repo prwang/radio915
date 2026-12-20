@@ -12,9 +12,8 @@ capacitors CH C2 C3 C4 CB C_BLK C_BYP. As lengths.py does with a field solution:
      has always used it; its gate loop lacks the field's share of r_ls, so the input match starts off (|Gamma| at RF_OUT over its limit);
   2. the derivative of the step's objective and conditions (Z linear in p, the parts, circuit, drain_hb, input stage, the driver-final loop) with respect
      to every unknown against central differences (only here), at capacitor values between the fitted ones (the model is piecewise linear in the
-     value); the battery-to-RF condition against its own computation from the operating point and network.input_j; the width of both stages, linear
-     in the gate trace and the T1 fold (lengths.W_SLOPE), against the layout;
-  3. ranges() (the layout check of both stages: clearances, 12 x 12 mm and 15 x 15 mm), the step inside them with the capacitors continuous, the
+     value); the battery-to-RF condition against its own computation from the operating point and network.input_j;
+  3. ranges() (the layout check of both stages: clearances, stage 05 inside 12 x 12 mm), the step inside them with the capacitors continuous, the
      layout check (the standard values, lengths.snap, are test_snap.py's);
   4. the synthetic 21-port rebuilt at the step with its capacitors (the analogue of the mesh built and adapted at the step): prediction against
      result, and adopt();
@@ -121,10 +120,6 @@ if __name__ == "__main__":
     ok &= el < 1e-6
     print(f"   battery-to-RF condition at 915 MHz: {bt * 100:.2f} % from P_load / (P_DC / eta_VRM + overhead with the driver at {eb.I_DRV_MA:.1f} mA; the field's drive {drv * 1e3:.2f} mW), "
           f"SYS-3 {eb.SYS3_MIN * 100:.0f} %: margin {m0[ib]:+.4f} (error {el:.1e})")
-    w_lin = L.width_both(np.r_[0.3 * np.eye(L.N)[9] + 0.2 * np.eye(L.N)[10], np.zeros(L.NC)])
-    w_lay = L.geometry(0.3 * np.eye(L.N)[9] + 0.2 * np.eye(L.N)[10])[2][1][0]
-    ok &= abs(w_lin - w_lay) < 1e-6
-    print(f"   width of both stages, gate trace +0.3 and T1 fold +0.2 mm: linear {w_lin:.4f} mm, layout {w_lay:.4f} mm")
     lo, hi, why = L.ranges()
     print("3. ranges (mm): " + ", ".join(f"{n} {a:+.3f}..{b:+.3f}" for n, a, b in zip(L.NAMES.values(), lo, hi)))
     t1 = time.time()

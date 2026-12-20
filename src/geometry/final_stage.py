@@ -182,7 +182,8 @@ def check(lay):
     output_network_printed.clearances; the input stage and the pairs across by input_stage.clearances; the continued feeds against everything); the rules
     that hold whatever the nets (output_network_printed.process_rules: no copper slot, notch or sliver under 6 mil, part bodies 0.20 mm apart) on the
     whole copper of the field model, with the bump lands, the source tabs and the continued feeds; J1 against all copper (its signal pad joins node
-    C); the outline of stage 05 alone (12 x 12 mm, the network) and of both stages with J1 (15 x 15 mm). Returns bad, (w, h) of stage 05, (w, h) of both, inside both limits."""
+    C); the outline of stage 05 alone (12 x 12 mm, the network) and, as information, of both stages with J1 (the board placement governs it,
+    owner, 20 December 2026). Returns bad, (w, h) of stage 05, (w, h) of both, stage 05 inside 12 x 12 mm."""
     s, mine = lay["shapes"], lay["input"]
     bad = net.clearances(s, lay["touch"], lay["paths"]) + inp.clearances(mine, lay["theirs"], lay["ld_pts"], lay["input_values"]["wD_mm"])
     every = {**lay["theirs"], **mine}
@@ -208,7 +209,7 @@ def check(lay):
     cb = inp.combined_box(mine, lay["theirs"])
     ball = (min(cb[0], jb[0]), min(cb[1], jb[1]), max(cb[2], jb[2]), max(cb[3], jb[3]))      # both stages with J1
     s5, sa = (b5[2] - b5[0], b5[3] - b5[1]), (ball[2] - ball[0], ball[3] - ball[1])
-    return bad, s5, sa, max(s5) <= net.OUTLINE + 1e-6 and max(sa) <= inp.OUTLINE + 1e-6
+    return bad, s5, sa, max(s5) <= net.OUTLINE + 1e-6
 
 
 def solid(lay):

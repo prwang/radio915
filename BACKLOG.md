@@ -10,12 +10,11 @@ result, what is left) in the same commit as its work, and deletes it when the ta
 ## Now
 
 3. **Field steps** of stage 05 and the input stage until every judged row holds in the field: mask, battery-to-RF ≥ 50 % per channel, |Γ| ≤ 0.10 at
-   RF_OUT, drive margin, 6 V gate rating, stability, 15 × 15 mm and the layout rules (PRD 05). State: field at geometry d80f09a1 (3.25 M
-   unknowns, adaption not converged, gradient check 2.7e-5): 2f −38.4, 3f −58.0 dBc, battery-to-RF 49.8 / 49.1 / 50.1 %, |Γ| 0.36 / 0.32 / 0.39.
-   Step re-planned from it under item 25 (calibrated models, design-point drive from the step's own operating point) and stored, geometry
-   afbff976, not solved: predicts every judged row met, |Γ| 0.015 / 0.067 / 0.089, battery-to-RF 52.2 / 51.4 / 52.2 %, 2f −40.3, 3f −70.3,
-   7f −55.3 dBc (0.3 dB margin, binding), drive margin +1.61 / +2.72 dB; C3 2.4, C4 1.8, C_BLK 39, C_BYP 36 pF (stock checks and
-   cap0402_sheet.py for the changed values, item 22). The next solve waits for J1 in the field model (item 25).
+   RF_OUT, drive margin, 6 V gate rating, stability, stage 05 inside 12 × 12 mm and the layout rules (PRD 05; the 15 × 15 mm limit for both
+   stages was dropped by the owner on 20 December 2026). State: every judged row holds in the field of geometry 40d83d41 (item 25, solve 2;
+   `analyse.py` RESULT PASS): 2f −40.6, 3f −70.9, 7f −61.0 dBc; battery-to-RF 52.6 / 52.0 / 52.5 % (V_PA in power save); |Γ| 0.065 / 0.092 / 0.092; drive margin
+   +2.20 / +2.67 dB. Left before acceptance: item 5 (adaption at its unknowns cap, remaining error 1.35 tolerances) and item 22 (cap0402_sheet.py
+   for the changed capacitor values).
 5. **Mesh refinement stops at its unknowns cap** before its two-pass criterion (remaining error 0.8–1.3 tolerances at 3.3–3.6 M unknowns; the
    port-level goals of `field.py` behave the same, 0.95 at 3.34 M). Resolve before acceptance.
 6. **Front-end KiCad layout: RF chain on one side, PLL and converter/bias reach the MCU without crossing it** (branch `frontend-layout`, worktree
@@ -59,6 +58,8 @@ result, what is left) in the same commit as its work, and deletes it when the ta
       name the low-priority net that blocks it, and fix it the same way (bridge it or move its part). List them in README, before and after.
    3. Bridges for (b)-(e), (f) from inside the can; then route to 0 open, DRC 0, ERC 0, parity 0; stock check of any new bridge part
       (rule 11); post the open-connection picture before and the routed picture after.
+   Item 26: the MCU's VRM_MODE and VRM_TRIM lines go (PS/SYNC of U9 tied high, no V_PA set-point trim, PRD 06 §2.1, PRD 07 §1): remove them
+   from the schematic and the board.
 ## Decisions (owner)
 
 7. **SYS-5** in PRD 00 reads ≤ −69 dBc for 2f–7f; the design mask is 2f −40, 3f–6f −70, 7f −55 dBc. Rewrite SYS-5 to the mask?
@@ -85,10 +86,24 @@ result, what is left) in the same commit as its work, and deletes it when the ta
    stored, the copper did not move) finds a feasible point: RESULT PASS, 1235.2 mW from the cell, driver 20.0 mA, LO +9.30 dBm, compressed gain
    at 928 MHz 17.47 dB for 17.47 dB needed (binding), battery-to-RF 51.3 / 50.3 / 51.7 %, 7f at stray ×1.2 −55.0 dBc (binding). The field's
    own drive is lower still (17.5 mW at d80f09a1, match loss 0.60 dB, through the field's drain-to-gate transfer).
+   With the V_PA converter in power save (item 26, branch `vpa-pfm`: 88.1 % at 3.7 V instead of 86.0 %) and the old L_S (0.25 nH) the same
+   program ends PASS: LO +9.71 dBm, driver 24.0 mA, compressed gain at 928 MHz met (0.00 dB), battery-to-RF 51.4 / 50.4 / 51.8 %, the network
+   moving by at most 0.24 mm (l4 3.53 -> 3.29 mm). With both (power save and L_S 0.164 nH), a scratch run on `vpa-pfm` after merging item 25:
+   every condition met at LO +9.35 dBm and 20.0 mA (compressed gain 17.54 / 17.54 / 17.46 dB for 17.11 / 17.07 / 17.46 dB needed; 7f at stray
+   x1.2, 3f at 902 and 6f at 928 MHz binding), battery-to-RF 52.3 / 51.3 / 52.7 % at 915 / 902 / 928 MHz, 1211.4 mW from the cell; but the stage
+   as drawn with the field trim is 12.04 x 11.90 mm, outside 12 x 12 mm: RESULT FAIL. Neither is stored; the owner decides here.
+
+27. **Power save on V_PA, what is left for the owner (item 26).** (a) 06-5, ripple at the stage-05 feed <= 20 mV peak, was set for the
+   converter-spur figure the owner removed; in power save the post-filter rings with the bursts, up to 47.9 mV peak (every judged limit holds,
+   PRD 06 §2.1.1). Drop 06-5, or damp the filter (about 0.21 ohm in series, Q = 1, 2.4 mW, 06-5 then met)? (b) The V_PA set-point trim
+   (VRM_TRIM, 620 kohm into FB) is removed: an upward trim would take a +3 % part above 9 V; the drive calibration absorbs the window. Keep it
+   removed? (c) PRD 07's fault threshold VPA_SENSE > 9.0 V sits 25 mV above a legitimate crest (8.975 V): raise it, filter VPA_SENSE, or keep?
 
 ## Next
 
-11. **V_PA backstop Zener:** a 5 %-low MMSZ5239B knees at 8.65 V, inside the window 8.54–8.75 V; choose a higher one (PRD 06 06-CHK-1).
+11. **V_PA backstop Zener:** a 5 %-low MMSZ5239B knees at 8.65 V, below the typical V_PA in power save (8.73 V) and inside the window
+   8.54–8.92 V (crest with the burst ripple 8.98 V); choose one whose knee at the low end of its tolerance is above 8.98 V and below the VOUT
+   pin's 12 V, and read its current at 8.98 V (PRD 06 06-CHK-1; the budget counts no Zener current).
 12. **Stock checks with screenshots** (`src/CLAUDE.md` rule 11, checklist 12): 2.7 pF, 1.5 pF, 56 pF, 68 pF, and the XFL4020-152ME inductor (no BOM row yet).
 13. **Leftovers of the goal cleanup:** `output_network_tuning.py` still tunes to |Z(2f)| / |Z(3f)| (information rows now); docstrings that are false
     (capacitors "all stock-verified", input stage "study in branch", `run_all.sh` "efficiency floor").
@@ -109,8 +124,9 @@ result, what is left) in the same commit as its work, and deletes it when the ta
 22. **Part-model layer:** `cap0402/sheet.json` holds one entry per site at its stored part, and `network.z_cap` keeps that offset when a value moves;
    a value change should be a lookup in a table per (sheet, body) (`src/em/cap0402_sheet.py` solves keyed by sheet and body). Until then a changed
    capacitor value needs `cap0402_sheet.py` before `analyse.py`.
-24. **V_PA converter survey for efficiency** (owner, 19 December 2026). Today: TPS63070 buck-boost in forced PWM, 85.5–86.4 % at 3.0–4.2 V in, 9 V
-   out (SLVSC58B Figure 14), about 140 mW of loss at about 0.86 W out (8.643 V, about 100 mA; PRD 06 §2). V_PA is always above the cell, so a
+24. **V_PA converter survey for efficiency** (owner, 19 December 2026). Today: TPS63070 buck-boost in power save (item 26), 86.6–89.1 % at 3.0–4.2 V
+   in, 9 V out (SLVSC58B Figure 13), about 115 mW of loss at about 0.86 W out (8.643 V, about 100 mA; PRD 06 §2). The survey's conditions below
+   were set for forced PWM (85.5–86.4 %, Figure 14), the mode before item 26. V_PA is always above the cell, so a
    synchronous boost suffices. Goal: a converter that gives V_PA at ≥ 93 % in the conditions below, or the best that exists, with numbers.
    Conditions: input 3.0–4.2 V (Li-ion; starts at 3.0 V), output 8.643 V (feedback divider allowed), 90–110 mA load, fixed-frequency (forced-PWM)
    operation at that load, set-point accuracy ±1 % or better over temperature (the reference's spec), output ≤ 9 V within tolerance, ripple and
@@ -123,6 +139,65 @@ result, what is left) in the same commit as its work, and deletes it when the ta
    battery-to-RF it gives (`efficiency_budget.py` with its curve, run under `timeout 45`; scratch only, the design is not changed). Deliver: a
    table (part, topology, mode, efficiency at the three inputs, accuracy, f_sw, package, stock), the recommendation, pictures of the read curves;
    write the result into this item (no design change, no PRD change before the owner decides); commit on a branch `vpa-survey`, no merge.
+   **State: survey done (19 December 2026), merged into `drain-connection` as the record (owner, 20 December 2026; programs and pictures in
+   `src/tools/vpa_survey/`, branch and worktree retired); the owner decides (a)–(d) below.** No part has a published
+   forced-PWM curve with ≥ 93 % at ~9 V out, 3.0–4.2 V in, 100 mA; every figure of 92 % or more below is an estimate, not a curve. Of the boosts
+   whose reference was read, none meets ±1 % over temperature. Curves read from their vector paths (`src/tools/vpa_survey/datasheet_curve.py`,
+   checked on SLVSC58B Fig 14: 85.6 / 86.4 % at 110 mA as the budget reads; reading spread about ±0.4 points), overlays with the read points in
+   `src/tools/vpa_survey/pictures/`. "No curve" = no curve at ~9 V out in a fixed-frequency mode; the nearest is given as information, not as the value.
+
+   | Part (datasheet, source) | Topology | Curve and its mode | η at 3.0 / 3.7 / 4.2 V in, 100 mA | V_FB over T | f_sw | Package | Stock (19 Dec, UTC) |
+   |---|---|---|---|---|---|---|---|
+   | TPS63070 (SLVSC58B, Mar 2019, ti.com), today | 4-switch buck-boost | Fig 14, 9 V, PWM, 1.5 µH | 84.7 / 85.1 / 85.3 % (110 mA: 85.6 / 86.0 / 86.4) | ±1 % | 2.4 MHz | VQFN 2.5×3 | in BOM (DigiKey 39,870) |
+   | TPS61378-Q1 (SLVSET0F, Nov 2026, ti.com) | sync boost + series isolation FET | Fig 6-4, 9 V, FPWM, 2.2 MHz, 1 µH (2.7 / 3.3 / 5 V in, interpolated) | 87.7 / 87.8 / 87.9 % | ±1.5 % (0.788–0.812 V) | 0.2–2.2 MHz by R; ±10 % spread spectrum when free-running, off only with an external clock on MODE/SYNC | WQFN-16 3×3 | TI.com "Not available"; findchips: brokers only (Win Source 45,000), 21:03 |
+   | TPS61379-Q1 (SLVSFJ0B, Oct 2021, ti.com) | same silicon family, 2 A limit | Fig 7-2, 9 V, FPWM, 2.2 MHz, 1 µH | 86.0 / 85.9 / 85.8 % | ±1.5 % | as TPS61378-Q1 | WQFN-16 3×3 | TI.com "Not available"; findchips: no listing (orderable and base number), 20:54 / 21:03 |
+   | LTC3122 (Rev A, May 2013, analog.com) | sync boost, output disconnect | PWM, 7.5 V and 12 V only (1 MHz, 3.3 µH) | no 9 V curve; 7.5 V: 86.5 (2.3 V) / 89.7 (3.8 V); 12 V: 84.5 (2.6 V) / 87.0 (4.2 V) | −2.0 / +1.9 % | 0.1–3 MHz by R | DFN-12 4×3, MSOP-12 | Newark 92 (#PBF), 3,505 (#TRPBF), 20:54 |
+   | LTC3121 (Rev A, Apr 2016, analog.com) | as LTC3122, 1.5 A limit, same 121 / 188 mΩ switches | PWM, 7.5 V and 12 V only (6.8 µH) | no 9 V curve; the curves read the same as the LTC3122's (86.4 / 89.6 / 90.9 at 7.5 V; 84.5 / 87.0 / 88.0 at 12 V) | −2.0 / +1.9 % | 0.1–3 MHz | DFN-12, MSOP-12 | not checked |
+   | TPS61089 (SLVSD38C, Aug 2021, ti.com) | sync boost | Fig 7-1, 9 V, the PFM variant; its kink at ~40 mA suggests fixed-frequency PWM at 100 mA, not stated | 91.7 / 92.2 / 93.1 % (PFM variant; the FPWM variant TPS610891 is Product Preview, not orderable) | ±2 % (1.188–1.236 V) | 0.2–2.2 MHz | VQFN-HR 2×2.5 | not checked |
+   | TPS61372 (SLVSEE7B, Jan 2021, ti.com) | sync boost + disconnect | Fig 6-2, 12 V only, FPWM, 1.5 MHz | no 9 V curve; 12 V: 87.3 (3 V) / 88.0 (4 V) | ±1.5 % | 1.5 MHz fixed | WCSP 1.57×1.52 | not checked |
+   | MPQ3431C / MP3429 / MPQ3432 (Rev 1.0 Mar 2022 / Rev 1.1 Nov 2017 / Rev 1.0 Apr 2022; copies from mouser.com and xdevs.com, the MPS site refuses this machine) | sync boost, 12–21 A | USM curves at 9 V on a 0–8 A linear axis; no FCCM curve near 100 mA | no curve | ±1.5 % | 450 / 600 kHz fixed | QFN-13 3×4 | not checked |
+   | LT8336 (Rev B, analog.com) | sync boost, 40 V | Burst / pulse-skip, V_IN 8–16 V curves | no curve | −1.5 / +1.0 % (E grade) | 0.3–3 MHz | LQFN-16 3×3 | not checked |
+   | TPS61288 / TPS61178, TPS611781 / TPS61377 (ti.com) | sync boost, 10–15 A | curves at 13 / 16 / 24 V out | no curve | TPS61288 ±2 %; the others not read | 0.5 MHz; ≤ 2.2 MHz | — | not checked |
+
+   Excluded at the table stage: TPS63060 (V_OUT ≤ 8 V), TPS630701 / TPS630702 (the TPS63070's silicon: fixed 5 V / discharge variant), TPS55288
+   (16 A buck-boost, curves at V_IN ≥ 5 V), TPS61022 / TPS61094 / TPS61299 / TPS61230A / TPS63802 / TPS63810 / RT4812 (V_OUT ≤ 5.5 V), MAX17291,
+   TPS61175, TPS61096A, TPS61040 (not synchronous). TPS61088 (FPWM by MODE pin, 12.6 V): its datasheet returns 404 from ti.com (PDF and document
+   viewer). ST, onsemi, Diodes and Renesas were not surveyed beyond one combined web search, which returned only TI parts; Richtek only RT4812.
+
+   Loss estimate for the best two (`src/tools/vpa_survey/loss_estimate.py`): conduction with the ripple from the datasheet R_DS(on) and the inductor's
+   DCR; everything the datasheet does not give (gate drive, transitions, core loss, quiescent and switching supply current) is the remainder anchored
+   on the maker's own curve. TPS61378-Q1 / TPS61379-Q1: at their 2.2 MHz points the loss is 125 / 147 mW, conduction 12 mW; the TPS61379-Q1's larger
+   remainder (135 mW) is moved to lower f between two bounds: all of it ∝ f (optimistic), or a fixed 48 mW per W of output that the LTC3122's G19 keeps
+   at 0 Hz (conservative); the TPS61378-Q1 would be about 2 points better at 2.2 MHz. LTC3122: anchor 87.3 / 88.6 / 89.3 % at 8.643 V and 1 MHz,
+   interpolated between its 7.5 V and 12 V PWM curves (no curve at this point); frequency term from its G19 (front-page circuit, 12 V out, 100 mA,
+   PWM: the curves fall to 84 / 56 / 35 % at 10 mA; 80 / 169 / 337 mW of loss at 0.2 / 1 / 3 MHz, 111 mW/MHz, scaled by 8.643 / 12). Inductors:
+   Bourns SRP6030VA (datasheet REV. 10/26, 6.6 × 6.4 × 3.0 mm, DCR max 68 / 114 / 168 mΩ for 10 / 15 / 22 µH); findchips 21:02 UTC, Newark:
+   SRP6030VA-100M 338, -150M 1,000, -220M 517 (the 6.8 µH -6R8M: 0 at Newark and Avnet). Coilcraft's site refuses this machine (headless and headed).
+   Battery-to-RF from `efficiency_budget.system` at the design point (typical part, 8.643 V, 25 °C; `battery_to_rf.py`, 0.457 points per converter point):
+
+   | Converter, condition | η 3.0 / 3.7 / 4.2 V | battery-to-RF 3.0 / 3.7 / 4.2 V |
+   |---|---|---|
+   | TPS63070 Fig 14, 110 mA (the budget today) | 85.5 / 86.0 / 86.4 % | 50.1 / 50.3 / 50.5 % |
+   | TPS63070 Fig 14, 100 mA | 84.7 / 85.1 / 85.3 % | 49.7 / 49.9 / 50.0 % |
+   | TPS61379-Q1, 2.2 MHz FPWM (read) | 86.0 / 85.9 / 85.8 % | 50.4 / 50.3 / 50.3 % |
+   | TPS61379-Q1, 0.5 MHz, SRP6030VA-100M, estimate (conservative–optimistic) | 91.8–95.2 / 92.2–95.5 / 92.4–95.7 % | 53.0–54.5 / 53.2–54.7 / 53.3–54.8 % |
+   | TPS61379-Q1, 0.3 MHz, SRP6030VA-150M, estimate | 92.1–95.9 / 92.6–96.4 / 92.9–96.6 % | 53.2–54.9 / 53.4–55.1 / 53.5–55.2 % |
+   | LTC3122, 0.3 MHz, SRP6030VA-150M, estimate | 91.8 / 93.7 / 94.5 % | 53.0 / 53.9 / 54.2 % |
+   | LTC3122, 0.2 MHz, SRP6030VA-220M, estimate | 92.0 / 94.0 / 94.9 % | 53.1 / 54.0 / 54.4 % |
+
+   Output ripple p-p (22 µF effective, ceramic ESR neglected) and at the drain feed after the 1 µH + 22 µF post-filter (PRD 06), at 3.0 / 4.2 V in:
+   TPS63070 2.4 MHz 1.2 / 1.0 mV → < 0.01 mV; 0.5 MHz 5.9 / 4.7 → 0.03 / 0.02 mV; 0.3 MHz 9.9 / 7.8 → 0.13 / 0.10 mV; 0.2 MHz 14.8 / 11.7 → 0.44 / 0.35 mV
+   (the PRD's 8 mV at the feed gives −66 dBc); the spurs sit at ±f_sw from the carrier (06-SIM-3).
+
+   Recommendation: no published curve supports ≥ 93 % in forced PWM. The estimates say a synchronous boost at 0.2–0.5 MHz with a 10–22 µH inductor
+   reaches 92–95 % (about +3 to +4 points of battery-to-RF), mostly by the lower frequency, not by the part. On the evidence the best candidate is the
+   LTC3122 at 0.2–0.3 MHz with SRP6030VA-150M / -220M: its own G19 shows the frequency gain, and it and the inductors are at Newark. Against it: its
+   reference is ±2 % (window 8.46–8.82 V with the 0.1 % divider: below 9 V, outside the ±1 % condition), it is 2–3 points weaker at a 3.0 V cell than at
+   4.2 V, and the spurs move to ±0.2–0.3 MHz. The TPS6137x-Q1 (±1.5 %, best TI curve at 9 V FPWM) is not available from TI today and dithers ±10 %
+   unless clocked. Owner decides: (a) relax the ±1 % condition (the 9 V ceiling still holds at ±2 %), (b) accept spurs at 0.2–0.5 MHz offsets, (c) a
+   bench measurement of the LTC3122 at 8.64 V / 100 mA, 0.2–0.3 MHz, before any design change, or (d) keep the TPS63070 (85 % at 100 mA). Stock
+   screenshots in `~/Desktop/stock_checks_2026-12-19/`: findchips_TPS61379QWRTERQ1, findchips_TPS61379-Q1, ti_TPS61379-Q1, findchips_TPS61378QWRTERQ1,
+   ti_TPS61378-Q1, findchips_LTC3122EDE, findchips_SRP6030VA-6R8M / -100M / -150M / -220M (and the Coilcraft XGL pages, brokers only or blocked).
 25. **Field step aimed at the cause of the input mismatch** (owner, 19 December 2026: "start the re-planned field solve, fix the real cause of
    the mismatch"). Work in the main tree on `drain-connection` (the runs cache with the solved field lives there; no other agent works in it). Cause,
    from `input_diagnosis.py` on the solved geometry d80f09a1 (915 MHz): Z_in at RF_OUT field 26.7 − j15.7 Ω (|Γ| 0.36), circuit 43.9 − j2.5 Ω.
@@ -164,26 +239,20 @@ result, what is left) in the same commit as its work, and deletes it when the ta
    3D). Solve 1 (geometry ff03deac, 40.8 min, 38 GB peak): adaption not converged (remaining error 27.5) and GRADIENT CHECK FAIL (up to
    9.3 %): its P2 sheets were slanted across the pad gap and fem's port voltage was wrong for them (Z(P2,P2) −j4749 Ω on the start mesh against
    −j205 Ω for a vertical sheet); P2 is now two rectangles across the 0.1 mm where the pads face each other (−j205 Ω, as the vertical sheet).
-   Solve 2 at geometry 40d83d41 started 19 December 2026 (nice 19, background). Left: lengths.py (check of the step, next step) and
-   analyse.py on that field, input_diagnosis.py and final_stage_drive.py after them, the next solve (≤ 1 more), stock checks and
+   Solve 2 (geometry 40d83d41, 52.2 min, 47 GB peak; 3.64 M unknowns, adaption not converged, remaining 1.35; gradient check 1.8e-5):
+   every electrical row met in the field: 2f −40.6, 3f −70.9, 4f −84.9, 5f −85.6, 6f −83.1, 7f −61.0 dBc; battery-to-RF 52.6 / 52.0 / 52.5 % with V_PA in power save (item 26);
+   |Γ| at RF_OUT 0.065 / 0.092 / 0.092; drive margin +2.20 / +2.67 dB; loop 0.73, GRF2013 |Γ_in| 0.94; stage 05 11.91 mm; clearance 0;
+   MISSED: both stages with J1 17.66 mm wide (15). Match loss 0.61 dB (information). The step from it (T1 fold to the end of its range,
+   +0.366 mm; C2 1.8, C_BLK 33, C_BYP 33 pF) narrows to 16.93 mm predicted, every electrical row still met; stored, geometry 77207927,
+   solve 3 started 19 December 2026. The width cannot reach 15 mm by the step (T1 fold and gate trace only): about 1.9 mm stays over.
+   Owner (20 December 2026): "that 17 mm is not important; on the system board the PA sits rotated −90° with FL1 and FL2 above it, the room is
+   loose". The 15 × 15 mm limit for both stages is dropped (owner's change of limit; stage 05 keeps 12 × 12 mm); the board placement governs.
+   Solve 3 (77207927) only pulled the width, so it is moot: stopped. Done (20 December 2026): the design of record is solve 2, geometry
+   40d83d41 (inputs restored: C3 2.2, C4 1.8, CB / C_BLK / C_BYP 47 pF); `field.load()` finds it, `analyse.py` RESULT PASS (the outline of both
+   stages with J1, 17.66 × 11.91 mm, an information row); the width condition is removed from `lengths.py`, `final_stage.check`, `analyse.py`,
+   `input_stage.py` (optimiser and conditions), `test_step.py`, PRD 05 (§1, conditions, extent row), INPUT_STAGE.md and the prototypes README;
+   `results/lengths.*` record the width step as not taken. Item 6: the PA block outline is 17.66 × 11.91 mm (input stage, output network, J1).
+   Calibration from 40d83d41 (input_diagnosis.py, then final_stage_drive.py and efficiency_budget.py): L_S 0.163 nH (board 0.088), K_X term
+   −1.47 + j1.79 Ω, drive 21.3 mW at the design point; the documents carry these. Left: stock checks and
    cap0402_sheet.py for C3 2.2 / C4 1.8 / 47 pF sites, `input_stage.py` with the calibrated gate model (redesigns copper) and its figures
-   (INPUT_STAGE.md drive table, PRD 07 hot margin +1.38 dB, input_stage.json), `test_step.py` / `test_snap.py` over 45 s with the stored step.
-
-26. **V_PA converter in power save (PFM) unless a real limit bites** (owner, 19 December 2026: "if the converter spur doesn't break the frequency
-   mask and we can still receive it (MSK is phase modulation, the spur doesn't hurt the receiver's SNR), the −50 dBc should not exist; study what
-   actually bites, if nothing, then PFM"). Owner decision: criterion 06-7's "≤ −50 dBc" converter-spur figure is removed; the judged limits are the
-   FCC ones (15.247: 6 dB bandwidth ≥ 500 kHz, ≤ +30 dBm, PSD ≤ 8 dBm/3 kHz, 15.247(d) −20 dB outside 902–928 MHz, the restricted band from 960 MHz,
-   the harmonic mask of PRD 05) and the reception of the signal (the receiver's chip or error-vector figure of PRD 00/07, whichever the documents
-   judge by). Work in a worktree on a new branch `vpa-pfm` from `drain-connection` (the main tree is used by item 25; no FEM). Study, each with its
-   source: (1) the TPS63070's power-save behaviour at 8.643 V out, 90–110 mA, 3.0–4.2 V in: burst rate and ripple from SLVSC58B (figures, typical
-   application) or TI's transient model in ngspice/Xyce (06-SIM-2) with this design's inductor and capacitors and the drain feed's LC filter; the
-   reference's −1/+3 % in power save: window 8.54–8.92 V with the 0.1 % divider. (2) What the ripple does to the carrier: AM through the saturated
-   final (output follows V_PA), AM-to-PM of the final if the models give it, and V_PA ripple through the +5.0 V VP LDO into the PLL's charge pump;
-   the resulting sidebands against each FCC limit above, and against reception (error vector or chip errors from `digital_if_chain.py`'s error
-   vector model with the sidebands added). (3) The window's top: output power (≤ +30 dBm), the converter's 9 V output range with ripple, the
-   EPC2038 rating; the bottom stays 8.54 V, so R_L and the +28.0 dBm guarantee are unchanged; the mask at nominal values (`src/CLAUDE.md` rule 4).
-   (4) The gain: power-save efficiency from SLVSC58B Figure 13 (9 V, PFM) read at 100–110 mA as the Figure 14 reading was (overlay picture kept),
-   and battery-to-RF per channel (`efficiency_budget.py`). If no judged limit bites: V_PA in power save in every place (PRD 00, 05, 06 §2.1 and
-   criteria, 07: PS/SYNC tied high in hardware and the VRM_MODE line removed, `efficiency_budget.py` on Figure 13, BOM, READMEs, `run_all.sh`), 06-7
-   rewritten to the judged limits; the chain run under `timeout 45`; merge into `drain-connection` after item 25's commits (rule 9: branch and
-   worktree retired); add to item 6 that the MCU's VRM_MODE line goes. If a limit bites: say which, by how much, keep forced PWM. Update this item.
+   (INPUT_STAGE.md drive table, PRD 07 hot margin +1.38 dB, input_stage.json), `test_step.py` / `test_snap.py` timing at the stored design.

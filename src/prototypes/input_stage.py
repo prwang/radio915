@@ -26,13 +26,12 @@ Model (JAX, double precision; gradients and Jacobians by automatic differentiati
             output_network_printed.py, not vendor data). 0402 resistor: ideal.
 Optimiser: SLSQP from the start point below, narrow bounds, minimise the network loss averaged over 902/915/928 MHz with the reflection
 at the GRF2013 output <= GAMMA_MAX at the three frequencies (nominal values, src/CLAUDE.md rule 4; GAMMA_MAX because the GRF2013's data are into 50 ohm
-only, with no load pull). Conditions of the result: |Gamma|, the GRF2013's stability with B as its load, clearances, the outline and the drive margin
+only, with no load pull). Conditions of the result: |Gamma|, the GRF2013's stability with B as its load, clearances and the drive margin
 against OP1dB at the design point and hot; the match loss is reported against the 0.3 dB that drain_hb.py's drive figure assumes, not judged. Capacitors continuous first, then
 fixed to E24 one at a time, nearest first, everything else re-optimised. In B the placement is part of the same optimisation: the position
 of the GRF2013, the two bars of L_D (its height follows from its length), the offsets of C_IN and R_EN are continuous variables; the gaps
-between the parts that can approach each other are conditions, and so is the outline of both stages together (input stage and the
-stage-05 network as drawn by output_network_printed.py) <= 14.9 x 14.9 mm (15 x 15 mm, the owner's, 19 December 2026). The objective
-adds 0.002 dB per mm of outline width + height, so that the free placement packs.
+between the parts that can approach each other are conditions; the outline of both stages together is information (the board placement
+governs it, owner, 20 December 2026). The objective adds 0.002 dB per mm of outline width + height, so that the free placement packs.
 
 Start point B (derived 18 December 2026 in INPUT_STAGE.md section 3): closed-form L-section from 50 ohm to R_eq = 8.06 ohm with the gate's
 -j19.8 ohm as the series arm: shunt X = 50/Q = 21.8 ohm (3.8 nH), series reactance -R_eq Q + 19.8 = +1.4 ohm, taken by a 0.55 mm gate trace
@@ -43,7 +42,7 @@ Start point A: PRD 05 section 4.1 (8.2 pF, 6.7 nH printed as an 11 mm, 0.3 mm tr
 
 Reports: loss, bandwidth, sensitivity to C_ISS (x1.2, datasheet maximum) and to R_G (+-30 %, assumed: no datasheet spread), stability of the
 GRF2013 (its measured 3.3 V S-parameters, data/grf2013_spars_3v3.json) with each network as its load 10 MHz-10 GHz, harmonic transfer to the
-gate, the layout of B with the stage-05 network: both stages in one picture with their outline and the 15 x 15 mm box (clearance 6 mil over
+gate, the layout of B with the stage-05 network: both stages in one picture with their outline (clearance 6 mil over
 both, picture results/input_stage_layout.png), the port sheets of a field model (ports_b), drive and driver DC power. The layout is drawn
 with the field trim of the 3D field solution of both stages (drawn_b, data/input_stage_field_trim.json: L_D height and gate-trace length), as
 output_network_printed.drawn draws stage 05 with its own; src/geometry/final_stage.py builds the field model from the same drawing.
@@ -224,7 +223,6 @@ W_O = 0.20e-3                                          # RF_OUT trace = width of
 C_DEC_PF = 100e3                                       # 100 nF decoupling on the +3.3 V RF island, beside C_BYP
 LEAD_C = 0.45                                          # [mm] cold lead of L_D from its top bar up into the +3.3 V RF island
 OPEN_MIN = 0.70                                        # [mm] least clear opening between the two bars of L_D (as for the stage-05 loops)
-OUTLINE, OUTLINE_DESIGN = 15.0, 14.9                   # both stages together inside 15 x 15 mm (owner, 19 December 2026); the optimiser holds 14.9
 EPS_OUTLINE = 0.002                                    # [dB per mm] weight of the outline (width + height) in the objective: packs the free placement
 
 
@@ -458,7 +456,7 @@ def outline_wh(x, cal):
 
 
 def layout_margins(x, cal):
-    """Placement conditions [mm], >= 0 when met: the gaps of the parts that can approach each other, the opening of L_D, the outline."""
+    """Placement conditions [mm], >= 0 when met: the gaps of the parts that can approach each other, the opening of L_D."""
     q = place(x, x[8], x[9], ld_height(x[0], x[1], x[8], x[9], cal))
     return jnp.stack([(X_RB - 0.25 - MIN_D) - (q["xu"] + 0.75),              # GRF2013 body (1.5 x 1.5 mm) clear of the R_BIAS lands
                       (q["xo"] - 0.10) - (q["x_cl"] - 0.05),                  # RF_OUT trace inside the C_BLK land
@@ -466,8 +464,7 @@ def layout_margins(x, cal):
                       (X_RB - 0.10 - MIN_D) - (q["xc"] + 0.30),               # C_IN column clear of the VG_FINAL feed going down
                       (q["xc"] - 0.30) - (q["xen"] + 0.30) - MIN_D,           # C_IN beside R_EN
                       (GEO["xv"] - MIN_D) - q["xr"],                          # top bar, cold lead and island left of the stage-05 V_PA riser
-                      q["p"] - q["wd"] - OPEN_MIN] +                          # opening of L_D
-                     list(OUTLINE_DESIGN - outline_wh(x, cal)))
+                      q["p"] - q["wd"] - OPEN_MIN])                           # opening of L_D
 
 
 def build_b(v, sol):
@@ -729,16 +726,16 @@ def draw(mine, theirs, paths05, js05, ld_pts, v, sol, q, cbox, bad, fname):
     x0, y0, x1, y1 = cbox
     ax.add_patch(Rectangle((x0, y0), x1 - x0, y1 - y0, fc="none", ec="#2a7", ls=":", lw=1.4, zorder=7))
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
-    ax.add_patch(Rectangle((cx - OUTLINE / 2, cy - OUTLINE / 2), OUTLINE, OUTLINE, fc="none", ec="#27c", ls="--", lw=1.1, zorder=7))
-    T(cx - OUTLINE / 2, cy - OUTLINE / 2 - 0.15, f"both stages {x1-x0:.2f} x {y1-y0:.2f} mm: x {x0:.2f} .. {x1:.2f}, y {y0:.2f} .. {y1:.2f} (green, dotted); "
-      f"{OUTLINE:.0f} x {OUTLINE:.0f} mm (blue, dashed)", va="top", color="#176", fontsize=9)
+    span = max(x1 - x0, y1 - y0) + 0.4                                 # the picture's window around both stages
+    T(cx - span / 2, cy - span / 2 - 0.15, f"both stages {x1-x0:.2f} x {y1-y0:.2f} mm: x {x0:.2f} .. {x1:.2f}, y {y0:.2f} .. {y1:.2f} (green, dotted)",
+      va="top", color="#176", fontsize=9)
     for i, (a, b2, d) in enumerate(bad):
-        T(cx - OUTLINE / 2, cy + OUTLINE / 2 + 0.2 + 0.3 * i, f"CLEARANCE: {a} to {b2}: {d:.3f} mm", color="r")
+        T(cx - span / 2, cy + span / 2 + 0.2 + 0.3 * i, f"CLEARANCE: {a} to {b2}: {d:.3f} mm", color="r")
     ax.set_title("Input stage (GRF2013 -> printed L_D to +3.3 V RF -> C_BLK -> gate) and stage-05 output network together. Top view, mm; die at the origin.\n"
                  "Brown = RF copper, red = printed inductors, grey = ground with vias (white), blue = 0402 C0G, black = 0402 resistors, light = DC feeds.",
                  fontsize=9.5)
-    ax.set_xlim(cx - OUTLINE / 2 - 1.0, cx + OUTLINE / 2 + 1.0)
-    ax.set_ylim(cy - OUTLINE / 2 - 1.0, cy + OUTLINE / 2 + 0.6 + 0.3 * len(bad))
+    ax.set_xlim(cx - span / 2 - 1.0, cx + span / 2 + 1.0)
+    ax.set_ylim(cy - span / 2 - 1.0, cy + span / 2 + 0.6 + 0.3 * len(bad))
     ax.set_aspect("equal")
     ax.grid(True, lw=0.3, alpha=0.4)
     fig.tight_layout()
@@ -907,15 +904,13 @@ if __name__ == "__main__":
     bad = clearances(mine, theirs, ld_pts, v["wD_mm"])
     outline = unary_union([gg for n, (gg, net) in mine.items() if n not in OUTSIDE] + [DIE]).bounds
     allb = combined_box(mine, theirs)
-    fits = allb[2] - allb[0] <= OUTLINE + 1e-6 and allb[3] - allb[1] <= OUTLINE + 1e-6
     ports, vias, edge = ports_b(mine, q)
     print(f"\n6. Layout of B (die at the origin, gate bump at ({-B45:.3f}, 0)): clearance check at {MIN} mm against {len(mine)} new shapes and "
           f"{len(theirs)} shapes of the stage-05 network: " + ("no violation" if not bad else "CLEARANCE VIOLATION: " + "; ".join(f"{a} -- {b} {d:.3f} mm" for a, b, d in bad)))
     print(f"   input stage (GRF2013, C_IN, R_EN, L_D, bypasses, C_BLK, R_BIAS, gate trace, die; not the feeds that leave it): "
           f"{outline[2]-outline[0]:.2f} x {outline[3]-outline[1]:.2f} mm, x {outline[0]:.2f} .. {outline[2]:.2f}, y {outline[1]:.2f} .. {outline[3]:.2f}")
     print(f"   both stages together (stage 05 as output_network_printed.stage_box counts it): {allb[2]-allb[0]:.2f} x {allb[3]-allb[1]:.2f} mm, "
-          f"x {allb[0]:.2f} .. {allb[2]:.2f}, y {allb[1]:.2f} .. {allb[3]:.2f}: " + (f"inside {OUTLINE:.0f} x {OUTLINE:.0f} mm" if fits else f"OUTSIDE {OUTLINE:.0f} x {OUTLINE:.0f} mm")
-          + f" (model {' x '.join(f'{float(q):.2f}' for q in outline_wh(jnp.asarray(xb), jnp.asarray(cal_b)))} mm)")
+          f"x {allb[0]:.2f} .. {allb[2]:.2f}, y {allb[1]:.2f} .. {allb[3]:.2f} (information; model {' x '.join(f'{float(q):.2f}' for q in outline_wh(jnp.asarray(xb), jnp.asarray(cal_b)))} mm)")
     print(f"   GRF2013 centre ({q['xu']:.3f}, {q['yu']:.3f}), turned 90 deg, RF_OUT land top edge {v['lo_mm']:.3f} mm below the C_BLK land; "
           f"C_IN centre x {q['xc']:.3f}, top y {q['yt']:.3f}; R_EN centre x {q['xen']:.3f}, top y {q['ye']:.3f}")
     print(f"   L_D from x {q['xs']:.3f} on the axis: left to x {q['xl']:.3f}, up to y {q['p']:.3f}, right to x {q['xe']:.3f}, lead up to the +3.3 V RF island "
@@ -964,7 +959,6 @@ if __name__ == "__main__":
     conds = [("B meets |Gamma| <= %.2f over 902-928 MHz with E24 capacitors" % GAMMA_MAX, ok_b),
              ("GRF2013 stable with B as its load at 15-70 mA (|Gamma_in| < 1, 10 MHz-10 GHz)", stable_b),
              ("no clearance violation", not bad),
-             (f"both stages inside {OUTLINE:.0f} x {OUTLINE:.0f} mm", fits),
              (f"drive margin at the design point ({I_DRV_MA[0]:.1f} mA) {m_des:+.2f} dB >= 0", m_des >= 0),
              (f"drive margin hot, V_PA low ({I_DRV_MA[1]:.0f} mA) {m_hot:+.2f} dB >= 0", m_hot >= 0)]
     print("\nConditions:")

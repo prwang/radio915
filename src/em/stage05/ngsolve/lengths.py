@@ -17,9 +17,7 @@ gradient check passed. The step:
    same field result would give the same step).
 2. Range of each length: the tuning bounds of PRD 05 section 4.6 for the lengths, an opening of at least 0.7 mm for a loop (section 4.3) and for
    L_D (input_stage.OPEN_MIN), the least depth of T1 (output_network_printed.T1_DEPTH_MIN), narrowed to what the layout allows (final_stage.check:
-   clearances of both stages, stage 05 inside 12 x 12 mm, both stages inside 15 x 15 mm). The width of both stages is not used for the ranges of the
-   gate trace and the T1 fold: it is linear in them (W_SLOPE: +1 and -2 per mm), and the step holds it at 15 mm as a condition of all unknowns
-   together, so that the fold makes room for a longer gate trace.
+   clearances of both stages, stage 05 inside 12 x 12 mm). The outline of both stages with J1 is information (the board placement governs it).
 3. Step (plan()): Z linear in the lengths, Z0 + dZ/dp p, the parts exact on top, the circuit on top exact (network.two_port), the drain on top of that by
    drain_hb.py: the least power from the cell for +28.0 dBm at the load (typical part, V_PA_NOM, 25 C board, mean of the three channels), the objective
    of output_network_printed.py, subject to the conditions it shares with that program and analyse.py (evaluate()): 2f to 7f against the mask with
@@ -28,8 +26,7 @@ gradient check passed. The step:
    stage (network.input_j): |Gamma| <= 0.10 at RF_OUT on each channel (the GRF2013's gain, OP1dB and stability are known into 50 ohm only, there is no
    load pull), drive margin against OP1dB >= 0 at the design point (the drive the field's input network takes at the step's own operating point,
    915 MHz) and hot with V_PA low (the operating point of results/final_stage_drive.json), and the loop of the GRF2013's output and the final's input
-   below 1 at the 21 frequencies (network.stability_j at the bias point; the whole sweep is analyse.py's); with the layout, the width of both stages
-   (W_SLOPE). Reported, not conditions: reflection at the die, |Z(2f)|, |Z(3f)| (PRD 05, 05-4, 05-5), the network loss, the drain efficiency's
+   below 1 at the 21 frequencies (network.stability_j at the bias point; the whole sweep is analyse.py's). Reported, not conditions: reflection at the die, |Z(2f)|, |Z(3f)| (PRD 05, 05-4, 05-5), the network loss, the drain efficiency's
    break-even, the input match loss, the field's drive and drain_hb's against DRIVE_MAX_MW. SLSQP with the exact gradient and Jacobian (JAX through the
    parts, the 21 x 21 inversion, the circuit, the input stage and the harmonic balance). First with the capacitors continuous, from the stored design, the
    lengths inside the ranges (a length that wants to go further stops at the end of its range; if all lengths together fail the clearance check or
@@ -68,9 +65,6 @@ BASE = {**{n: nw.VAL[n] for n in list(NAMES)[:5]}, **{h: nw.RES["inductors"][k][
 LO = {"lH_mm": 0.3, "l1_mm": nw.VAL["l1_mm"] - 2 * (nw.VAL["d1_mm"] - net.T1_DEPTH_MIN), "l2_mm": 0.3, "l3_mm": 0.3, "l4_mm": 0.3, **{h: OPENING + 2 * WIDTH[k] for h, k in LOOP.items()},
       "hD_mm": inp.OPEN_MIN + nw.INP["wD_mm"], "lg_mm": 0.3, "d1_mm": net.T1_DEPTH_MIN}          # least length, height or depth
 HI = {"lH_mm": 2.0, "l1_mm": 2.0, "l2_mm": 2.0, "l3_mm": 2.0, "l4_mm": 2.0, **{h: 4.0 for h in LOOP}, "hD_mm": 4.0, "lg_mm": 2.0, "d1_mm": 2.0}   # greatest increase: section 4.6; loops, L_D, gate trace, T1 fold: the layout decides
-# Width of both stages: the gate trace widens it by its change (the input stage moves to -x), the T1 fold narrows it by twice its change (node A and all of
-# stage 05 beyond it move to -x). The range of the gate trace leaves this outline to the step, which holds it as a linear condition (step()).
-W_SLOPE = {"lg_mm": 1.0, "d1_mm": -2.0}
 TRIM = {**{n: os.path.join(g.ROOT, "prototypes/data/stage05_field_trim.json") for n in g.S05_NAMES}, **{n: inp.TRIM_B for n in g.INP_NAMES}}
 START = np.array([g.trim()[n] for n in NAMES])                                    # the stored design: where the last adopted step ended
 MARGIN = 0.3                                                                      # dB on every harmonic that a step aims at: the error of the linear model and of the mesh
@@ -207,7 +201,7 @@ def step(z, dz, lo, hi, start=None, fixed=None):
     """The step: least power from the cell (the design program's objective), Z linear in the lengths, the parts exact, subject to the conditions with
     MARGIN on every harmonic; SLSQP with the exact gradient and Jacobian through the parts, the circuit and the harmonic balance (JAX). Unknowns x: the
     lengths [mm], then ln(c / C_START) of each capacitor, inside the design programs' bounds. The lengths inside their ranges lo, hi, and all of them
-    together inside the clearance check, the outline and the width of both stages (width_both, a linear condition of the step); the ranges hold for one unknown alone, so if the step fails that check the ranges of the lengths on the side they moved are drawn in to 0.8 of it and the
+    together inside the clearance check and stage 05's outline; the ranges hold for one unknown alone, so if the step fails that check the ranges of the lengths on the side they moved are drawn in to 0.8 of it and the
     step is made again. Each try: L-BFGS-B to the least squared shortfall of the conditions (it stays at the start if that meets them), then SLSQP to
     the least power from there; SLSQP's point is kept unless it falls short of the conditions by more than the first. fixed: {capacitor index: value
     [pF]} held, besides HELD. start: the start of the optimiser (default the stored design).
@@ -215,9 +209,6 @@ def step(z, dz, lo, hi, start=None, fixed=None):
     z, dz = jnp.asarray(z), jnp.asarray(dz)
     lo_ = np.r_[np.array(lo, float), np.log(C_LO / C_START)]
     hi_ = np.r_[np.array(hi, float), np.log(C_HI / C_START)]
-    gw = np.zeros(N + NC)                                                 # the width of both stages, linear in the unknowns of W_SLOPE
-    for n, k in W_SLOPE.items():
-        gw[list(NAMES).index(n)] = -k
     for i, v in {**HELD, **(fixed or {})}.items():
         lo_[N + i] = hi_[N + i] = math.log(v / C_START[i])
     x0 = np.zeros(N + NC) if start is None else np.array(start, float)
@@ -235,10 +226,9 @@ def step(z, dz, lo, hi, start=None, fixed=None):
     con = lambda x: fgc(x)[2]
     conj = lambda x: np.asarray(_conj(jnp.asarray(x), z, dz))
 
-    def short(x):                                                         # squared shortfall of the conditions with MARGIN and of the outline width,
-        v, g = _short(jnp.asarray(x), z, dz)                              # and its exact gradient
-        e = max(0.0, width_both(x) - inp.OUTLINE) / W_UNIT
-        return float(v) + e * e, np.asarray(g) - 2 * e / W_UNIT * gw         # gw: the gradient of 15 mm less the width
+    def short(x):                                                         # squared shortfall of the conditions with MARGIN, and its exact gradient
+        v, g = _short(jnp.asarray(x), z, dz)
+        return float(v), np.asarray(g)
 
     def near_enough(intermediate_result):                                 # the squared shortfall vanishes slowly near zero: a hundredth of ADOPT_TOL is
         if intermediate_result.fun < 0.01 * ADOPT_TOL:                     # close enough for SLSQP to start from
@@ -248,12 +238,11 @@ def step(z, dz, lo, hi, start=None, fixed=None):
         # the least shortfall of the conditions inside the bounds (none if the start meets them), then the least power from there; if no point that meets
         # every condition is found, the one with the least shortfall
         q = minimize(short, x0, jac=True, method="L-BFGS-B", bounds=list(zip(lo_, hi_)), options=dict(maxiter=500), callback=near_enough).x
-        w_max = max(inp.OUTLINE, width_both(q))                           # the width the least shortfall reached, if the outline is out of reach
-        cons = [dict(type="ineq", fun=con, jac=conj), dict(type="ineq", fun=lambda x_: np.array([w_max - width_both(x_)]), jac=lambda x_: gw[None, :])]
-        r = minimize(f, q, jac=True, method="SLSQP", bounds=list(zip(lo_, hi_)), options=dict(maxiter=300, ftol=1e-6), constraints=cons)
+        r = minimize(f, q, jac=True, method="SLSQP", bounds=list(zip(lo_, hi_)), options=dict(maxiter=300, ftol=1e-6),
+                     constraints=[dict(type="ineq", fun=con, jac=conj)])
         x = r.x if np.all(np.isfinite(con(r.x))) and short(r.x)[0] <= max(short(q)[0], ADOPT_TOL) else q
-        _, bad, size, _ = geometry(x[:N])
-        if not bad and inside(size):
+        _, bad, _, fits = geometry(x[:N])
+        if not bad and fits:
             return x, lo_[:N], hi_[:N]
         p = x[:N]
         hi_[:N], lo_[:N] = np.where(p > 0, np.minimum(hi_[:N], 0.8 * p), hi_[:N]), np.where(p < 0, np.maximum(lo_[:N], 0.8 * p), lo_[:N])
@@ -264,7 +253,7 @@ def step(z, dz, lo, hi, start=None, fixed=None):
 def rank(x, z, dz):
     """(shortfall of the conditions with MARGIN, counted as none below ADOPT_TOL; power from the cell [mW]) at x: the order of two steps."""
     v, _, c = _fgc(jnp.asarray(x), jnp.asarray(z), jnp.asarray(dz))
-    s = float(np.sum(np.minimum(np.asarray(c), 0.0) ** 2)) + outline_violation(x)
+    s = float(np.sum(np.minimum(np.asarray(c), 0.0) ** 2))
     return (s if s > ADOPT_TOL else 0.0, float(v))
 
 
@@ -304,14 +293,14 @@ def plan(z, dz, lo, hi):
 
 def ranges():
     """Least and greatest change of each unknown alone from the start point: the bounds of LO and HI, narrowed by bisection to what passes the
-    clearance check and the outline; for the unknowns of W_SLOPE the width of both stages is left to the step's linear condition (width_both)."""
+    clearance check and stage 05's outline."""
     lo, hi, why = [], [], []
     for i, n in enumerate(NAMES):
         ends = []
         for end, tune in ((-1, LO[n] - BASE[n] - START[i]), (1, HI[n] - START[i])):
             def ok(d):
-                _, bad, (s5, sa), fits = geometry(np.eye(N)[i] * d)
-                return not bad and inside((s5, sa))
+                _, bad, _, fits = geometry(np.eye(N)[i] * d)
+                return not bad and fits
             if ok(tune):
                 ends.append((tune, "tuning bound"))
                 continue
@@ -324,34 +313,9 @@ def ranges():
     return np.array(lo), np.array(hi), why
 
 
-@functools.lru_cache(None)
-@functools.lru_cache
-def width0():
-    """Width of both stages at the start point [mm]."""
-    return geometry(np.zeros(N))[2][1][0]
-
-
-W_UNIT = 0.3                                                                      # mm of outline width over 15 mm counted as 1 (clearly wrong)
-
-
-def inside(size):
-    """Stage 05 inside 12 x 12 mm and both stages (with J1) at most 15 mm high; their width is the step's linear condition (width_both)."""
-    return max(size[0]) <= net.OUTLINE + 1e-6 and size[1][1] <= inp.OUTLINE + 1e-6
-
-
-def outline_violation(x):
-    """Squared shortfall of the width of both stages (with J1) against 15 mm, in units of W_UNIT."""
-    return (max(0.0, width_both(x) - inp.OUTLINE) / W_UNIT) ** 2
-
-
-def width_both(x):
-    """Width of both stages [mm] for the unknowns x: exact for the unknowns of W_SLOPE (rigid moves), the only ones whose ranges leave it open."""
-    return width0() + sum(k * x[list(NAMES).index(n)] for n, k in W_SLOPE.items())
-
-
 def geometry(p):
-    """Layout of both stages at the start point moved by p (final_stage.check): clearance violations, outlines [mm] of stage 05 and of both stages,
-    whether inside 12 x 12 mm and 15 x 15 mm."""
+    """Layout of both stages at the start point moved by p (final_stage.check): clearance violations, outlines [mm] of stage 05 and of both stages
+    with J1 (information), whether stage 05 is inside 12 x 12 mm."""
     lay = g.layout(dict(zip(NAMES, START + p)))
     bad, s5, sa, fits = g.check(lay)
     return lay, bad, (s5, sa), fits
@@ -488,7 +452,6 @@ def main():
     if c_start is None:
         sys.exit("harmonic balance has no solution at the start point: +28.0 dBm is out of reach of the solved network")
     r0, (c0, _), cell0 = met(z), violation(z), c_start[1]
-    c0 += outline_violation(np.zeros(N + NC))                            # the outline width counts in the violation (both stages with J1)
     caps_of = lambda c: {n: float(v) for n, v in zip(CAPS, c)}
     last = json.load(open(OUT)) if os.path.isfile(OUT) else {}
     if "rejected" in last and last["start"]["geometry"] == key and all(abs(last["start"]["capacitors_pf"][n] - v) < 1e-9 for n, v in caps_of(C_START).items()):
@@ -530,11 +493,11 @@ def main():
     say("Step taken: " + steps_line(xs) + "; length at the end of its range: " + (", ".join(at) or "none"))
     lay, bad, size, fits = geometry(p)
     say(f"Geometry at the step: clearance at {net.MIN} mm " + ("no violation" if not bad else "VIOLATION: " + "; ".join(f"{a} -- {b} {d:.3f} mm" for a, b, d in bad))
-        + f"; stage 05 {size[0][0]:.2f} x {size[0][1]:.2f} mm, both stages with J1 {size[1][0]:.2f} x {size[1][1]:.2f} mm (start {width0():.2f} mm wide) "
-        + ("inside 12 x 12 and 15 x 15 mm" if fits else "OUTSIDE 12 x 12 or 15 x 15 mm"))
+        + f"; stage 05 {size[0][0]:.2f} x {size[0][1]:.2f} mm " + ("inside 12 x 12 mm" if fits else "OUTSIDE 12 x 12 mm")
+        + f"; both stages with J1 {size[1][0]:.2f} x {size[1][1]:.2f} mm (information)")
     picture(lay0, lay, p, bad, size, os.path.join(HERE, "results/lengths_step.png"))
     say("Picture: results/lengths_step.png")
-    if bad or not inside(size):
+    if bad or not fits:
         sys.exit(2)
     zs = [("start point (field)", z, C_START), ("step, predicted", lin_(p), cs), ("step, capacitors continuous, predicted", lin_(xc[:N]), np.asarray(caps(jnp.asarray(xc))))]
     rows, eff = report(zs)
@@ -550,7 +513,7 @@ def main():
     open(os.path.join(HERE, "results/lengths.txt"), "w").write("\n".join(LINES) + "\n")
     json.dump(dict(design_mm={n: BASE[k] for k, n in NAMES.items()},
                    start=dict(trims_mm=dict(zip(NAMES, START.tolist())), capacitors_pf=caps_of(C_START), geometry=key, violation=c0, cell_mw=cell0),
-                   **(dict(point=dict(trims_mm=trims, capacitors_pf=caps_of(cs), geometry=field.geometry_key(lay)), predicted=dict(violation=rows[1][2] + outline_violation(xs), cell_mw=eff[1]["cell_mw"]))
+                   **(dict(point=dict(trims_mm=trims, capacitors_pf=caps_of(cs), geometry=field.geometry_key(lay)), predicted=dict(violation=rows[1][2], cell_mw=eff[1]["cell_mw"]))
                       if moves else {}),
                    range_mm={n: [a, b] for n, a, b in zip(NAMES.values(), lo.tolist(), hi.tolist())}, step_mm=dict(zip(NAMES.values(), p.tolist())),
                    capacitors_pf=dict(continuous=caps_of(np.asarray(caps(jnp.asarray(xc)))), step=caps_of(cs), order_of_rounding=log),
