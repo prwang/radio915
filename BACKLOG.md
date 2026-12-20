@@ -159,6 +159,14 @@ result, what is left) in the same commit as its work, and deletes it when the ta
    MISSED: both stages with J1 17.66 mm wide (15). Match loss 0.61 dB (information). The step from it (T1 fold to the end of its range,
    +0.366 mm; C2 1.8, C_BLK 33, C_BYP 33 pF) narrows to 16.93 mm predicted, every electrical row still met; stored, geometry 77207927,
    solve 3 started 19 December 2026. The width cannot reach 15 mm by the step (T1 fold and gate trace only): about 1.9 mm stays over.
+   Owner (20 December 2026): "that 17 mm is not important; on the system board the PA sits rotated −90° with FL1 and FL2 above it, the room is
+   loose". The 15 × 15 mm limit for both stages is dropped (owner's change of limit; stage 05 keeps 12 × 12 mm); the board placement governs.
+   Solve 3 (77207927) only pulled the width, so it is moot: stopped. Do: design of record is solve 2, geometry 40d83d41 (every electrical
+   row met). Revert the step of a640130 (inputs back to 40d83d41, C_BLK/C_BYP as solved there, within {33, 47} pF), remove the width
+   condition from `lengths.py`, `analyse.py` and the PRD 05 rows (§1 line "together fit in 15 × 15 mm", the conditions list, the extent row:
+   report the width as information), confirm `field.load()` finds 40d83d41 and `analyse.py` ends PASS, update `input_stage.py`/INPUT_STAGE.md
+   and the prototypes README to the same, commit, then do item 26 (merge vpa-pfm) and tell the layout (item 6) the block outline
+   17.66 × 11.91 mm.
    Left: lengths.py (check of the step, next step) and
    analyse.py on that field, input_diagnosis.py and final_stage_drive.py after them, the next solve (≤ 1 more), stock checks and
    cap0402_sheet.py for C3 2.2 / C4 1.8 / 47 pF sites, `input_stage.py` with the calibrated gate model (redesigns copper) and its figures
