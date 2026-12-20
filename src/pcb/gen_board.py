@@ -116,7 +116,7 @@ def overlaps(fps):
     out = []
     for i, a in enumerate(boxes):
         for c in boxes[i + 1:]:
-            if a[1] < c[3] and c[1] < a[3] and a[2] < c[4] and c[2] < a[4]:
+            if a[1] < c[3] and c[1] < a[3] and a[2] < c[4] and c[2] < a[4] and collide(fps[a[0]], fps[c[0]]):
                 out.append((a[0], c[0]))
         if a[1] < 0 or a[2] < 0 or a[3] > pl.BOARD_W or a[4] > pl.BOARD_H:
             out.append((a[0], "EDGE"))
@@ -124,6 +124,14 @@ def overlaps(fps):
 
 
 FIXED = {"MX1", "FL1", "FL2", "PA1", "J1", "L1", "U1", "U6", "U9", "J3", "Q1", "Q2", "Q3", "Q4"}
+
+
+def collide(fa, fb):
+    """True if the two footprints' courtyard polygons overlap (not only their bounding boxes: the LQFP's courtyard is
+    stepped at its corners)."""
+    a = pcbnew.SHAPE_POLY_SET(fa.GetCourtyard(pcbnew.F_CrtYd))
+    a.BooleanIntersection(fb.GetCourtyard(pcbnew.F_CrtYd))
+    return a.Area() > 1e-4 * 1e12
 
 
 def legalise(fps, gap=0.05, rounds=400):
@@ -145,7 +153,7 @@ def legalise(fps, gap=0.05, rounds=400):
                 A, C = box(fps[a]), box(fps[c])
                 ox = min(A[2], C[2]) - max(A[0], C[0])
                 oy = min(A[3], C[3]) - max(A[1], C[1])
-                if ox <= 0 or oy <= 0:
+                if ox <= 0 or oy <= 0 or not collide(fps[a], fps[c]):
                     continue
                 mv = c if c in small else a
                 st = A if mv == c else C

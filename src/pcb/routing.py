@@ -33,7 +33,7 @@ EDGE = 0.3                      # copper to board edge
 W_DEFAULT = 0.2
 WIDTH = {"V_CELL": 0.8, "V_PA_RAW": 0.5, "V_PA_F": 0.5, "V_PA": 0.5, "VRM_L1": 0.6, "VRM_L2": 0.6, "BUCK_L1": 0.6, "BUCK_L2": 0.6,
          "+3V3_BUCK": 0.4, "+3V3_RF": 0.4, "+3V3_IF": 0.4, "+3V3_VCO": 0.4, "SMPS_LX": 0.4, "VDD11": 0.3, "+2V8_DIG": 0.3, "+2V8_VCO": 0.2,
-         "+2V8_SYN": 0.3, "+5V0_VP": 0.3, "VP_PLL": 0.3, "RF_FB": 0.3}
+         "+2V8_SYN": 0.3, "+5V0_VP": 0.3, "+5V0_VP_B": 0.3, "VP_PLL": 0.3, "RF_FB": 0.3, "+3V3_PA": 0.3, "+3V3_PA_B": 0.3}
 TANK_NETS = {"VCO_T", "GND"}
 DETOUR = (2.5, 12.0)     # a connection longer than 2.5 x its straight distance + 12 mm counts as failed
 FINE = {"U6", "U1"}
@@ -44,12 +44,17 @@ UNDER_BODY = {"U6": {"+2V8_DIG", "VDD11", "GND"}, "U1": {"+2V8_SYN", "GND"},
 # nets that pass between the pads of a part inside a unit (its pad gap is theirs only), and the order in which a
 # rail's pads join its tree (the source first)
 BRIDGES = {"L701": {"+2V8_DIG"}, "C208": {"+2V8_VCO"}, "C213": {"+2V8_VCO"},
-           "RJ1": {"VTUNE", "RF_FB"}, "RJ2": {"RF_FB"}}
+           "RJ1": {"VTUNE", "RF_FB"}, "RJ2": {"RF_FB"}, "RJ3": {"SAW_OUT"}, "RJ4": {"DRV_TRIM", "VG_FINAL"},
+           "RJ7": {"REF_MCU"}, "RJ8": {"VRM_PG", "VRM_EN"}, "RJ9": {"+3V3_IF", "VG_FINAL", "DRV_TRIM", "IDQ_SENSE"},
+           "RJ10": {"VG_TRIM", "DRV_TRIM", "IDQ_SENSE", "STREAM", "VPA_SENSE"}, "R623": {"VRM_ENI"},
+           "RJ11": {"IDQ_SENSE"}, "RJ12": {"V_PA"},
+           "R102": {"MUXOUT", "PLL_LE", "PLL_DATA", "REF_MCU", "PLL_CLK"}}
 TREE_ORDER = {"+2V8_VCO": ["U3.5", "C220.1", "R210.1", "R208.1", "R205.1", "R201.1"],
               "+3V3_RF": ["L604.2", "C618.1", "U5.1", "U5.3", "C621.1", "RJ1.2"],
-              "+3V3_IF": ["RJ1.1", "C302.1", "C301.1", "U10.5", "RJ2.1", "C619.1", "U4.1", "U4.3", "PA1.4", "U14.5", "C611.1"],
+              "+3V3_IF": ["RJ1.1", "C302.1", "C301.1", "U10.5", "RJ4.1", "RJ2.1", "C619.1", "U4.1", "U4.3"],
               "+3V3_VCO": ["RJ2.2", "C219.1", "U3.1", "U3.3", "L203.2", "C215.1", "C216.1"],
-              "+5V0_VP": ["U7.5", "C613.1", "C624.1", "U12.5", "R102.1"]}
+              "+5V0_VP": ["U7.5", "RJ10.1", "C613.1"], "+5V0_VP_B": ["RJ10.2", "C624.1", "U12.5", "R102.1"],
+              "+3V3_PA": ["RJ4.2", "PA1.4", "C611.1", "RJ11.1"]}
 
 STAGE = {p["ref"]: p["stage"][:2] for p in design.PARTS}
 NX = int(round(pl.BOARD_W / RES)) + 1
@@ -212,7 +217,7 @@ class Router:
                     hull = [(min(xs), min(ys)), (max(xs), min(ys)), (max(xs), max(ys)), (min(xs), max(ys))]
                     self.add(Item(pad.GetNetname() or "__nc__", "poly", hull, fp.GetReference()))
             for z in fp.Zones():             # rule areas inside footprints (U.FL centre, PA block)
-                if z.GetIsRuleArea() and z.GetDoNotAllowTracks() and fp.GetReference() != "PA1":
+                if z.GetIsRuleArea() and z.GetDoNotAllowTracks():
                     self.add(Item("__keepout__", "poly", polyset_pts(z.Outline())[0], fp.GetReference()))
             for pad in fp.Pads():            # NPTH holes: keep copper away
                 if pad.GetAttribute() == pcbnew.PAD_ATTRIB_NPTH:
@@ -369,7 +374,11 @@ GND_VIA_AT = {"L1.2": [(-0.46, 0.6)],    # the tank's ground end, beside the loo
               # MCU ground pins whose neighbours leave no room: under the body (8, 22), outward (24, 35)
               "U6.8": [(0.86, 0.0), (1.26, -0.3)], "U6.22": [(0.0, -2.06)], "U6.24": [(0.6, 1.2)],
               "U6.35": [(1.44, 0.0), (2.14, -0.5)], "U6.44": [(0.0, 1.41)],   # 44 (BOOT0): under the VDD11 run
+              # C701 (pin 25) north of its pad, out of the VRM lines' lane; U10's ground pin north-east, out of the corridor
+              "C701.2": [(0.0, -0.9)], "U10.3": [(0.45, -0.55)],
               }
+GND_PAD_TRACK = {"U5.2": "C621.2"}   # ground pin joined straight to a neighbour's ground pad (its via): nothing under U5's
+                                     # body but the VRM lines between its pad rows
 FULL_PADS = {"L11.2", "C115.2"}   # ground pads joined solid to the L1 pour (too little room for thermal spokes)
 GND_PAD_LINK = {"U6.47": ("J5.2", 2.6)}  # ground pin joined to a ground pad that has a via: up, across at this
                                          # height above the target pad, up again
@@ -437,6 +446,11 @@ def gnd_vias(R):
                 ym = ty + GND_PAD_LINK[key][1]
                 for (xa_, ya_), (xb_, yb_) in (((x, y), (x, ym)), ((x, ym), (tx, ym)), ((tx, ym), (tx, ty))):
                     R.track("GND", xa_, ya_, xb_, yb_, 0.2)
+                n_ok += 1
+                continue
+            if key in GND_PAD_TRACK:
+                tref, tnum = GND_PAD_TRACK[key].split(".")
+                R.track("GND", x, y, *pad_xy(R.fps, tref, tnum), 0.25)
                 n_ok += 1
                 continue
             if key in GND_VIA_AT:
@@ -679,7 +693,7 @@ def route_all(R, order):
 def diagnose(R):
     """For each failed connection, the first relaxation under which a path exists."""
     keep0 = R.keep
-    base = R.keep[:2]            # tank and PA keep-outs only
+    base = R.keep[:1]            # the tank keep-out only (the PA block's is an item)
     for net, f in R.fail_detail:
         _, sc, dc, dp, wc = f
         res = "WALL"
@@ -808,8 +822,8 @@ W50 = 2.08
 
 def rf_lines(R):
     """The RF chain down the left column, drawn from the pad positions: the LO line straight down out of the can
-    (L204 -> C218 DC block -> mixer LO pin 10) with the PLL tap R213 off C218's output pad, the mixer's RF pin 5 to FL1,
-    FL1 to FL2, FL2 to the PA block's RF input on its top edge."""
+    (L204 -> C218 DC block -> mixer LO pin 10) with the PLL tap R213 off C218's output pad, the mixer's RF pin 5 straight
+    down to FL1, FL1 to FL2, FL2 along the board's west edge to the PA block's RF input on its west edge."""
     f = R.fps
     lines = []
     x5, y5 = pad_xy(f, "MX1", "5")
@@ -818,10 +832,13 @@ def rf_lines(R):
     xi2, yi2 = pad_xy(f, "FL2", "1")
     xo2, yo2 = pad_xy(f, "FL2", "3")
     xpa, ypa = pad_xy(f, "PA1", "1")
-    yr = (y5 + yi1) / 2 - 0.15                       # the run from the mixer's RF pin east to above FL1's input
-    lines += [("RF_MIX", [(x5, y5), (x5, yr)], 0.76), ("RF_MIX", [(x5, yr), (xi1, yr), (xi1, yi1)], 0.6)]
+    lines += [("RF_MIX", [(x5, y5), (x5, y5 + 1.3)], 0.76), ("RF_MIX", [(x5, y5 + 1.3), (xi1, yi1)], 0.6)]
     lines += [("SAW_MID", [(xo1, yo1), (xi2, yi2)], 0.6)]
-    lines += [("SAW_OUT", [(xo2, yo2), (xo2, ypa - 0.2), (xpa, ypa - 0.2)], 0.6)]
+    # FL2's output west to the RF lane along the board's west edge, down it and east into the PA block's RF input on its
+    # west edge (DRV_TRIM and VG_FINAL leave the block's west edge on either side of it: DRV_TRIM north of it between the
+    # lane and the block, VG_FINAL over it through the bridge RJ3)
+    xw = EDGE + 0.65
+    lines += [("SAW_OUT", [(xo2, yo2), (xw, yo2), (xw, ypa), (xpa, ypa)], 0.6)]
     # LO line: L204 straight down out of the can, through C218 into the mixer's LO pin 10
     xl, yl = pad_xy(f, "L204", "2")
     x10, y10 = pad_xy(f, "MX1", "10")
@@ -882,6 +899,118 @@ def rail_path(fps):
     return [(x0, y0), (x0, yt), (xj, yt), (xj, yj)]
 
 
+# the MCU's lines (BACKLOG #6): drawn as buses, 0.16 mm at 0.33 mm pitch, so that each keeps its place in the order the
+# floor plan needs. The left pins (PLL lines, REF_MCU) come down the MCU's west side and run east below the bottom pins'
+# lines; the bottom pins (bias DACs, sense lines, STREAM) leave at 45 degrees to the south-west, come down west of C706
+# and run east above them; the VRM lines leave the right pins east, drop past R608 and between U5's pad rows and run
+# east on top. All turn south east of the PLL, outermost the VRM lines; the PLL lines pass R102's pad gap and enter the
+# PLL from the east (PLL_CLK over REF_MCU through RJ7); the bias and sense lines turn west under the PLL.
+BUS_W, BUS_P = 0.16, 0.33
+LEFT = ["MUXOUT", "PLL_LE", "PLL_DATA", "REF_MCU", "PLL_CLK"]                   # U6 pins 2-6
+BOTTOM = ["VG_TRIM", "DRV_TRIM", "IDQ_SENSE", "STREAM", "VPA_SENSE", "VCELL_SENSE"]   # U6 pins 14-19
+
+
+def bus(fps):
+    """net -> list of (polyline, width) of the drawn buses."""
+    out = collections.defaultdict(list)
+    px = lambda r, n: pad_xy(fps, r, n)
+    # left pins: west to lane x, down to the channel, east to the PLL's east side, south
+    for k, net in enumerate(LEFT):
+        x0, y0 = px("U6", str(2 + k))
+        lx, cy, sx = 19.55 + BUS_P * k, 27.36 - BUS_P * k, 39.74 + BUS_P * k
+        head = [(x0, y0)] + ([(23.55, y0), (23.40, y0 - 0.15)] if net == "PLL_CLK" else [])
+        yh = head[-1][1]
+        pts = head + [(lx, yh), (lx, cy), (sx, cy)]
+        if net in ("MUXOUT", "PLL_LE", "PLL_DATA"):
+            ux, uy = px("U1", {"MUXOUT": "14", "PLL_LE": "13", "PLL_DATA": "12"}[net])
+            pts += [(sx, uy), (ux, uy)]
+        elif net == "REF_MCU":
+            rx, ry = px("R105", "2")
+            pts += [(sx, ry), (rx, ry)]
+        else:
+            jx, jy = px("RJ7", "1")
+            pts += [(sx, jy - 0.65), (jx, jy)]
+            wx, wy = px("RJ7", "2")
+            ux, uy = px("U1", "11")
+            out["PLL_CLK_B"].append(([(wx, wy), (wx - 0.6, wy), (wx - 1.5, uy), (ux, uy)], BUS_W))
+        out[net].append((pts, BUS_W))
+    # bottom pins: 45 degrees south-west, down west of C706, east above the left pins' lines
+    turn = {}
+    for k, net in enumerate(BOTTOM):
+        x0, y0 = px("U6", str(14 + k))
+        dx, cy = 23.75 + BUS_P * k, 25.71 - BUS_P * k
+        y1 = 16.70
+        pts = [(x0, y0), (x0, y1), (dx, y1 + (x0 - dx)), (dx, cy)]
+        if net == "VCELL_SENSE":
+            jx, jy = px("RJ8", "1")
+            pts += [(44.6, cy), (44.6, jy), (jx, jy)]
+        else:
+            sx = 42.8 + BUS_P * k
+            yk = 44.0 + BUS_P * k
+            xa = 38.9 + 0.4142 * (yk - 44.33)
+            D = 6.87
+            pts += [(sx, cy), (sx, yk), (xa, yk), (xa - D, yk + D)]
+            turn[net] = (xa - D, yk + D)
+        out[net].append((pts, BUS_W))
+    # the west run under the PLL: VG_TRIM up into the gate buffer's input, the others on west
+    x, y = turn["VG_TRIM"]
+    g3 = px("U12", "3")
+    out["VG_TRIM"].append(([(x, y), (g3[0], y), g3], BUS_W))
+    x, y = turn["DRV_TRIM"]
+    ta = px("PA1", "6")
+    out["DRV_TRIM"].append(([(x, y), (20.27, y), (20.27, 43.13), (11.6, 43.13), (10.73, 44.0), (3.6, 44.0), (3.6, ta[1]), ta], BUS_W))
+    x, y = turn["IDQ_SENSE"]
+    i1 = px("U14", "1")
+    xi = px("RJ11", "1")[0] + 0.78                      # through RJ11's pad gap (U14's supply over it)
+    out["IDQ_SENSE"].append(([(x, y), (xi, y), (xi, i1[1] - 0.45), (i1[0], i1[1])], BUS_W))
+    x, y = turn["STREAM"]
+    sa, sb = px("RJ9", "1"), px("RJ9", "2")
+    out["STREAM"].append(([(x, y), (sa[0] + 1.2, y), sa], BUS_W))
+    u2 = px("U10", "2")
+    out["STREAM_B"].append(([sb, (sb[0], 47.0), (23.0, 46.2), (23.0, u2[1]), u2], BUS_W))
+    # VG_FINAL from R618 west and north round the corner into RJ4's gap, along the PA block's top, down into RJ3
+    r = px("R618", "2")
+    j3 = px("RJ3", "1")
+    out["VG_FINAL"].append(([r, (24.0, r[1] + 0.6), (24.0, 50.87), (20.6, 50.87), (20.6, 42.8), (11.27, 42.8),
+                             (10.4, 43.67), (j3[0], 43.67), j3], BUS_W))
+    j3b, p5 = px("RJ3", "2"), px("PA1", "5")
+    out["VG_PA"].append(([j3b, (j3b[0] + 0.8, j3b[1]), (p5[0] - 0.4, p5[1]), p5], 0.2))
+    # +3.3 V from RJ1 down the corridor between U10 and RF_FB, west through RJ9 and up into the pocket south of U10
+    a1 = px("RJ1", "1")
+    out["+3V3_IF"].append(([a1, (a1[0] + 1.0, a1[1] + 0.9), (23.45, 36.35), (23.45, 50.45), (21.0, 50.45), (21.0, 40.6)], 0.3))
+    # +5.0 V from R102 down the side of the PLL, west under it into the gate buffer's corner
+    p = px("R102", "1")
+    out["+5V0_VP_B"].append(([p, (42.3, p[1]), (42.3, 43.3), (38.6, 43.3), (36.9, 45.0)], 0.3))
+    # the gate buffer's output under its body, between pins 5 and 4, to the feedback divider
+    b1, f1 = px("U12", "1"), px("R616", "1")
+    out["VG_BUF"].append(([b1, (b1[0] + 0.79, b1[1]), (b1[0] + 1.74, f1[1]), f1], BUS_W))
+    # V_PA: the PA block's V_PA pad down its east side, east through RJ12's pad gap to the shunt; the shunt to U14
+    a3, s2, t2 = px("PA1", "3"), px("R609", "2"), px("R610", "2")
+    out["V_PA"].append(([a3, (a3[0] + 0.25, a3[1] + 0.25), (a3[0] + 0.25, s2[1] - 0.25), (a3[0] + 0.5, s2[1]), s2, t2], 0.5))
+    # U14's Kelvin line from the shunt's V_PA_F end: west round R609, up through RJ12
+    k3, kt, kb, s1 = px("U14", "3"), px("RJ12", "2"), px("RJ12", "1"), px("R609", "1")
+    out["V_PA_FK"].append(([k3, (kt[0] + 0.45, k3[1]), kt], BUS_W))
+    out["V_PA_F"].append(([kb, (kb[0], s1[1]), s1], 0.3))
+    # +3.3 V VCO: the LDO's input pin 1 east of its ground pin to the decoupling C219 (inside the can)
+    v1, c9 = px("U3", "1"), px("C219", "1")
+    out["+3V3_VCO"].append(([v1, (14.36, v1[1]), (14.36, c9[1]), c9], 0.2))
+    # the cell input: J3 down the east edge to the converter's V_CELL pins
+    j3, vc = px("J3", "1"), px("U9", "12")
+    out["V_CELL"].append(([j3, (51.2, j3[1] + 0.8), (51.2, 53.25), (vc[0], 53.25)], 0.8))
+    # U9's enable: R607 east above R606, down through R623's pad gap and R605's pad, west into pin 14
+    e2, e14 = px("R607", "2"), px("U9", "14")
+    xe = px("R605", "2")[0]
+    out["VRM_ENI"].append(([e2, (e2[0] + 0.3, 48.6), (xe, 48.6), (xe, e14[1]), e14], BUS_W))
+    vp = px("R102", "2")
+    out["VP_PLL"].append(([vp, px("C107", "1")], 0.3))
+    # VRM lines: right pins east, past R608 (VRM_PG), down between U5's pad rows, east on top of the channel, south
+    g0, r8 = px("U6", "29"), px("R608", "2")
+    out["VRM_PG"].append(([g0, r8, (36.09, r8[1]), (36.09, 23.73), (46.40, 23.73), (46.40, 46.5)], BUS_W))
+    e0, r7 = px("U6", "30"), px("R607", "1")
+    out["VRM_EN"].append(([e0, (36.49, e0[1]), (36.49, 23.40), (46.73, 23.40), r7], BUS_W))
+    return out
+
+
 def trunks(R):
     """Drawn rails: VTUNE (vtune_path), RF_FB (rffb_path), the +3.3 V RF lane (rail_path) and the PLL's +2.8 V link
     under its body."""
@@ -898,18 +1027,69 @@ def trunks(R):
     line("VTUNE", vtune_path(f))
     line("RF_FB", rffb_path(f), 0.3)
     line("+3V3_RF", rail_path(f), 0.4)
+    for net, lines in bus(f).items():
+        for pts, wd in lines:
+            line(net, pts, wd)
 
 
 def lay_units(R):
     """The internal copper of the rigid units (units.py), laid as drawn copper (never ripped), then a check that each
     unit's internal nets are still one piece with their pads after the transform."""
     import units
-    for u, net, x1, y1, x2, y2, w in units.unit_tracks():
+    tr = units.unit_tracks()
+    # prune: on the nets of parts taken out of a unit, tracks with an end on nothing (no pad of the net, no other track
+    # of the net) are the stubs to the part's former pads; drop them until none is left
+    nets_out = {n for p in design.PARTS if p["ref"] in units.TAKEN_OUT for n in p["nets"].values() if n and n != "GND"}
+    pads = {}
+    for fp in R.fps.values():
+        for p in fp.Pads():
+            pads.setdefault(p.GetNetname(), []).append(p)
+
+    def touches(net, x, y, me):
+        """The end (x, y) lies in a pad of the net or on the centre line of another track of the net; with the point
+        on that centre line (a T-junction is snapped onto it), or None."""
+        if any(p.HitTest(P(x, y)) for p in pads.get(net, [])):
+            return (x, y)
+        for o in tr:
+            if o is me or o[1] != net:
+                continue
+            px_, py_, d = project(x, y, o[2], o[3], o[4], o[5])
+            if d <= 0.02:
+                return (px_, py_)
+        return None
+    while True:
+        bad = [t for t in tr if t[1] in nets_out and not (touches(t[1], t[2], t[3], t) and touches(t[1], t[4], t[5], t))]
+        if not bad:
+            break
+        tr = [t for t in tr if t not in bad]
+    snapped = []
+    for t in tr:
+        u, net, x1, y1, x2, y2, w = t
+        if net in nets_out:
+            (x1, y1), (x2, y2) = touches(net, x1, y1, t), touches(net, x2, y2, t)
+        snapped.append((u, net, x1, y1, x2, y2, w))
+    tr = snapped
+    # a T-junction (an end on the middle of another track) is split into two tracks meeting at the end: KiCad joins
+    # tracks at their ends
+    for t in list(tr):
+        if t[1] not in nets_out:
+            continue
+        for ex, ey in ((t[2], t[3]), (t[4], t[5])):
+            for o in list(tr):
+                if o is t or o[1] != t[1] or o not in tr:
+                    continue
+                d0 = math.hypot(ex - o[2], ey - o[3])
+                d1 = math.hypot(ex - o[4], ey - o[5])
+                if d0 > 1e-3 and d1 > 1e-3 and project(ex, ey, o[2], o[3], o[4], o[5])[2] <= 1e-3:
+                    tr.remove(o)
+                    tr += [(o[0], o[1], o[2], o[3], ex, ey, o[6]), (o[0], o[1], ex, ey, o[4], o[5], o[6])]
+                    break
+    for u, net, x1, y1, x2, y2, w in tr:
         R.track(net, x1, y1, x2, y2, w)
     bad = []
     for u, nets in units.internal_nets().items():
         for net in sorted(nets):
-            pads = [it for it in R.items if it.net == net and it.kind == "pad"]
+            pads = [it for it in R.items if it.net == net and it.kind == "pad" and it.ref not in units.TAKEN_OUT]
             parts = [set().union(*[set(q.cells(0).tolist()) for q in pads
                                    if q.ref == p_.ref and jumper_group(R, p_) and jumper_group(R, p_) == jumper_group(R, q)]
                                  or [set(p_.cells(0).tolist())]) for p_ in pads]   # a jumper pad group is one lead
@@ -1076,10 +1256,21 @@ def run(b, nets, fps, fill=True, route=True):
     x0, y0, x1, y1 = tank_box()
     tank_item = Item("__tank__", "poly", [(x0, y0), (x1, y0), (x1, y1), (x0, y1)])
     R.keep.append((lambda r, it=tank_item: it.cells(round(r, 3)), TANK_NETS))
-    # PA block keep-out (its interface pads are outside the inner keep-out)
-    cx, cy = pl.PA_C
-    pa_item = Item("__pa__", "poly", [(cx - 6.4, cy - 6.4), (cx + 6.4, cy - 6.4), (cx + 6.4, cy + 6.4), (cx - 6.4, cy + 6.4)])
-    R.keep.append((lambda r, it=pa_item: it.cells(round(r, 3)), set()))
+    # the PA block: its whole box (the field model's copper reaches every edge) is closed to the router except round
+    # its interface pads (the footprint's rule area, inset 1 mm, is what DRC checks)
+    bb = fps["PA1"].GetCourtyard(pcbnew.F_CrtYd).BBox()
+    from gen_board import OX, OY
+    bx0, by0 = pcbnew.ToMM(bb.GetLeft()) - OX, pcbnew.ToMM(bb.GetTop()) - OY
+    bx1, by1 = pcbnew.ToMM(bb.GetRight()) - OX, pcbnew.ToMM(bb.GetBottom()) - OY
+    pa_box = Item("__pa__", "poly", [(bx0, by0), (bx1, by0), (bx1, by1), (bx0, by1)])
+    pa_open = []
+    for p_ in fps["PA1"].Pads():
+        pb = p_.GetBoundingBox()
+        l, t = pcbnew.ToMM(pb.GetLeft()) - OX - 0.45, pcbnew.ToMM(pb.GetTop()) - OY - 0.45
+        r_, bt = pcbnew.ToMM(pb.GetRight()) - OX + 0.45, pcbnew.ToMM(pb.GetBottom()) - OY + 0.45
+        pa_open.append([(l, t), (r_, t), (r_, bt), (l, bt)])
+    pa_open = raster_polys(pa_open)
+    R.keep.append((lambda r, it=pa_box: np.setdiff1d(it.cells(round(r, 3)), pa_open), set()))
     for ref, allowed in UNDER_BODY.items():   # the area inside the pad rows of the ICs
         fp = fps[ref]
         cx, cy = B(fp.GetPosition())

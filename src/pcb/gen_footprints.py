@@ -14,8 +14,8 @@ Sources of the land patterns:
 - TI_RNM0015A_VQFN-HR-15: TPS63070 package RNM0015A, land pattern example of TI SLVSC58B (page 40, 4222000/B),
   pad positions read from the drawing at scale (0.5 mm pitch rows, the U-shaped VIN 12/13 and VOUT 7/8 pads,
   the PGND bar 10 of 1.7 mm and the L1/L2 bars 11/9 of 1.35 mm).
-- PA_BLOCK_15x15: keep-out of the power amplifier (GRF2013 + EPC2038 + printed output network), laid out on its own
-  branch; pads only where its interfaces cross its edge.
+- PA_BLOCK: keep-out of the power amplifier, both stages with J1 (GRF2013 + EPC2038 + printed output network), 17.66 x
+  11.91 mm, from the stage 05 field model of record; pads only where its interfaces cross its edge.
 - PADS_CELL_2x3mm, PADS_1x11_P1.27mm: wire pads (no part).
 - SOT-343_SAV541: KiCad's SOT-343_SC-70-4 with pads 2 and 4 (both source leads of the SAV-541+) declared a jumper pad
   group: one lead inside the package, so the board needs no track between them (to be confirmed on the
@@ -150,36 +150,45 @@ def rnm():
     f.write()
 
 
-PA_PADS = {  # number: (x, y, w, h) on the edges of the 15 x 15 mm block, centre at the origin; on the board the block is
-    # turned a quarter clockwise, so its west edge faces up (to the SAWs) and its north edge faces east (to the bias and
-    # the +8.6 V supply)
-    "1": (-7.0, 0.0, 1.0, 2.08),     # RF in from FL2, west edge on the centre line
-    "2": (5.5, 0.0, 1.0, 1.0),       # RF out at the load: J1's signal pad sits on it (J1 is part of the block)
-    "3": (3.0, -7.0, 2.0, 1.0),      # V_PA, north edge, nearest the output: the end of the +8.6 V supply chain
-    "4": (-5.5, -7.0, 1.0, 1.0),     # +3.3 V RF, north edge, nearest the RF input
-    "5": (-2.5, -7.0, 1.0, 1.0),     # VG_FINAL, north edge
-    "6": (-4.0, -7.0, 1.0, 1.0),     # DRV_TRIM (the driver's VENABLE), north edge
+# PA block: both stages with J1 (input stage GRF2013, final EPC2038 with the printed output network), the field model of
+# record (stage 05 field solve 2, geometry 40d83d41; `src/geometry/final_stage.py` layout() on drain-connection / main):
+# copper 17.66 x 11.91 mm, x -4.530 .. 13.151, y -4.779 .. 7.128 mm in the model's frame (y up). The footprint's origin is the
+# box centre (4.311, 1.175); footprint x = model x - 4.311, footprint y = 1.175 - model y. Pads where the model's DC feeds and
+# the RF input cross the box edge (their centre lines from layout()["feeds"]), the RF output at J1's signal pad.
+PA_HALF = (8.841, 5.954)          # half the box, footprint x and y
+PA_PADS = {  # number: (x, y, w, h) in footprint coordinates; on the board the block is turned a quarter clockwise (rotation
+    # 270): its +3.3 V edge faces up, J1 down, V_PA east, the RF input, VG_FINAL and DRV_TRIM west
+    "1": (-6.179, 5.554, 0.5, 0.8),    # RF in from FL2 ("SAW" feed, 0.5 mm, model x -1.868)
+    "2": (6.215, 1.175, 1.05, 1.0),    # RF out: J1's signal pad (model 10.001 .. 11.051, y 0)
+    "3": (-6.438, -5.554, 0.4, 0.8),   # V_PA ("VPA" feed, 0.3 mm, model x -2.127)
+    "4": (-8.441, -1.538, 0.8, 0.4),   # +3.3 V RF to the driver ("VDD" feed, 0.2 mm, model y 2.713)
+    "5": (-5.424, 5.554, 0.3, 0.8),    # VG_FINAL ("VG" feed, 0.2 mm, model x -1.113)
+    "6": (-7.079, 5.554, 0.3, 0.8),    # DRV_TRIM ("TRIM" feed, 0.2 mm, model x -2.768)
 }
+J1_AT = (7.740, 1.175)             # J1's centre in footprint coordinates (model 12.051, 0), same rotation as the block
 
 
 def pa_block():
-    f = FPW("PA_BLOCK_15x15", "Keep-out of the power amplifier block (GRF2013 driver, EPC2038 final, printed output "
-            "network), 15 x 15 mm, laid out on the PA branch; pads = its interfaces", attr="smd exclude_from_pos_files exclude_from_bom")
+    hx, hy = PA_HALF
+    f = FPW("PA_BLOCK", "Keep-out of the power amplifier block, both stages with J1 (GRF2013 driver, EPC2038 final, printed "
+            "output network), 17.66 x 11.91 mm, field model 40d83d41; pads = its interfaces", attr="smd exclude_from_pos_files exclude_from_bom")
     for n, (x, y, w, h) in PA_PADS.items():
         f.pad(n, x, y, w, h, paste=False)
-    f.rect(-7.5, -7.5, 7.5, 7.5, "F.Fab", 0.15)
-    f.rect(-7.5, -7.5, 7.5, 7.5, "F.SilkS", 0.15)
-    f.rect(-7.55, -7.55, 7.55, 7.55, "F.CrtYd", 0.05)
-    f.label("PA BLOCK 15 x 15", 0, -1.5, "F.SilkS", 1.0)
-    f.label("(PA branch)", 0, 1.5, "F.SilkS", 0.8)
-    f.text("Reference", "REF**", 0, 4.0, "F.Fab")
-    f.text("Value", "PA_BLOCK", 0, 5.5, "F.Fab", hide=True)
+    f.rect(-hx, -hy, hx, hy, "F.Fab", 0.15)
+    f.rect(-hx, -hy, hx, hy, "F.SilkS", 0.15)
+    f.rect(-hx - 0.05, -hy - 0.05, hx + 0.05, hy + 0.05, "F.CrtYd", 0.05)
+    f.label("PA BLOCK 17.66 x 11.91", -1.5, -2.5, "F.SilkS", 0.9)
+    f.text("Reference", "REF**", -1.5, -1.0, "F.Fab")
+    f.text("Value", "PA_BLOCK", -1.5, 0.5, "F.Fab", hide=True)
+    k = 1.0                        # keep-out inset from the edge (the interface pads are in this band)
+    jx0, jy0, jy1 = 4.9, J1_AT[1] - 2.8, J1_AT[1] + 2.8     # notch at the output: J1 and its ground vias
+    pts = [(-hx + k, -hy + k), (hx - k, -hy + k), (hx - k, jy0), (jx0, jy0), (jx0, jy1), (hx - k, jy1), (hx - k, hy - k),
+           (-hx + k, hy - k)]
     f.items.append('\t(zone (net 0) (net_name "") (layer "F.Cu") (name "PA_keepout") (hatch edge 0.5) '
                    '(connect_pads (clearance 0)) (min_thickness 0.25) '
                    '(keepout (tracks not_allowed) (vias not_allowed) (pads allowed) (copperpour not_allowed) (footprints allowed)) '
                    '(fill (thermal_gap 0.5) (thermal_bridge_width 0.5)) '
-                   '(polygon (pts (xy -6.4 -6.4) (xy 6.4 -6.4) (xy 6.4 -3.0) (xy 2.4 -3.0) (xy 2.4 3.0) (xy 6.4 3.0) (xy 6.4 6.4) '
-                   '(xy -6.4 6.4))))')   # notch at the output: J1 and its ground vias
+                   '(polygon (pts ' + " ".join(f"(xy {fmt(x)} {fmt(y)})" for x, y in pts) + ')))')
     f.write()
 
 

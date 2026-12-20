@@ -60,6 +60,17 @@ result, what is left) in the same commit as its work, and deletes it when the ta
       (rule 11); post the open-connection picture before and the routed picture after.
    Item 26: the MCU's VRM_MODE and VRM_TRIM lines go (PS/SYNC of U9 tied high, no V_PA set-point trim, PRD 06 §2.1, PRD 07 §1): remove them
    from the schematic and the board.
+   PA block (owner, 20 December 2026): both stages with J1 are 17.66 x 11.91 mm, not 15 x 15; the block sits turned -90 degrees with
+   FL1 / FL2 above it. Fit it.
+   Floor plan (owner, 20 December 2026, `src/pcb/floorplan_owner2.webp`; it replaces the floor plan above): "floorplan still need
+   work, push VCO, Mixer, PA, bias and 8.6V counterclockwise, and get the top left corner for the PLL." As rigid units: top row the PLL
+   unit (U1, loop filter, TCXO) in the top-left corner, the MCU U6 top middle, U2 (+3.3 V) top right; left middle the VCO can directly
+   below the PLL (VTUNE and RF_FB short); bottom left the mixer MX1 with the IF chain and SAWs; bottom middle the PA block (17.66 x 11.91,
+   J1); bottom right of the PA the bias / U7; right middle the 8.6 V converter (U9, L601, switching side facing the board edge, away from
+   the PLL and VCO); the centre left open for the MCU's lines down to bias and converter. The bridge rule for low-priority nets and R608
+   east through bridges stay. Report VTUNE, RF_FB and LO lengths and the board size; post the open-connection picture first, then the
+   routed one.
+
 ## Decisions (owner)
 
 7. **SYS-5** in PRD 00 reads ≤ −69 dBc for 2f–7f; the design mask is 2f −40, 3f–6f −70, 7f −55 dBc. Rewrite SYS-5 to the mask?

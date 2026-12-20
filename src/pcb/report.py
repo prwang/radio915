@@ -3,6 +3,7 @@
 the parts whose pad gaps other nets cross, the ground vias and the copper on L2. Run with the system python3."""
 import collections
 import os
+import sys
 
 import pcbnew
 
@@ -190,6 +191,38 @@ def converter_distance():
               f"{min(gap(bi, box(q)) for q in pll):.1f} mm")
 
 
+def detours(path=None):
+    """Nets whose copper is longer than about twice the shortest pad-to-pad tree (BACKLOG #6: a long detour is a net that
+    went round something in its way). Route length: the net's track length on L1; straight: the Euclidean minimum spanning
+    tree over its pads. Ground is left out (vias to L2), and so are nets whose tree is under 2 mm."""
+    import math
+    b = pcbnew.LoadBoard(path or os.path.join(HERE, "tx915_frontend.kicad_pcb"))
+    length = collections.Counter()
+    for t in b.GetTracks():
+        if t.GetClass() == "PCB_TRACK":
+            length[t.GetNetname()] += mm(t.GetLength())
+    pads = collections.defaultdict(list)
+    for f in b.GetFootprints():
+        for p in f.Pads():
+            if p.GetNetname() and not p.GetNetname().startswith("unconnected"):
+                c = p.GetPosition()
+                pads[p.GetNetname()].append((mm(c.x), mm(c.y)))
+    rows = []
+    for net, pts in pads.items():
+        if net == "GND" or len(pts) < 2:
+            continue
+        inside, rest, tree = [pts[0]], pts[1:], 0.0       # Prim
+        while rest:
+            d, j = min((math.dist(a, c), j) for j, c in enumerate(rest) for a in inside)
+            tree += d
+            inside.append(rest.pop(j))
+        if tree >= 2.0 and length[net] > 2.0 * tree:
+            rows.append((length[net] / tree, net, length[net], tree))
+    print("detours over 2x (net | copper mm | pad tree mm | ratio):")
+    for r, net, l, t in sorted(rows, reverse=True):
+        print(f"  {net} | {l:.1f} | {t:.1f} | {r:.2f}")
+
+
 def track_ends():
     """Stubs ("net antennae"): track ends that touch no pad, via or other track of their net. KiCad's track_dangling
     covers these; this count also checks it independently. Second figure: track ends that stop within 0.1 mm of a pad edge
@@ -230,3 +263,4 @@ if __name__ == "__main__":
     converter_distance()
     open_by_stage()
     open_clusters()
+    detours(sys.argv[1] if len(sys.argv) > 1 else None)

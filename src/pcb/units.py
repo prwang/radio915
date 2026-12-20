@@ -22,14 +22,20 @@ UNITS = {
     # digital pins east, below the MCU and east of the IF chain
     "01 PLL": ([r for r in STAGE if STAGE[r] == "01"], (0, 1, 4.72, -1, 0, 63.32, 90)),
     # mixer and IF modulator: the mixer under the LO drop, the IF chain running east
-    "03 IF": (["MX1", "C11", "L11", "C10", "L10", "U10"], (1, 0, -36.16, 0, 1, 2.2, 0)),
+    "03 IF": (["MX1", "C11", "L11", "C10", "L10"], (1, 0, -36.16, 0, 1, 2.2, 0)),
     # MCU with its decoupling, J5 pads and its LDO
-    "07 MCU": ([r for r in STAGE if STAGE[r] == "07"] + ["U5", "C621", "C622", "R608"], (1, 0, -22.6, 0, 1, 0.2, 0)),
+    "07 MCU": ([r for r in STAGE if STAGE[r] == "07"] + ["U5", "C621", "C622"], (1, 0, -22.6, 0, 1, 0.2, 0)),
     # +3.3 V RF converter with its filter
     "06 U2": (["U2", "L603", "C616", "C617", "C628", "C629", "R615", "R620", "R621", "L604", "C618", "C630", "C631",
                "C632", "C633"], (1, 0, -22.6, 0, 1, 0.2, 0)),
 }
 OF = {r: u for u, (refs, _) in UNITS.items() for r in refs}
+# parts taken out of a unit, placed by placement.py and joined by the router (owner, 20 December 2026: R608, the VRM_PG
+# pull-up, walled the MCU's pins 29-31 off inside the MCU unit). The unit's nets still count as internal without the part's
+# pads; the unit tracks left with a free end where the part's pads were are pruned by routing.lay_units().
+# R608: east of the MCU's right pins, on VRM_PG's line. R102: the PLL's VP filter, a 1206 at the PLL's east side whose pad
+# gap the MCU-PLL lines pass. U10: the IF buffer turned half a turn, its STREAM pin facing east to the corridor beside the PLL.
+TAKEN_OUT = {"R608": "07 MCU", "R102": "01 PLL", "U10": "03 IF"}
 
 
 def xf(t, x, y):
@@ -42,6 +48,8 @@ def unit_place():
     out = {}
     for u, (refs, t) in UNITS.items():
         for r in refs:
+            if r in TAKEN_OUT:
+                continue
             x, y, rot = SRC["footprints"][r]
             nx, ny = xf(t, x, y)
             out[r] = (round(nx, 4), round(ny, 4), (rot + t[6]) % 360)
@@ -56,7 +64,7 @@ def internal_nets():
     for net, pins in nets.items():
         if net == "GND" or not pins:
             continue
-        us = {OF.get(r) for r, _ in pins}
+        us = {OF.get(r) for r, _ in pins if r not in TAKEN_OUT}
         if len(us) == 1 and None not in us:
             out[us.pop()].add(net)
     return out
