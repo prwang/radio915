@@ -165,7 +165,8 @@ result, what is left) in the same commit as its work, and deletes it when the ta
    stages with J1, 17.66 × 11.91 mm, an information row); the width condition is removed from `lengths.py`, `final_stage.check`, `analyse.py`,
    `input_stage.py` (optimiser and conditions), `test_step.py`, PRD 05 (§1, conditions, extent row), INPUT_STAGE.md and the prototypes README;
    `results/lengths.*` record the width step as not taken. Item 6: the PA block outline is 17.66 × 11.91 mm (input stage, output network, J1).
-   Left: input_diagnosis.py on 40d83d41 and final_stage_drive.py after it (the calibration file is still d80f09a1's), stock checks and
+   Calibration from 40d83d41 (input_diagnosis.py, then final_stage_drive.py and efficiency_budget.py): L_S 0.163 nH (board 0.088), K_X term
+   −1.47 + j1.79 Ω, drive 21.3 mW at the design point; the documents carry these. Left: stock checks and
    cap0402_sheet.py for C3 2.2 / C4 1.8 / 47 pF sites, `input_stage.py` with the calibrated gate model (redesigns copper) and its figures
    (INPUT_STAGE.md drive table, PRD 07 hot margin +1.38 dB, input_stage.json), `test_step.py` / `test_snap.py` timing at the stored design.
 

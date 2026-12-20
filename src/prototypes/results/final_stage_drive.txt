@@ -3,41 +3,41 @@ Gate: R_G 4.8 ohm, C 7.49 / 8.36 pF below / above 2.6 V, L_S 0.16 nH, bias feed 
 
 1. Typical part, V_PA = 8.64 V, board at 25 C: output against gate swing
    gate swing  peak V_GS  antenna    drain eff  I_DC     I_pk    V_DS min  T_J     R_G + L_S + bias feed, with match loss   at driver  gain
-   +/-0.80 V  3.13 V   24.01 dBm  50.2 %   61.5 mA  194 mA  2.19 V   49 C    4.0 +  1.9 + 0.7 mW ->   7.0 mW   8.46 dBm  15.8 dB
-   +/-1.00 V  3.33 V   26.02 dBm  63.1 %   77.7 mA  235 mA  1.54 V   48 C    6.3 +  3.0 + 1.1 mW ->  11.1 mW  10.45 dBm  15.8 dB
-   +/-1.20 V  3.53 V   27.29 dBm  72.5 %   90.5 mA  267 mA  1.35 V   44 C    9.1 +  4.1 + 1.5 mW ->  15.8 mW  11.99 dBm  15.5 dB
-   +/-1.40 V  3.73 V   27.96 dBm  77.6 %   98.7 mA  306 mA  1.14 V   42 C   12.2 +  5.2 + 2.1 mW ->  20.9 mW  13.20 dBm  15.0 dB
-   +/-1.60 V  3.93 V   28.30 dBm  79.9 %  103.7 mA  340 mA  0.84 V   41 C   15.7 +  6.1 + 2.7 mW ->  26.3 mW  14.19 dBm  14.4 dB
-   +/-1.80 V  4.13 V   28.50 dBm  80.9 %  107.2 mA  371 mA  0.64 V   40 C   19.5 +  6.9 + 3.4 mW ->  32.1 mW  15.06 dBm  13.7 dB
-   +/-2.00 V  4.33 V   28.62 dBm  81.2 %  109.9 mA  397 mA  0.50 V   40 C   23.8 +  7.8 + 4.3 mW ->  38.3 mW  15.83 dBm  13.0 dB
-   +/-2.20 V  4.53 V   28.71 dBm  81.2 %  112.2 mA  421 mA  0.39 V   41 C   28.4 +  8.6 + 5.1 mW ->  45.1 mW  16.54 dBm  12.4 dB
-   +/-2.40 V  4.73 V   28.78 dBm  81.0 %  114.3 mA  443 mA  0.31 V   41 C   33.3 +  9.4 + 6.1 mW ->  52.3 mW  17.19 dBm  11.8 dB
-   +/-2.60 V  4.93 V   28.83 dBm  80.7 %  116.1 mA  464 mA  0.24 V   42 C   38.7 + 10.1 + 7.2 mW ->  60.1 mW  17.79 dBm  11.3 dB
-   +/-2.80 V  5.13 V   28.88 dBm  80.3 %  117.9 mA  483 mA  0.18 V   42 C   44.5 + 10.9 + 8.3 mW ->  68.3 mW  18.35 dBm  10.8 dB
+   +/-0.80 V  3.13 V   24.01 dBm  50.2 %   61.5 mA  194 mA  2.19 V   49 C    4.0 +  1.9 + 0.7 mW ->   7.0 mW   8.45 dBm  15.8 dB
+   +/-1.00 V  3.33 V   26.02 dBm  63.1 %   77.7 mA  235 mA  1.54 V   48 C    6.3 +  2.9 + 1.1 mW ->  11.1 mW  10.44 dBm  15.8 dB
+   +/-1.20 V  3.53 V   27.29 dBm  72.5 %   90.5 mA  267 mA  1.35 V   44 C    9.1 +  4.1 + 1.5 mW ->  15.8 mW  11.98 dBm  15.6 dB
+   +/-1.40 V  3.73 V   27.96 dBm  77.6 %   98.7 mA  306 mA  1.14 V   42 C   12.2 +  5.1 + 2.1 mW ->  20.8 mW  13.19 dBm  15.0 dB
+   +/-1.60 V  3.93 V   28.30 dBm  79.9 %  103.7 mA  340 mA  0.84 V   41 C   15.7 +  6.0 + 2.7 mW ->  26.2 mW  14.18 dBm  14.4 dB
+   +/-1.80 V  4.13 V   28.50 dBm  80.9 %  107.2 mA  371 mA  0.64 V   40 C   19.5 +  6.9 + 3.4 mW ->  32.0 mW  15.05 dBm  13.7 dB
+   +/-2.00 V  4.33 V   28.62 dBm  81.2 %  109.9 mA  397 mA  0.50 V   40 C   23.8 +  7.7 + 4.3 mW ->  38.3 mW  15.83 dBm  13.0 dB
+   +/-2.20 V  4.53 V   28.71 dBm  81.2 %  112.2 mA  421 mA  0.39 V   41 C   28.4 +  8.5 + 5.1 mW ->  45.0 mW  16.53 dBm  12.4 dB
+   +/-2.40 V  4.73 V   28.78 dBm  81.0 %  114.3 mA  443 mA  0.31 V   41 C   33.3 +  9.3 + 6.1 mW ->  52.2 mW  17.18 dBm  11.9 dB
+   +/-2.60 V  4.93 V   28.83 dBm  80.7 %  116.1 mA  464 mA  0.24 V   42 C   38.7 + 10.1 + 7.2 mW ->  60.0 mW  17.78 dBm  11.3 dB
+   +/-2.80 V  5.13 V   28.88 dBm  80.3 %  117.9 mA  483 mA  0.18 V   42 C   44.5 + 10.8 + 8.3 mW ->  68.2 mW  18.34 dBm  10.8 dB
 
 2. Gate swing needed for a fixed antenna power (+28.0 dBm is the requirement, +28.7 dBm the sizing's typical figure)
    case                                              gate swing  peak V_GS  antenna    drain eff  I_DC     I_pk    V_DS min  T_J     R_G + L_S + bias feed, with match loss   at driver  gain
-   typical part                         8.64 V  25 C 28.0 dBm   +/-1.42 V  3.75 V   28.00 dBm  77.9 %   99.2 mA  309 mA  1.11 V   42 C   12.5 +  5.2 + 2.1 mW ->  21.3 mW  13.29 dBm  15.0 dB
-   typical part                         8.64 V  25 C 28.7 dBm   +/-2.17 V  4.50 V   28.70 dBm  81.2 %  111.8 mA  417 mA  0.41 V   41 C   27.5 +  8.4 + 5.0 mW ->  43.9 mW  16.42 dBm  12.5 dB
-   typical part                         8.64 V  60 C 28.0 dBm   +/-1.61 V  3.94 V   28.00 dBm  77.2 %  100.2 mA  317 mA  1.12 V   77 C   15.7 +  5.9 + 2.7 mW ->  26.1 mW  14.16 dBm  14.1 dB
-   typical part                         8.54 V  60 C 28.0 dBm   +/-1.66 V  4.00 V   28.00 dBm  77.8 %  100.5 mA  323 mA  1.01 V   77 C   16.7 +  6.1 + 2.9 mW ->  27.6 mW  14.41 dBm  13.8 dB
-   typical part                         8.64 V -20 C 28.0 dBm   +/-1.27 V  3.61 V   28.00 dBm  78.7 %   98.3 mA  301 mA  1.06 V   -4 C   10.3 +  4.8 + 1.7 mW ->  18.0 mW  12.56 dBm  15.7 dB
-   RDS(on) max, same current (R only)   8.64 V  25 C 28.0 dBm   +/-1.80 V  4.14 V   28.00 dBm  76.4 %  101.2 mA  334 mA  1.07 V   43 C   27.8 +  7.8 + 3.4 mW ->  41.8 mW  16.22 dBm  12.0 dB
+   typical part                         8.64 V  25 C 28.0 dBm   +/-1.42 V  3.75 V   28.00 dBm  77.9 %   99.2 mA  309 mA  1.11 V   42 C   12.5 +  5.2 + 2.1 mW ->  21.3 mW  13.28 dBm  15.0 dB
+   typical part                         8.64 V  25 C 28.7 dBm   +/-2.17 V  4.50 V   28.70 dBm  81.2 %  111.8 mA  417 mA  0.41 V   41 C   27.5 +  8.4 + 5.0 mW ->  43.8 mW  16.42 dBm  12.5 dB
+   typical part                         8.64 V  60 C 28.0 dBm   +/-1.61 V  3.94 V   28.00 dBm  77.2 %  100.2 mA  317 mA  1.12 V   77 C   15.7 +  5.8 + 2.7 mW ->  26.0 mW  14.15 dBm  14.1 dB
+   typical part                         8.54 V  60 C 28.0 dBm   +/-1.66 V  4.00 V   28.00 dBm  77.8 %  100.5 mA  323 mA  1.01 V   77 C   16.7 +  6.0 + 2.9 mW ->  27.5 mW  14.40 dBm  13.9 dB
+   typical part                         8.64 V -20 C 28.0 dBm   +/-1.27 V  3.61 V   28.00 dBm  78.7 %   98.3 mA  301 mA  1.06 V   -4 C   10.3 +  4.7 + 1.7 mW ->  18.0 mW  12.55 dBm  15.7 dB
+   RDS(on) max, same current (R only)   8.64 V  25 C 28.0 dBm   +/-1.80 V  4.14 V   28.00 dBm  76.4 %  101.2 mA  334 mA  1.07 V   43 C   27.8 +  7.7 + 3.4 mW ->  41.8 mW  16.21 dBm  12.0 dB
    RDS(on) max, same current (R only)   8.64 V  25 C 28.7 dBm: not reached; at +/-3.4 V the antenna power is 28.64 dBm
-   RDS(on) max, same current (R only)   8.64 V  60 C 28.0 dBm   +/-2.18 V  4.52 V   28.00 dBm  75.3 %  102.6 mA  345 mA  1.02 V   79 C   39.5 +  9.3 + 5.1 mW ->  57.8 mW  17.62 dBm  10.6 dB
-   RDS(on) max, same current (R only)   8.54 V  60 C 28.0 dBm   +/-2.34 V  4.67 V   28.00 dBm  75.7 %  103.3 mA  354 mA  0.89 V   79 C   45.0 +  9.9 + 5.8 mW ->  65.1 mW  18.14 dBm  10.1 dB
-   RDS(on) max, same current (R only)   8.64 V -20 C 28.0 dBm   +/-1.53 V  3.87 V   28.00 dBm  77.5 %   99.8 mA  324 mA  1.11 V   -3 C   20.8 +  6.8 + 2.5 mW ->  32.2 mW  15.08 dBm  13.2 dB
-   RDS(on) max, less current (R and I)  8.64 V  25 C 28.0 dBm   +/-1.94 V  4.31 V   28.00 dBm  76.5 %  101.1 mA  332 mA  1.08 V   43 C   32.0 +  8.4 + 4.0 mW ->  47.6 mW  16.77 dBm  11.5 dB
+   RDS(on) max, same current (R only)   8.64 V  60 C 28.0 dBm   +/-2.18 V  4.52 V   28.00 dBm  75.3 %  102.6 mA  345 mA  1.02 V   79 C   39.5 +  9.2 + 5.1 mW ->  57.7 mW  17.61 dBm  10.6 dB
+   RDS(on) max, same current (R only)   8.54 V  60 C 28.0 dBm   +/-2.34 V  4.67 V   28.00 dBm  75.7 %  103.3 mA  354 mA  0.89 V   79 C   45.0 +  9.9 + 5.8 mW ->  65.0 mW  18.13 dBm  10.1 dB
+   RDS(on) max, same current (R only)   8.64 V -20 C 28.0 dBm   +/-1.53 V  3.87 V   28.00 dBm  77.5 %   99.8 mA  324 mA  1.11 V   -3 C   20.8 +  6.7 + 2.5 mW ->  32.1 mW  15.07 dBm  13.2 dB
+   RDS(on) max, less current (R and I)  8.64 V  25 C 28.0 dBm   +/-1.94 V  4.31 V   28.00 dBm  76.5 %  101.1 mA  332 mA  1.08 V   43 C   32.0 +  8.3 + 4.0 mW ->  47.5 mW  16.77 dBm  11.5 dB
    RDS(on) max, less current (R and I)  8.64 V  25 C 28.7 dBm: not reached; at +/-3.4 V the antenna power is 28.60 dBm
-   RDS(on) max, less current (R and I)  8.64 V  60 C 28.0 dBm   +/-2.36 V  4.73 V   28.00 dBm  75.5 %  102.4 mA  342 mA  1.02 V   79 C   46.0 + 10.0 + 5.9 mW ->  66.4 mW  18.22 dBm  10.0 dB
-   RDS(on) max, less current (R and I)  8.54 V  60 C 28.0 dBm   +/-2.52 V  4.89 V   28.00 dBm  75.9 %  103.1 mA  351 mA  0.90 V   78 C   52.1 + 10.7 + 6.8 mW ->  74.5 mW  18.72 dBm   9.5 dB
-   RDS(on) max, less current (R and I)  8.64 V -20 C 28.0 dBm   +/-1.64 V  4.01 V   28.00 dBm  77.4 %   99.9 mA  322 mA  1.11 V   -3 C   23.6 +  7.2 + 2.9 mW ->  36.1 mW  15.58 dBm  12.7 dB
+   RDS(on) max, less current (R and I)  8.64 V  60 C 28.0 dBm   +/-2.36 V  4.73 V   28.00 dBm  75.5 %  102.4 mA  342 mA  1.02 V   79 C   46.0 + 10.0 + 5.9 mW ->  66.3 mW  18.22 dBm  10.0 dB
+   RDS(on) max, less current (R and I)  8.54 V  60 C 28.0 dBm   +/-2.52 V  4.89 V   28.00 dBm  75.9 %  103.1 mA  351 mA  0.90 V   78 C   52.1 + 10.6 + 6.8 mW ->  74.4 mW  18.71 dBm   9.5 dB
+   RDS(on) max, less current (R and I)  8.64 V -20 C 28.0 dBm   +/-1.64 V  4.01 V   28.00 dBm  77.4 %   99.9 mA  322 mA  1.11 V   -3 C   23.6 +  7.1 + 2.9 mW ->  36.0 mW  15.57 dBm  12.7 dB
 
 3. What moves the gain (typical part, 8.64 V, board 25 C, +28.0 dBm at the antenna)
    reference                                    21.3 mW  15.0 dB
-   bias feed 2.2 kohm instead of 470 ohm        19.5 mW  15.3 dB
-   gate capacitance at its maximum (x1.2)       28.4 mW  13.7 dB
+   bias feed 2.2 kohm instead of 470 ohm        19.5 mW  15.4 dB
+   gate capacitance at its maximum (x1.2)       28.3 mW  13.7 dB
    quiescent current  2 mA (bias 2.14 V)         29.0 mW  13.6 dB   drain eff 79.9 % (reference 77.9 %), gate swing +/-1.73 V
    quiescent current  5 mA (bias 2.24 V)         24.7 mW  14.3 dB   drain eff 79.0 % (reference 77.9 %), gate swing +/-1.56 V
-   quiescent current 20 mA (bias 2.44 V)         18.0 mW  15.7 dB   drain eff 76.3 % (reference 77.9 %), gate swing +/-1.26 V
+   quiescent current 20 mA (bias 2.44 V)         17.9 mW  15.7 dB   drain eff 76.3 % (reference 77.9 %), gate swing +/-1.26 V
    quiescent current 30 mA (bias 2.51 V)         15.9 mW  16.2 dB   drain eff 74.9 % (reference 77.9 %), gate swing +/-1.16 V

@@ -73,9 +73,9 @@ What the chain costs the system (`results/efficiency_budget.txt`; driver at 24.1
 
 | Operating point of the final (+28.0 dBm) | Drive | Driver OP1dB margin | Battery-to-RF at a 3.0 / 3.7 / 4.2 V cell |
 |---|---|---|---|
-| Design point: typical curves, 8.64 V, board 25 °C | 21.3 mW | +1.24 dB | 50.1 / 50.3 / 50.5 % |
-| Board 60 °C | 26.1 mW | +0.37 dB | 49.7 / 49.9 / 50.1 % |
-| Board 60 °C, V_PA 8.54 V | 27.6 mW | +0.12 dB | 50.1 / 50.3 / 50.5 % |
+| Design point: typical curves, 8.64 V, board 25 °C | 21.3 mW | +1.25 dB | 50.1 / 50.3 / 50.5 % |
+| Board 60 °C | 26.0 mW | +0.38 dB | 49.7 / 49.9 / 50.1 % |
+| Board 60 °C, V_PA 8.54 V | 27.5 mW | +0.13 dB | 50.1 / 50.3 / 50.5 % |
 
 Overhead against the driver's current: 241 / 259 / 277 / 313 / 370 mW at 20 / 25 / 30 / 40 / 56 mA; against the LO level, 256.0 / 260.9 / 267.1 / 274.9 / 284.7 mW at +6 / +7 / +8 / +9 / +10 dBm (`efficiency_budget.txt` section 3). The hot rows show the OP1dB margin at 24.1 mA; the firmware runs those cases at 40 mA (OP1dB 16.21 dBm, `input_stage.py` margin +1.38 dB), where the overhead is 313 mW, and their battery-to-RF figure is task 06-SIM-5.
 
