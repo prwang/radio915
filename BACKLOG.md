@@ -24,9 +24,12 @@ result, what is left) in the same commit as its work, and deletes it when the ta
    IF chain and the SAWs; bottom middle the PA block (both stages with J1, 17.66 x 11.91 mm, turned -90 degrees, FL1 / FL2 above its RF
    input); bottom right of the PA the bias / U7; right middle the 8.6 V converter (U9, L601, switching side facing the board edge, away from
    the PLL and the VCO; report the inductor's distance to the PLL and the can); the centre left open for the MCU's lines down to bias and
-   converter. Inside the can, U3 (the VCO's LDO) turned +90 degrees so that the can gets narrower.
+   converter. Inside the can, U3 (the VCO's LDO) turned 90 degrees anticlockwise seen from the top (owner: U3 set the can's width), the
+   east wall pulled in as far as U3 and the tank's 3 mm keep-clear round L1 allow (PRD 02 section 3.1).
    Priorities (owner): VTUNE as short as possible from the loop filter to the varactor (R204 / D1); LO_OUT is a large signal and may run
-   longer. RF_FB (the LO tap R213 to the PLL's RF input) runs up the west side of the can to the PLL, with no jumper over it.
+   longer. RF_FB (the LO tap R213 to the PLL's RF input) runs up the west side of the can to the PLL with no jumper over it: the RF input's
+   coupling capacitor C114 and termination R109 sit on the PLL's west side, RFINA runs from U1's pin 6 under the body (between the pad
+   rows) to C114 (owner: "C114 is on the left of the chip and RFINA is under the chip"), so RF_FB does not cross VTUNE.
    Rule (owner): a low-priority net (pull-ups, status, enable, sense, slow control) never detours to block other nets; it takes a 0 ohm
    bridge (1206, 0805 or 0603) over what is in its way, one or two bridges if needed; R608 (VRM_PG pull-up) sits east of the MCU, out of
    the MCU unit. Item 26: no VRM_MODE / VRM_TRIM lines (U9's PS/SYNC tied high).
@@ -34,13 +37,11 @@ result, what is left) in the same commit as its work, and deletes it when the ta
    a screenshot (`src/CLAUDE.md` rule 11); each open connection and long detour (over about 2x the straight distance) of the previous
    board listed in README with its blocking net, before and after; board as small as this allows, size reported; VTUNE, RF_FB and LO
    lengths reported; the open-connection picture posted first, then the routed one (black straight lines pad to pad).
-   State (this commit): units placed on the floor plan, 52.0 x 63.9 mm, routing not run. PLL turned half a turn (VTUNE and the RF input on
-   its south side over the can, the digital pins north): VTUNE 6.3 mm (the collage's quarter-turn PLL: about 17 mm). Owner to decide, with
-   the picture posted (`conflict.png`): (1) RF_FB up the west side must cross VTUNE in the gap between the PLL and the can (R108 on the
-   PLL's south side to R204 at the can's north-west corner splits that gap; the RF input C114 is east of it) in either PLL orientation:
-   a 0603 0 ohm in RF_FB with VTUNE between its pads, or RF_FB east of the can (52 mm, no jumper over it); (2) the can's east wall can come
-   in only to x 15.8 (the tank's 3 mm keep-clear round L1, PRD 02 section 3.1), 1.2 mm narrower than now once U3 is turned and moved in;
-   (3) U3 +90 degrees as KiCad counts it puts its +3.3 V pins away from the can's supply entry; -90 degrees puts them facing it.
+   State (this commit): units placed on the floor plan, 52.0 x 63.9 mm, not routed (114 open connections in the units-only build, DRC
+   errors 0). PLL turned half a turn (VTUNE and the RF input on its south side over the can, the digital pins north). VTUNE 5.4 mm,
+   RF_FB 43.6 mm up the west edge, RFINA 7.5 mm (under U1), LO line 8.1 mm. Can (1.45, 15.9)-(17.0, 42.7): 15.55 mm wide (16.4 before
+   U3 was turned); the east wall is now set by the tank keep-clear (x 16.6), not by U3. Pictures posted: `src/pcb/pictures/open_placement.png`,
+   `closeup_pll_rf_input.png`, `closeup_vco_can_u3.png`.
 
 ## Decisions (owner)
 

@@ -37,14 +37,14 @@ WIDTH = {"V_CELL": 0.8, "V_PA_RAW": 0.5, "V_PA_F": 0.5, "V_PA": 0.5, "VRM_L1": 0
 TANK_NETS = {"VCO_T", "GND"}
 DETOUR = (2.5, 12.0)     # a connection longer than 2.5 x its straight distance + 12 mm counts as failed
 FINE = {"U6", "U1"}
-UNDER_BODY = {"U6": {"+2V8_DIG", "VDD11", "GND"}, "U1": {"+2V8_SYN", "GND"},
+UNDER_BODY = {"U6": {"+2V8_DIG", "VDD11", "GND"}, "U1": {"+2V8_SYN", "RFINA", "GND"},
               "MX1": set(),
               # nothing between the pad rows of the SAV-541+ (its two source pads are one lead inside)
               "Q1": set(), "Q2": set(), "Q3": set(), "Q4": set()}   # nets allowed under these ICs
 # nets that pass between the pads of a part inside a unit (its pad gap is theirs only), and the order in which a
 # rail's pads join its tree (the source first)
 BRIDGES = {"L701": {"+2V8_DIG"}, "C208": {"+2V8_VCO"}, "C213": {"+2V8_VCO"},
-           "RJ2": {"RF_FB"}, "RJ3": {"SAW_OUT"}, "RJ4": {"DRV_TRIM", "VG_FINAL"},
+           "RJ2": set(), "RJ3": {"SAW_OUT"}, "RJ4": {"DRV_TRIM", "VG_FINAL"},
            "RJ7": {"REF_MCU"}, "RJ8": {"VRM_PG", "VRM_EN"}, "RJ9": {"+3V3_IF", "VG_FINAL", "DRV_TRIM", "IDQ_SENSE"},
            "RJ10": {"VG_TRIM", "DRV_TRIM", "IDQ_SENSE", "STREAM", "VPA_SENSE"}, "R623": {"VRM_ENI"},
            "RJ11": {"IDQ_SENSE"}, "RJ12": {"V_PA"},
@@ -874,14 +874,26 @@ def vtune_path(fps):
 
 
 def rffb_path(fps):
-    """RF_FB from the tap R213 at the LO line east under the can (between the pads of RJ2), up outside the can's east
-    wall, west along the gap between the PLL and the can, and up into the PLL's RF input C114 on its south side."""
+    """RF_FB from the tap R213 on the LO line's west side, west to the board's west edge, up it outside the can's west
+    wall and the PLL's west side, and east into the termination R109 and the coupling capacitor C114 (owner: RF_FB up
+    the west side of the can, no jumper over it; VTUNE stays east of it)."""
     xa, ya = pad_xy(fps, "R213", "2")
+    xr, yr = pad_xy(fps, "R109", "1")
     xb, yb = pad_xy(fps, "C114", "1")
-    yj = B(fps["RJ2"].GetPosition())[1]
-    xs = pl.CAN[2] + 0.65                          # outside the can's via fence (vias on the wall line, 0.6 mm pads)
-    yh = pl.CAN[1] - 0.8
-    return [(xa, ya), (xa + 0.4, yj), (xs, yj), (xs, yh), (xb, yh), (xb, yb)]
+    xw = EDGE + 0.15
+    return [(xa, ya), (xw, ya), (xw, yb), (xb, yb)]
+
+
+def rfina_path(fps):
+    """RFINA from U1's pin 6 north into the space under the body between the pad rows, west under it and out at the
+    west end to C114."""
+    x6, y6 = pad_xy(fps, "U1", "6")
+    x1, y1 = pad_xy(fps, "U1", "1")
+    x16, y16 = pad_xy(fps, "U1", "16")
+    xc, yc = pad_xy(fps, "C114", "2")
+    ym = y6 - (y6 - y16) * 0.28                     # under the body, nearer the pin-6 row
+    xo = x1 - 0.55
+    return [(x6, y6), (x6, ym), (xo, ym), (xo - (ym - yc), yc), (xc, yc)]
 
 
 def bus(fps):
@@ -898,12 +910,15 @@ def trunks(R):
         for (x1, y1), (x2, y2) in zip(pts[:-1], pts[1:]):
             if abs(x1 - x2) + abs(y1 - y2) > 1e-6:
                 R.track(net, x1, y1, x2, y2, wd)
-    # +2.8 V SYN: pin 15 to pin 10 under the PLL's body (the pins' east side stays free for the MCU lines)
+    # +2.8 V SYN: pin 15 to pin 10 under the PLL's body (the pin row's outside stays free for the MCU lines)
     x15, y15 = pad_xy(f, "U1", "15")
     x10, y10 = pad_xy(f, "U1", "10")
-    line("+2V8_SYN", [(x15, y15), (x15 - 1.3, y15), (x15 - 1.3, y10), (x10, y10)], 0.2)
+    xc, yc = B(f["U1"].GetPosition())
+    ym = y15 + (yc - y15) * 0.4                     # under the body, beside the pin-15 row
+    line("+2V8_SYN", [(x15, y15), (x15, ym), (x10, ym), (x10, y10)], 0.2)
     line("VTUNE", vtune_path(f))
     line("RF_FB", rffb_path(f), 0.3)
+    line("RFINA", rfina_path(f), 0.25)
     for net, lines in bus(f).items():
         for pts, wd in lines:
             line(net, pts, wd)

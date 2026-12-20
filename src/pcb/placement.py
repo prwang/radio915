@@ -20,32 +20,40 @@ the routed first layout under one rotation and translation each.
 
 BOARD_W, BOARD_H = 52.0, 63.9
 
-MX = (6.84, 51.0)                # mixer centre: LO pin 10 at (x - 2.54, y - 2.855), RF pin 5 at (x + 2.54, y + 2.855)
+MX = (7.69, 51.0)                # mixer centre: LO pin 10 at (x - 2.54, y - 2.855), RF pin 5 at (x + 2.54, y + 2.855)
 PA_C = (32.0, 54.3)              # PA block centre (17.66 x 11.91 mm, both stages with J1), turned a quarter clockwise:
                                  # 11.91 mm wide, 17.66 mm tall, the RF input and the gate / driver pads on its west edge,
                                  # +3.3 V on its top edge, V_PA at its north-east corner, J1 at the bottom
-CAN = (0.6, 15.9, 17.0, 42.7)    # VCO shield can outline (x0, y0, x1, y1), round the VCO unit's copper
+CAN = (1.45, 15.9, 17.0, 42.7)    # VCO shield can outline (x0, y0, x1, y1), round the VCO unit's copper
 
 PLACE = {
     # --- LO drop under the can, the PLL tap R213 beside it; RJ2 brings +3.3 V into the can's bottom, RF_FB between its pads
-    "C218": (4.3, 44.9, 270),
-    "R213": (5.8, 45.5, 0),
-    "RJ2": (13.5, 45.15, 90),
+    # --- inside the can: the VCO's LDO U3 turned a quarter anticlockwise (owner: U3 set the can's width), its +3.3 V
+    # pins north, +2.8 V out at its south-east corner; the east wall as close as the tank's 3 mm keep-clear allows ------
+    "U3": (13.7, 38.9, 270),
+    "C219": (11.35, 38.6, 90),
+    "C220": (13.9, 41.9, 0),
+    "C218": (5.15, 44.9, 270),
+    "R213": (3.55, 44.9, 90),
+    "RJ2": (14.35, 45.15, 90),
     "RJ1": (19.6, 43.6, 90),
     # --- SAWs under the mixer, running east to the PA block's RF input; RJ3 takes VG_FINAL over it ---------------------
-    "FL1": (10.08, 57.6, 0),        # input pad 1 straight under the mixer's RF pin 5
-    "FL2": (14.16, 57.6, 0),
+    "FL1": (10.83, 57.6, 270),     # input pad 1 straight under the mixer's RF pin 5
+    "FL2": (14.2, 59.0, 270),
     "PA1": (PA_C[0], PA_C[1], 270),
     "J1": (PA_C[0] - 1.175, PA_C[1] + 7.740, 270),   # J1_AT of gen_footprints.py, turned with the block
     "RJ3": (PA_C[0] - 7.4, PA_C[1] - 6.179, 270),
     "RJ4": (35.5, 43.5, 0),
     # --- IF buffer U10 at the end of the IF chain, turned half a turn: STREAM_B on its east side -----------------------
-    "U10": (21.33, 52.4, 180),
-    "C301": (18.55, 54.1, 0),
-    "C302": (20.5, 54.1, 0),
-    "RJ9": (21.3, 48.3, 90),
+    "U10": (20.6, 49.7, 180),
+    "C301": (18.2, 48.9, 90),
+    "C302": (17.2, 48.9, 90),
+    "RJ9": (23.2, 39.6, 90),
     # --- PLL's LDO at the PLL's south-east corner -------------------------------------------------------------------
     "U4": (20.0, 16.2, 90),
+    # --- the PLL's RF input coupling C114 and termination R109 on the PLL's west side, RFINA under U1's body (owner) ----
+    "C114": (4.5, 7.5, 0),
+    "R109": (3.0, 7.0, 90),
     "C620": (19.6, 13.4, 0),
     "C619": (20.0, 19.0, 0),
     "RJ7": (19.0, 3.0, 0),

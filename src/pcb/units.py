@@ -15,6 +15,7 @@ STAGE = {p["ref"]: p["stage"][:2] for p in design.PARTS}
 
 PLL_T = (35.82, 34.38)   # translation of the PLL unit (half a turn about the origin of the source layout)
 VCO_DY = 14.6             # the VCO can and the mixer moved down under the PLL
+COL_DX = 0.85             # and east, for RF_FB's lane along the board's west edge
 
 # unit: (parts, (a, b, c, d, e, f, turn)) with new x = a*x + b*y + c, new y = d*x + e*y + f, orientation + turn
 UNITS = {
@@ -24,9 +25,9 @@ UNITS = {
     # VCO can directly below the PLL, a quarter turn clockwise: tank and varactor feed R204 at the top under the loop
     # filter (shortest VTUNE, owner), the LO stage at the bottom
     "02 VCO": ([r for r in STAGE if STAGE[r] == "02" and r not in ("C218", "R213")],
-               (0, -1, 21.5, 1, 0, -9.3 + VCO_DY, -90)),
+               (0, -1, 21.5 + COL_DX, 1, 0, -9.3 + VCO_DY, -90)),
     # mixer and IF chain under the LO drop at the bottom left, the IF chain running east
-    "03 IF": (["MX1", "C11", "L11", "C10", "L10"], (1, 0, -36.16, 0, 1, 2.2 + VCO_DY, 0)),
+    "03 IF": (["MX1", "C11", "L11", "C10", "L10"], (1, 0, -36.16 + COL_DX, 0, 1, 2.2 + VCO_DY, 0)),
     # MCU with its decoupling, J5 pads and its LDO
     "07 MCU": ([r for r in STAGE if STAGE[r] == "07"] + ["U5", "C621", "C622"], (1, 0, -22.6, 0, 1, 0.2, 0)),
     # +3.3 V RF converter with its filter
@@ -38,7 +39,10 @@ OF = {r: u for u, (refs, _) in UNITS.items() for r in refs}
 # pull-up, walled the MCU's pins 29-31 off inside the MCU unit). The unit's nets still count as internal without the part's
 # pads; the unit tracks left with a free end where the part's pads were are pruned by routing.lay_units().
 # R608: east of the MCU's right pins, on VRM_PG's line. U10: the IF buffer turned half a turn, its STREAM pin facing east.
-TAKEN_OUT = {"R608": "07 MCU", "U10": "03 IF"}
+# C114, R109: the PLL's RF input coupling and termination on the PLL's west side (owner), RFINA under U1's body.
+# U3 (the VCO's LDO) with C219 / C220: turned a quarter anticlockwise (owner) so that the can gets narrower.
+TAKEN_OUT = {"R608": "07 MCU", "U10": "03 IF", "C114": "01 PLL", "R109": "01 PLL",
+             "U3": "02 VCO", "C219": "02 VCO", "C220": "02 VCO"}
 
 
 def xf(t, x, y):
