@@ -49,8 +49,16 @@ result, what is left) in the same commit as its work, and deletes it when the ta
    trapped by the MCU unit's U5/C621/C622/R608 and the lane; VRM_PG routes 98 mm round the MCU and blocks the channel for the PLL lines,
    REF_MCU, DACs and sense lines; (b) REF_MCU (PH0 only) forces PLL_CLK to cross it; (c) STREAM (PA7 only) crosses the two DAC lines (PA4/PA5);
    (d) +5V0_VP to R102 crosses the MCU-PLL lines; (e) U14's +3.3 V crosses DRV_TRIM/VG_FINAL; (f) +3V3_VCO cannot reach U3 pin 1 inside the
-   VCO unit's +2V8_VCO copper. Next: a way out for the VRM lines (left/bottom pins cost about five crossings; or U5, C621, C622, R608 out of
-   the MCU unit and moved), bridges for (b)-(e), (f) from inside the can, then route to 0 open.
+   VCO unit's +2V8_VCO copper.
+   Owner (20 December 2026), on R608: bad routing, learn from the example. R608 (VRM_PG pull-up) sits in the MCU unit with U5/C621/C622 and
+   walls off MCU pins 29-31; VRM_PG, a low-priority status net, then took 98 mm round the MCU and blocked the channel, and the lines behind it
+   came up open. Rule from now on: a low-priority net (pull-ups, status, enable, sense, slow control) never detours to block other nets; it
+   takes a 0 Ω bridge (1206, 0805 or 0603) over what is in its way, one or two bridges if needed. Next round:
+   1. R608: move it east of the MCU, out of the MCU unit, reached through one or two 0 Ω bridges, so pins 29-31 open downward.
+   2. Find every similar case on the board: each open connection and each long detour (route length over about 2x the straight distance),
+      name the low-priority net that blocks it, and fix it the same way (bridge it or move its part). List them in README, before and after.
+   3. Bridges for (b)-(e), (f) from inside the can; then route to 0 open, DRC 0, ERC 0, parity 0; stock check of any new bridge part
+      (rule 11); post the open-connection picture before and the routed picture after.
 ## Decisions (owner)
 
 7. **SYS-5** in PRD 00 reads ≤ −69 dBc for 2f–7f; the design mask is 2f −40, 3f–6f −70, 7f −55 dBc. Rewrite SYS-5 to the mask?
