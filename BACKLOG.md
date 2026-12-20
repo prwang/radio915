@@ -37,11 +37,14 @@ result, what is left) in the same commit as its work, and deletes it when the ta
    a screenshot (`src/CLAUDE.md` rule 11); each open connection and long detour (over about 2x the straight distance) of the previous
    board listed in README with its blocking net, before and after; board as small as this allows, size reported; VTUNE, RF_FB and LO
    lengths reported; the open-connection picture posted first, then the routed one (black straight lines pad to pad).
-   State (this commit): units placed on the floor plan, 52.0 x 63.9 mm, not routed (114 open connections in the units-only build, DRC
-   errors 0). PLL turned half a turn (VTUNE and the RF input on its south side over the can, the digital pins north). VTUNE 5.4 mm,
-   RF_FB 43.6 mm up the west edge, RFINA 7.5 mm (under U1), LO line 8.1 mm. Can (1.45, 15.9)-(17.0, 42.7): 15.55 mm wide (16.4 before
-   U3 was turned); the east wall is now set by the tank keep-clear (x 16.6), not by U3. Pictures posted: `src/pcb/pictures/open_placement.png`,
-   `closeup_pll_rf_input.png`, `closeup_vco_can_u3.png`.
+   State (this commit; `src/pcb/README.md` is the record): placement approved by the owner; routed, **52.0 x 63.9 mm**,
+   **2 open connections** (one net, +5V0_VP_B: RJ10 to the gate buffer U12, and to the PLL's VP filter R102 in the PLL's
+   north-west corner, which RF_FB / C114 / RFINA, U1's pin rows and the PLL lines close off), DRC 0 errors, ERC 0, parity 0,
+   no tracks on L2, no dangling copper, no detour over 2x. VTUNE 8.0 mm, RF_FB 43.6 mm (west side), RFINA 7.5 mm (under U1),
+   LO line 8.1 mm; can 15.55 x 26.8 mm. L601 30.3 mm from the can and 36.0 mm from the PLL (L603 29.5 / 27.9 mm). Bridges
+   (all RC1206JR-070RL / RC0603JR-070RL, stock-checked, BOM and parts-log rows): RJ1, RJ2, RJ3, RJ4, RJ7, RJ8, RJ9, RJ10,
+   RJ11, RJ12, RJ14; RJ2 has nothing in its gap (the can's +3.3 V entry). Owner to decide for +5V0_VP_B: one or two more
+   bridges, or U7 moved to the west corridor. Pictures: `src/pcb/pictures/open_routed.png` (posted), `open_placement.png`.
 
 ## Decisions (owner)
 

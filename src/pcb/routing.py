@@ -33,28 +33,28 @@ EDGE = 0.3                      # copper to board edge
 W_DEFAULT = 0.2
 WIDTH = {"V_CELL": 0.8, "V_PA_RAW": 0.5, "V_PA_F": 0.5, "V_PA": 0.5, "VRM_L1": 0.6, "VRM_L2": 0.6, "BUCK_L1": 0.6, "BUCK_L2": 0.6,
          "+3V3_BUCK": 0.4, "+3V3_RF": 0.4, "+3V3_IF": 0.4, "+3V3_VCO": 0.4, "SMPS_LX": 0.4, "VDD11": 0.3, "+2V8_DIG": 0.3, "+2V8_VCO": 0.2,
-         "+2V8_SYN": 0.3, "+5V0_VP": 0.3, "+5V0_VP_B": 0.3, "VP_PLL": 0.3, "RF_FB": 0.3, "+3V3_PA": 0.3, "+3V3_PA_B": 0.3}
+         "+2V8_SYN": 0.3, "+5V0_VP": 0.3, "+5V0_VP_B": 0.3, "VP_PLL": 0.3, "RF_FB": 0.3, "+3V3_PA": 0.3, "+3V3_PA_B": 0.3, "+3V3_IFW": 0.4}
 TANK_NETS = {"VCO_T", "GND"}
 DETOUR = (2.5, 12.0)     # a connection longer than 2.5 x its straight distance + 12 mm counts as failed
 FINE = {"U6", "U1"}
-UNDER_BODY = {"U6": {"+2V8_DIG", "VDD11", "GND"}, "U1": {"+2V8_SYN", "RFINA", "GND"},
+UNDER_BODY = {"U6": {"+2V8_DIG", "VDD11", "GND"}, "U1": {"+2V8_SYN", "RFINA", "GND"}, "U12": {"VG_BUF", "GND"},
               "MX1": set(),
               # nothing between the pad rows of the SAV-541+ (its two source pads are one lead inside)
               "Q1": set(), "Q2": set(), "Q3": set(), "Q4": set()}   # nets allowed under these ICs
 # nets that pass between the pads of a part inside a unit (its pad gap is theirs only), and the order in which a
 # rail's pads join its tree (the source first)
 BRIDGES = {"L701": {"+2V8_DIG"}, "C208": {"+2V8_VCO"}, "C213": {"+2V8_VCO"},
-           "RJ2": set(), "RJ3": {"SAW_OUT"}, "RJ4": {"DRV_TRIM", "VG_FINAL"},
-           "RJ7": {"REF_MCU"}, "RJ8": {"VRM_PG", "VRM_EN"}, "RJ9": {"+3V3_IF", "VG_FINAL", "DRV_TRIM", "IDQ_SENSE"},
-           "RJ10": {"VG_TRIM", "DRV_TRIM", "IDQ_SENSE", "STREAM", "VPA_SENSE"}, "R623": {"VRM_ENI"},
-           "RJ11": {"IDQ_SENSE"}, "RJ12": {"V_PA"},
-           "R102": {"MUXOUT", "PLL_LE", "PLL_DATA", "REF_MCU", "PLL_CLK"}}
+           "RJ1": {"VRM_PG", "VRM_EN"}, "RJ2": set(), "RJ3": {"SAW_OUT"}, "RJ4": {"IDQ_SENSE", "VPA_SENSE"},
+           "RJ7": {"REF_MCU"}, "RJ8": {"VRM_PG", "VRM_EN", "+3V3_RF"}, "RJ9": {"VG_TRIM", "DRV_TRIM", "IDQ_SENSE"},
+           "RJ10": set(), "RJ11": {"VPA_SENSE", "IDQ_SENSE"}, "RJ12": {"V_PA"}, "R623": {"VRM_ENI"},
+           "RJ14": {"VG_TRIM", "DRV_TRIM", "IDQ_SENSE", "STREAM", "VPA_SENSE"}}
 TREE_ORDER = {"+2V8_VCO": ["U3.5", "C220.1", "R210.1", "R208.1", "R205.1", "R201.1"],
-              "+3V3_RF": ["L604.2", "C618.1", "U5.1", "U5.3", "C621.1", "RJ1.2"],
-              "+3V3_IF": ["RJ1.1", "C302.1", "C301.1", "U10.5", "RJ4.1", "RJ2.1", "C619.1", "U4.1", "U4.3"],
+              "+3V3_RF": ["L604.2", "C618.1", "U5.3", "U5.1", "C621.1", "RJ1.2"],
+              "+3V3_IF": ["RJ1.1", "RJ14.2", "RJ4.1"],
+              "+3V3_IFW": ["RJ14.1", "C619.1", "U4.1", "U4.3", "RJ2.1", "C301.1", "C302.1", "U10.5"],
               "+3V3_VCO": ["RJ2.2", "C219.1", "U3.1", "U3.3", "L203.2", "C215.1", "C216.1"],
               "+5V0_VP": ["U7.5", "RJ10.1", "C613.1"], "+5V0_VP_B": ["RJ10.2", "C624.1", "U12.5", "R102.1"],
-              "+3V3_PA": ["RJ4.2", "PA1.4", "C611.1", "RJ11.1"]}
+              "+3V3_PA": ["RJ4.2", "PA1.4", "RJ11.1"], "+3V3_PA_B": ["RJ11.2", "C611.1", "U14.5"]}
 
 STAGE = {p["ref"]: p["stage"][:2] for p in design.PARTS}
 NX = int(round(pl.BOARD_W / RES)) + 1
@@ -375,11 +375,11 @@ GND_VIA_AT = {"L1.2": [(-0.46, 0.6)],    # the tank's ground end, beside the loo
               "U6.8": [(0.86, 0.0), (1.26, -0.3)], "U6.22": [(0.0, -2.06)], "U6.24": [(0.6, 1.2)],
               "U6.35": [(1.44, 0.0), (2.14, -0.5)], "U6.44": [(0.0, 1.41)],   # 44 (BOOT0): under the VDD11 run
               # C701 (pin 25) north of its pad, out of the VRM lines' lane; U10's ground pin north-east, out of the corridor
-              "C701.2": [(0.0, -0.9)], "U10.3": [(0.45, -0.55)],
+              "C701.2": [(0.0, -0.9)], "U10.3": [(0.0, -0.75)], "R606.2": [(-0.6, 0.0)], "U12.2": [(-0.55, 0.0)], "C624.2": [(0.0, -0.6)], "C107.2": [(-0.95, -0.3)],
               }
 GND_PAD_TRACK = {"U5.2": "C621.2"}   # ground pin joined straight to a neighbour's ground pad (its via): nothing under U5's
                                      # body but the VRM lines between its pad rows
-FULL_PADS = {"L11.2", "C115.2"}   # ground pads joined solid to the L1 pour (too little room for thermal spokes)
+FULL_PADS = {"L11.2", "C115.2", "C703.2", "MX1.4", "C107.2", "U12.2"}   # ground pads joined solid to the L1 pour (too little room for thermal spokes)
 GND_PAD_LINK = {"U6.47": ("J5.2", 2.6)}  # ground pin joined to a ground pad that has a via: up, across at this
                                          # height above the target pad, up again
 
@@ -896,9 +896,86 @@ def rfina_path(fps):
     return [(x6, y6), (x6, ym), (xo, ym), (xo - (ym - yc), yc), (xc, yc)]
 
 
+BUS_W, BUS_P = 0.16, 0.33
+
+
 def bus(fps):
-    """net -> list of (polyline, width) of the drawn MCU lines."""
-    return {}
+    """net -> list of (polyline, width) of the drawn MCU lines (BACKLOG #6).
+    Left pins 2-6 (PLL lines, REF_MCU): west, north beside the PLL's east side and west along the top edge into the
+    PLL's north pin row; PLL_CLK hops over REF_MCU through RJ7 so that REF_MCU drops first into R105.
+    Bottom pins 14-19: 45 degrees to the south-west, down west of C706 at 0.33 mm pitch; VCELL_SENSE turns east first,
+    under the MCU, through RJ8 (over VRM_PG, VRM_EN, +3V3_RF); the other five pass RJ14 (+3.3 V west), VPA_SENSE turns
+    east, STREAM goes west through RJ9, IDQ_SENSE turns east beside VPA_SENSE through RJ4, VG_TRIM peels west into the gate
+    buffer U12, DRV_TRIM runs on to the PA block. Right pins 29-30 (VRM_PG past R608, VRM_EN): east, down between U5's
+    pad rows beside +3V3_RF, through RJ8 and RJ1."""
+    out = collections.defaultdict(list)
+    px = lambda r, n: pad_xy(fps, r, n)
+    # --- left pins over the top edge
+    xr7 = B(fps["RJ7"].GetPosition())[0]
+    c1, c2 = px("RJ7", "1"), px("RJ7", "2")
+    vert = {"MUXOUT": 21.5, "PLL_LE": 21.17, "PLL_DATA": 20.84, "REF_MCU": xr7}
+    top = {"MUXOUT": 0.40, "PLL_LE": 0.73, "PLL_DATA": 1.06, "PLL_CLK_B": 1.39, "REF_MCU": 1.72}
+    dest = {"MUXOUT": px("U1", "14"), "PLL_LE": px("U1", "13"), "PLL_DATA": px("U1", "12"), "PLL_CLK_B": px("U1", "11"),
+            "REF_MCU": px("R105", "2")}
+    for k, net in enumerate(["MUXOUT", "PLL_LE", "PLL_DATA", "REF_MCU"]):
+        x0, y0 = px("U6", str(2 + k))
+        xv, yt = vert[net], top[net]
+        xd, yd = dest[net]
+        out[net].append(([(x0, y0), (xv, y0), (xv, yt), (xd, yt), (xd, yd)], BUS_W))
+    x6, y6 = px("U6", "6")
+    out["PLL_CLK"].append(([(x6, y6), (23.55, y6), (23.40, y6 - 0.15), (c1[0], y6 - 0.15), c1], BUS_W))
+    xd, yd = dest["PLL_CLK_B"]
+    out["PLL_CLK_B"].append(([c2, (c2[0], top["PLL_CLK_B"]), (xd, top["PLL_CLK_B"]), (xd, yd)], BUS_W))
+    # --- bottom pins: the south-west fan
+    BOT = ["VG_TRIM", "DRV_TRIM", "VPA_SENSE", "STREAM", "IDQ_SENSE", "VCELL_SENSE"]
+    lane = {net: 23.75 + BUS_P * k for k, net in enumerate(BOT)}
+    head = {}
+    for k, net in enumerate(BOT):
+        x0, y0 = px("U6", str(14 + k))
+        dx = lane[net]
+        head[net] = [(x0, y0), (x0, 16.70), (dx, 16.70 + (x0 - dx))]
+    r8a, r8b = px("RJ8", "1"), px("RJ8", "2")
+    out["VCELL_SENSE"].append((head["VCELL_SENSE"] + [(lane["VCELL_SENSE"], r8a[1]), r8a], BUS_W))
+    yv = 31.0                                                  # IDQ_SENSE east, then down beside VPA_SENSE
+    y4 = B(fps["RJ4"].GetPosition())[1]
+    yt = 45.5
+    out["IDQ_SENSE"].append((head["IDQ_SENSE"] + [(lane["IDQ_SENSE"], yv), (29.5, yv), (29.5, y4 - 0.165),
+                                                   (38.63, y4 - 0.165), (38.63, yt), px("U14", "1")], BUS_W))
+    r11 = px("R611", "2")
+    out["VPA_SENSE"].append((head["VPA_SENSE"] + [(lane["VPA_SENSE"], y4 + 0.165), (38.3, y4 + 0.165),
+                                                   (38.3, r11[1] - 0.6), r11], BUS_W))
+    s1 = px("RJ9", "1")
+    out["STREAM"].append((head["STREAM"] + [(lane["STREAM"], s1[1] - 1.1), (s1[0], s1[1] - 0.6), s1], BUS_W))
+    g3 = px("U12", "3")
+    out["VG_TRIM"].append((head["VG_TRIM"] + [(lane["VG_TRIM"], g3[1]), g3], BUS_W))
+    out["DRV_TRIM"].append((head["DRV_TRIM"] + [(lane["DRV_TRIM"], 44.0)], BUS_W))
+    # --- west corridor beside the can: +3.3 V (RJ14 west to U4 north and to U10 / RJ2 south) and STREAM_B (RJ9 to U10)
+    w1, w2 = px("RJ14", "1"), px("RJ9", "2")
+    u5, u2 = px("U10", "5"), px("U10", "2")
+    xs, xi = 18.35, 17.75
+    out["+3V3_IFW"].append(([w1, (xi, w1[1]), (xi, u5[1]), u5], 0.4))
+    out["STREAM_B"].append(([w2, (xs, w2[1]), (xs, 47.6), (u2[0] + 0.8, 47.6), (u2[0] + 0.8, u2[1]), u2], BUS_W))
+    # --- the gate buffer's output under its body, between pins 3 and 4, to the feedback divider R616
+    b1, f1 = px("U12", "1"), px("R616", "1")
+    out["VG_BUF"].append(([b1, (21.25, b1[1]), (21.25, f1[1] + 1.1), (f1[0], f1[1] + 0.5), f1], BUS_W))
+    b4, f2 = px("U12", "4"), px("R616", "2")
+    out["VG_FB"].append(([b4, (20.6, b4[1] - 0.35), (20.6, f2[1] + 0.7), f2], BUS_W))
+    # --- V_PA from the shunt west through RJ12's pad gap to the PA block's V_PA pad; the V_PA divider's top on it
+    s2, a3, d1 = px("R609", "2"), px("PA1", "3"), px("R611", "1")
+    yj = B(fps["RJ12"].GetPosition())[1]
+    out["V_PA"].append(([s2, (s2[0] - 0.3, yj), (a3[0] + 0.25, yj), (a3[0], yj - 0.25), a3], 0.5))
+    out["V_PA"].append(([(d1[0], yj), d1], 0.3))
+    # --- right pins: VRM lines east and down between U5's pad rows, beside +3V3_RF, through RJ8 and RJ1
+    g0, rp = px("U6", "29"), px("R608", "2")
+    e0 = px("U6", "30")
+    yr = B(fps["RJ1"].GetPosition())[1] + 1.6
+    p2, n1 = px("U9", "2"), px("R607", "1")
+    out["VRM_PG"].append(([g0, rp, (36.09, rp[1]), (36.09, 21.9), (35.75, 22.24), (35.75, p2[1]), p2], BUS_W))
+    out["VRM_EN"].append(([e0, (36.49, e0[1]), (36.49, 22.0), (36.08, 22.41), (36.08, yr),
+                           (36.08 + (n1[1] - yr), n1[1]), n1], BUS_W))
+    v1, j2 = px("U5", "1"), px("RJ1", "2")
+    out["+3V3_RF"].append(([v1, (v1[0], 22.2), (36.70, 22.93), (36.70, j2[1]), j2], 0.3))
+    return out
 
 
 def trunks(R):

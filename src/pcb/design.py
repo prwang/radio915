@@ -73,7 +73,8 @@ def stm32_pins():
     return sorted(pins, key=lambda p: int(p[0]))
 
 
-SYMS["STM32U545CETxQ"]["pins"] = stm32_pins()
+SYMS["STM32U545CETxQ"]["pins"] = [(n, nm, I if n == "44" else t) for n, nm, t in stm32_pins()]
+# pin 44 is PH3-BOOT0, used here as BOOT0 (tied to ground: boot from flash), an input
 SYMS["STM32U545CETxQ"]["left"] = [str(n) for n in range(1, 25)]
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -200,10 +201,10 @@ C("C219", "1u", "+3V3_VCO", G, S2, note="LDO input")
 C("C220", "1u", "+2V8_VCO", G, S2, note="LDO output")
 
 # --- 03 digital IF modulator (PRD 03) --------------------------------------------------------------------------------
-part("U10", "BUF1G", "74LVC1G34", {"1": None, "2": "STREAM_B", "3": G, "4": "IF_DRV", "5": "+3V3_IF"},
+part("U10", "BUF1G", "74LVC1G34", {"1": None, "2": "STREAM_B", "3": G, "4": "IF_DRV", "5": "+3V3_IFW"},
      "Package_TO_SOT_SMD:SOT-353_SC-70-5", S3, mpn="Nexperia 74LVC1G34GW,125", prd="U10", note="IF buffer")
-C("C301", "100n", "+3V3_IF", G, S3, note="U10 decoupling (PRD 03 §3)")
-C("C302", "10p", "+3V3_IF", G, S3, note="U10 decoupling (PRD 03 §3)")
+C("C301", "100n", "+3V3_IFW", G, S3, note="U10 decoupling (PRD 03 §3)")
+C("C302", "10p", "+3V3_IFW", G, S3, note="U10 decoupling (PRD 03 §3)")
 L("L10", "2.2u", "IF_DRV", "IF_A", S3, size="0805", mpn="Coilcraft 0805CS-222XGRC", prd="L10", note="IF filter series")
 C("C10", "47p", "IF_A", "IF", S3, mpn="Murata GRM1555C1H470JA01D", prd="C10", note="IF filter series")
 L("L11", "100n", "IF", G, S3, size="0603", mpn="Coilcraft 0603CS-R10XGRW", prd="L11", note="IF filter shunt")
@@ -253,7 +254,7 @@ R("R609", "1", "V_PA_F", "V_PA", S6, size="0805", note="quiescent-current sense 
 R("R610", "0", "V_PA_F", "V_PA", S6, size="0805", dnp=True, note="sense short, fitted after calibration (PRD 06 §3)")
 part("U14", "CSA", "current-sense amp", {"1": "IDQ_SENSE", "2": G, "3": "V_PA_FK", "4": "V_PA", "5": "+3V3_PA_B"},
      "Package_TO_SOT_SMD:SOT-23-5", S6, note="not selected (PRD 06 §9.5); gain 100 start")
-C("C611", "100n", "+3V3_PA", G, S6, note="U14 decoupling")
+C("C611", "100n", "+3V3_PA_B", G, S6, note="U14 decoupling")
 part("U7", "LDO5", "BD50FA1MG", {"1": "V_PA_F", "2": G, "3": "V_PA_F", "4": None, "5": "+5V0_VP"},
      "Package_TO_SOT_SMD:SOT-23-5", S6, mpn="ROHM BD50FA1MG-MTR", prd="U7", note="+5.0 V VP, SSOP5")
 C("C612", "1u 25V", "V_PA_F", G, S6, size="0603", note="U7 input")
@@ -281,27 +282,29 @@ R("R620", "100k", "BUCK_FB", G, S6, mpn="Panasonic ERJ-2RKF1003X", note="feedbac
 R("R621", "100k", "V_CELL", "BUCK_PS", S6, note="PS/SYNC pulled high: power-save mode (TI: 1 kohm to 1 Mohm)")
 L("L604", "1u", "+3V3_BUCK", "+3V3_RF", S6, size="2016", note="post-filter (PRD 06 §1), not selected")
 C("C618", "10u", "+3V3_RF", G, S6, size="0805", note="post-filter (PRD 06 §1)")
-part("U4", "LDO5", "LP5907-2.8", {"1": "+3V3_IF", "2": G, "3": "+3V3_IF", "4": None, "5": "+2V8_SYN"},
+part("U4", "LDO5", "LP5907-2.8", {"1": "+3V3_IFW", "2": G, "3": "+3V3_IFW", "4": None, "5": "+2V8_SYN"},
      "Package_TO_SOT_SMD:SOT-23-5", S6, mpn="TI LP5907MFX-2.8/NOPB", prd="U4", note="+2.8 V SYN")
-C("C619", "1u", "+3V3_IF", G, S6, note="LDO input")
+C("C619", "1u", "+3V3_IFW", G, S6, note="LDO input")
 R("RJ1", "0", "+3V3_IF", "+3V3_RF", S6, size="1206", mpn="Yageo RC1206JR-070RL",
-  note="crossing jumper: +3.3 V RF from the top-edge lane into the IF / PLL / PA side; VTUNE and RF_FB pass between its pads")
-R("RJ2", "0", "+3V3_IF", "+3V3_VCO", S6, size="1206", mpn="Yageo RC1206JR-070RL",
-  note="crossing jumper: +3.3 V RF to the VCO can (U3, LO stage); RF_FB passes between its pads")
+  note="crossing jumper: +3.3 V RF from U2 / U5 to the IF, PLL and PA side; VRM_PG and VRM_EN pass between its pads")
+R("RJ2", "0", "+3V3_IFW", "+3V3_VCO", S6, size="1206", mpn="Yageo RC1206JR-070RL",
+  note="+3.3 V into the VCO can (U3, LO stage)")
 R("RJ3", "0", "VG_FINAL", "VG_PA", S6, size="1206", mpn="Yageo RC1206JR-070RL",
   note="crossing jumper: VG_FINAL into the PA block's west edge; the RF input SAW_OUT passes between its pads")
 R("RJ4", "0", "+3V3_IF", "+3V3_PA", S6, size="1206", mpn="Yageo RC1206JR-070RL",
-  note="crossing jumper: +3.3 V RF to the PA block's driver pad and U14; DRV_TRIM and VG_FINAL pass between its pads")
+  note="crossing jumper: +3.3 V to the PA block's driver pad and U14; IDQ_SENSE and VPA_SENSE pass between its pads")
+R("RJ14", "0", "+3V3_IFW", "+3V3_IF", S6, size="1206", mpn="Yageo RC1206JR-070RL",
+  note="crossing jumper: +3.3 V west to the PLL's LDO U4, the IF buffer U10 and the VCO can; VG_TRIM, DRV_TRIM, IDQ_SENSE, STREAM and VPA_SENSE pass between its pads")
 R("RJ7", "0", "PLL_CLK", "PLL_CLK_B", S6, size="0603", mpn="Yageo RC0603JR-070RL",
   note="crossing jumper: PLL_CLK into the PLL's pin 11 over REF_MCU (REF_MCU can only be PH0, below the PLL lines)")
 R("RJ8", "0", "VCELL_SENSE", "VCELL_SENSE_B", S6, size="1206", mpn="Yageo RC1206JR-070RL",
-  note="crossing jumper: VCELL_SENSE east to its divider at the cell pads over VRM_PG and VRM_EN")
+  note="crossing jumper: VCELL_SENSE east to its divider over VRM_PG, VRM_EN and +3V3_RF")
 R("RJ9", "0", "STREAM", "STREAM_B", S6, size="1206", mpn="Yageo RC1206JR-070RL",
-  note="crossing jumper: STREAM north to U10 over +3V3_IF, VG_FINAL, DRV_TRIM and IDQ_SENSE")
+  note="crossing jumper: STREAM west to U10 over VG_TRIM, DRV_TRIM and IDQ_SENSE")
 R("RJ10", "0", "+5V0_VP", "+5V0_VP_B", S6, size="1206", mpn="Yageo RC1206JR-070RL",
   note="crossing jumper: +5.0 V VP from U7 to the gate buffer U12 and the PLL's VP filter R102 over VG_TRIM, DRV_TRIM, IDQ_SENSE, STREAM and VPA_SENSE")
-R("RJ11", "0", "+3V3_PA", "+3V3_PA_B", S6, size="0603", mpn="Yageo RC0603JR-070RL",
-  note="crossing jumper: U14's +3.3 V supply pin over IDQ_SENSE")
+R("RJ11", "0", "+3V3_PA", "+3V3_PA_B", S6, size="1206", mpn="Yageo RC1206JR-070RL",
+  note="crossing jumper: U14's +3.3 V supply over VPA_SENSE and IDQ_SENSE")
 R("RJ12", "0", "V_PA_F", "V_PA_FK", S6, size="0603", mpn="Yageo RC0603JR-070RL",
   note="crossing jumper: U14's Kelvin line to the shunt's V_PA_F end over the V_PA run from the shunt to the PA block")
 C("C620", "1u", "+2V8_SYN", G, S6, note="LDO output")
@@ -323,7 +326,7 @@ R("R622", "100k", "VG_TRIM", G, S6, note="pull-down at the DAC output: gate off 
 # --- 07 MCU (PRD 07); pin assignment proposed by this layout (task 07-DAT-1 is open) ----------------------------------
 MCU = {"1": "+2V8_DIG", "2": "MUXOUT", "3": "PLL_LE", "4": "PLL_DATA", "5": "REF_MCU", "6": "PLL_CLK", "7": "NRST",
        "8": G, "9": "+2V8_DIG", "10": None, "11": None, "12": None,
-       "13": None, "14": "VG_TRIM", "15": "DRV_TRIM", "16": "IDQ_SENSE", "17": "STREAM", "18": "VPA_SENSE",
+       "13": None, "14": "VG_TRIM", "15": "DRV_TRIM", "16": "VPA_SENSE", "17": "STREAM", "18": "IDQ_SENSE",
        "19": "VCELL_SENSE", "20": "SMPS_LX", "21": "+2V8_DIG", "22": G, "23": "VDD11", "24": G,
        "25": "+2V8_DIG", "26": None, "27": None, "28": None, "29": "VRM_PG", "30": "VRM_EN", "31": None,
        "32": None, "33": None, "34": "SWDIO", "35": G, "36": "+2V8_DIG",
@@ -346,7 +349,7 @@ part("J5", "CONN11", "video MCU, UART, SWD", {"1": "+2V8_DIG", "2": G, "3": "VID
                                               "9": "VID_CS", "10": "SWCLK", "11": "SWDIO"},
      "tx915:PADS_1x11_P1.27mm", S7, note="video MCU SPI (PRD 07 §1.1), test UART (07-HIL) and SWD: wire / pogo pads (no part)")
 
-POWER_FLAGS = ["GND", "V_CELL", "+3V3_RF", "+3V3_IF", "+3V3_VCO", "+3V3_PA", "+3V3_PA_B", "+5V0_VP_B", "VP_PLL", "V_PA_F", "V_PA", "VDD11", "SMPS_LX"]
+POWER_FLAGS = ["GND", "V_CELL", "+3V3_RF", "+3V3_IF", "+3V3_IFW", "+3V3_VCO", "+3V3_PA", "+3V3_PA_B", "+5V0_VP_B", "VP_PLL", "V_PA_F", "V_PA", "VDD11", "SMPS_LX"]
 
 
 def nets():
