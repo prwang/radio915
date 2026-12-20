@@ -221,9 +221,7 @@ def project():
     with open(os.path.join(HERE, PROJ + ".kicad_pro"), "w") as fh:
         json.dump(pro, fh, indent=2)
     with open(os.path.join(HERE, PROJ + ".kicad_dru"), "w") as fh:
-        # J1 is part of the PA block (owner, 19 December 2026): its courtyard lies inside the block's
-        fh.write('(version 1)\n(rule "J1 inside the PA block"\n  (condition "A.Reference == \'J1\' && B.Reference == \'PA1\'")\n'
-                 '  (constraint courtyard_clearance)\n  (severity ignore))\n')
+        fh.write('(version 1)\n')
     with open(os.path.join(HERE, "sym-lib-table"), "w") as fh:
         fh.write('(sym_lib_table\n  (version 7)\n  (lib (name "tx915")(type "KiCad")(uri "${KIPRJMOD}/tx915.kicad_sym")'
                  '(options "")(descr "TX915 project symbols"))\n)\n')

@@ -33,7 +33,7 @@ EDGE = 0.3                      # copper to board edge
 W_DEFAULT = 0.2
 WIDTH = {"V_CELL": 0.8, "V_PA_RAW": 0.5, "V_PA_F": 0.5, "V_PA": 0.5, "VRM_L1": 0.6, "VRM_L2": 0.6, "BUCK_L1": 0.6, "BUCK_L2": 0.6,
          "+3V3_BUCK": 0.4, "+3V3_RF": 0.4, "+3V3_IF": 0.4, "+3V3_VCO": 0.4, "SMPS_LX": 0.4, "VDD11": 0.3, "+2V8_DIG": 0.3, "+2V8_VCO": 0.2,
-         "+2V8_SYN": 0.3, "+5V0_VP": 0.3, "+5V0_VP_B": 0.3, "VP_PLL": 0.3, "RF_FB": 0.3, "+3V3_PA": 0.3, "+3V3_PA_B": 0.3, "+3V3_IFW": 0.4}
+         "+2V8_SYN": 0.3, "+5V0_VP": 0.3, "+5V0_VP_B": 0.3, "VP_PLL": 0.3, "RF_FB": 0.3, "+3V3_PA": 0.3, "+3V3_PA_B": 0.3}
 TANK_NETS = {"VCO_T", "GND"}
 DETOUR = (2.5, 12.0)     # a connection longer than 2.5 x its straight distance + 12 mm counts as failed
 FINE = {"U6", "U1"}
@@ -44,17 +44,16 @@ UNDER_BODY = {"U6": {"+2V8_DIG", "VDD11", "GND"}, "U1": {"+2V8_SYN", "RFINA", "G
 # nets that pass between the pads of a part inside a unit (its pad gap is theirs only), and the order in which a
 # rail's pads join its tree (the source first)
 BRIDGES = {"L701": {"+2V8_DIG"}, "C208": {"+2V8_VCO"}, "C213": {"+2V8_VCO"},
-           "RJ1": {"VRM_PG", "VRM_EN"}, "RJ2": set(), "RJ3": {"SAW_OUT"}, "RJ4": {"IDQ_SENSE", "VPA_SENSE"},
+           "RJ1": {"VRM_PG", "VRM_EN"}, "RJ3": {"SAW_OUT"}, "RJ4": {"IDQ_SENSE", "VPA_SENSE"},
            "RJ7": {"REF_MCU"}, "RJ8": {"VRM_PG", "VRM_EN", "+3V3_RF"}, "RJ9": {"VG_TRIM", "DRV_TRIM", "IDQ_SENSE"},
            "RJ10": set(), "RJ11": {"VPA_SENSE", "IDQ_SENSE"}, "RJ12": {"V_PA"}, "R623": {"VRM_ENI"},
            "RJ14": {"VG_TRIM", "DRV_TRIM", "IDQ_SENSE", "STREAM", "VPA_SENSE"}}
 TREE_ORDER = {"+2V8_VCO": ["U3.5", "C220.1", "R210.1", "R208.1", "R205.1", "R201.1"],
               "+3V3_RF": ["L604.2", "C618.1", "U5.3", "U5.1", "C621.1", "RJ1.2"],
               "+3V3_IF": ["RJ1.1", "RJ14.2", "RJ4.1"],
-              "+3V3_IFW": ["RJ14.1", "C619.1", "U4.1", "U4.3", "RJ2.1", "C301.1", "C302.1", "U10.5"],
-              "+3V3_VCO": ["RJ2.2", "C219.1", "U3.1", "U3.3", "L203.2", "C215.1", "C216.1"],
+              "+3V3_VCO": ["RJ14.1", "C619.1", "U4.1", "U4.3", "C301.1", "C302.1", "U10.5", "C219.1", "U3.1", "U3.3", "L203.2", "C215.1", "C216.1"],
               "+5V0_VP": ["U7.5", "RJ10.1", "C613.1"], "+5V0_VP_B": ["RJ10.2", "C624.1", "U12.5", "R102.1"],
-              "+3V3_PA": ["RJ4.2", "PA1.4", "RJ11.1"], "+3V3_PA_B": ["RJ11.2", "C611.1", "U14.5"]}
+              "+3V3_PA": ["RJ4.2", "PA.4", "RJ11.1"], "+3V3_PA_B": ["RJ11.2", "C611.1", "U14.5"]}
 
 STAGE = {p["ref"]: p["stage"][:2] for p in design.PARTS}
 NX = int(round(pl.BOARD_W / RES)) + 1
@@ -423,7 +422,7 @@ def gnd_vias(R):
     """A via next to every ground pad, outward from its footprint, joined by a short track."""
     n_ok, n_bad = 0, []
     for ref, fp in R.fps.items():
-        if ref == "PA1":
+        if ref == "PA":
             continue
         cx, cy = B(fp.GetPosition())
         for pad in fp.Pads():
@@ -831,13 +830,15 @@ def rf_lines(R):
     xo1, yo1 = pad_xy(f, "FL1", "3")
     xi2, yi2 = pad_xy(f, "FL2", "1")
     xo2, yo2 = pad_xy(f, "FL2", "3")
-    xpa, ypa = pad_xy(f, "PA1", "1")
+    from gen_board import PA_IF
+    xpa, ypa = PA_IF["SAW_OUT"][1]                  # the unit's RF input: its feed's centre on the box edge
     lines += [("RF_MIX", [(x5, y5), (x5, y5 + 1.3)], 0.76), ("RF_MIX", [(x5, y5 + 1.3), (xi1, yi1)], 0.6)]
     lines += [("SAW_MID", [(xo1, yo1), (xi2, yi2)], 0.6)]
     # FL2's output east under the IF chain's end, up west of the bridge RJ3 and east through its pad gap into the PA
     # block's RF input on its west edge (DRV_TRIM north of it, VG_FINAL over it through RJ3)
     xv = B(f["RJ3"].GetPosition())[0] - 1.7
-    lines += [("SAW_OUT", [(xo2, yo2), (xv, yo2), (xv, ypa), (xpa, ypa)], 0.6)]
+    from gen_board import PA_IF_OUT
+    lines += [("SAW_OUT", [(xo2, yo2), (xv, yo2), (xv, ypa), (xpa - PA_IF_OUT, ypa)], 0.6)]   # the feed's stub (0.5) to the edge
     # LO line: L204 straight down out of the can, through C218 into the mixer's LO pin 10
     xl, yl = pad_xy(f, "L204", "2")
     x10, y10 = pad_xy(f, "MX1", "10")
@@ -949,22 +950,22 @@ def bus(fps):
     g3 = px("U12", "3")
     out["VG_TRIM"].append((head["VG_TRIM"] + [(lane["VG_TRIM"], g3[1]), g3], BUS_W))
     out["DRV_TRIM"].append((head["DRV_TRIM"] + [(lane["DRV_TRIM"], 44.0)], BUS_W))
-    # --- west corridor beside the can: +3.3 V (RJ14 west to U4 north and to U10 / RJ2 south) and STREAM_B (RJ9 to U10)
+    # --- west corridor beside the can: +3.3 V (RJ14 west to U4 north, to U10 south and on into the can) and STREAM_B (RJ9 to U10)
     w1, w2 = px("RJ14", "1"), px("RJ9", "2")
     u5, u2 = px("U10", "5"), px("U10", "2")
     xs, xi = 18.35, 17.75
-    out["+3V3_IFW"].append(([w1, (xi, w1[1]), (xi, u5[1]), u5], 0.4))
+    out["+3V3_VCO"].append(([w1, (xi, w1[1]), (xi, u5[1]), u5], 0.4))
     out["STREAM_B"].append(([w2, (xs, w2[1]), (xs, 47.6), (u2[0] + 0.8, 47.6), (u2[0] + 0.8, u2[1]), u2], BUS_W))
     # --- the gate buffer's output under its body, between pins 3 and 4, to the feedback divider R616
     b1, f1 = px("U12", "1"), px("R616", "1")
     out["VG_BUF"].append(([b1, (21.25, b1[1]), (21.25, f1[1] + 1.1), (f1[0], f1[1] + 0.5), f1], BUS_W))
     b4, f2 = px("U12", "4"), px("R616", "2")
     out["VG_FB"].append(([b4, (20.6, b4[1] - 0.35), (20.6, f2[1] + 0.7), f2], BUS_W))
-    # --- V_PA from the shunt west through RJ12's pad gap to the PA block's V_PA pad; the V_PA divider's top on it
-    s2, a3, d1 = px("R609", "2"), px("PA1", "3"), px("R611", "1")
+    # --- V_PA from the shunt west through RJ12's pad gap and up to the PA unit's V_PA feed; the V_PA divider R611 on its end
+    s2, a3, d1 = px("R609", "2"), px("PA", "3"), px("R611", "1")
     yj = B(fps["RJ12"].GetPosition())[1]
     out["V_PA"].append(([s2, (s2[0] - 0.3, yj), (a3[0] + 0.25, yj), (a3[0], yj - 0.25), a3], 0.5))
-    out["V_PA"].append(([(d1[0], yj), d1], 0.3))
+    out["V_PA"].append(([a3, d1], 0.3))
     # --- right pins: VRM lines east and down between U5's pad rows, beside +3V3_RF, through RJ8 and RJ1
     g0, rp = px("U6", "29"), px("R608", "2")
     e0 = px("U6", "30")
@@ -1205,7 +1206,7 @@ def penalty_map(R):
     """Extra cost inside the courtyards of the parts, so that long nets go around the clusters."""
     pen = np.zeros(NX * NY, np.uint8)
     for fp in R.fps.values():
-        if fp.GetReference() == "PA1":
+        if fp.GetReference() == "PA":
             continue
         cy = fp.GetCourtyard(pcbnew.F_CrtYd)
         if cy.OutlineCount():
@@ -1225,21 +1226,24 @@ def run(b, nets, fps, fill=True, route=True):
     x0, y0, x1, y1 = tank_box()
     tank_item = Item("__tank__", "poly", [(x0, y0), (x1, y0), (x1, y1), (x0, y1)])
     R.keep.append((lambda r, it=tank_item: it.cells(round(r, 3)), TANK_NETS))
-    # the PA block: its whole box (the field model's copper reaches every edge) is closed to the router except round
-    # its interface pads (the footprint's rule area, inset 1 mm, is what DRC checks)
-    bb = fps["PA1"].GetCourtyard(pcbnew.F_CrtYd).BBox()
-    from gen_board import OX, OY
+    # the PA block (the unit of units/pa_block.kicad_pcb): its whole box is closed to the router; each external net
+    # ends on a target pad just outside its feed, and a stub as wide as the feed joins that pad to the feed's end on
+    # the box edge (no copper added inside the box)
+    from gen_board import PA_IF, PA_IF_OUT
+    bb = fps["PA"].GetCourtyard(pcbnew.F_CrtYd).BBox()
     bx0, by0 = pcbnew.ToMM(bb.GetLeft()) - OX, pcbnew.ToMM(bb.GetTop()) - OY
     bx1, by1 = pcbnew.ToMM(bb.GetRight()) - OX, pcbnew.ToMM(bb.GetBottom()) - OY
     pa_box = Item("__pa__", "poly", [(bx0, by0), (bx1, by0), (bx1, by1), (bx0, by1)])
-    pa_open = []
-    for p_ in fps["PA1"].Pads():
-        pb = p_.GetBoundingBox()
-        l, t = pcbnew.ToMM(pb.GetLeft()) - OX - 0.45, pcbnew.ToMM(pb.GetTop()) - OY - 0.45
-        r_, bt = pcbnew.ToMM(pb.GetRight()) - OX + 0.45, pcbnew.ToMM(pb.GetBottom()) - OY + 0.45
-        pa_open.append([(l, t), (r_, t), (r_, bt), (l, bt)])
-    pa_open = raster_polys(pa_open)
-    R.keep.append((lambda r, it=pa_box: np.setdiff1d(it.cells(round(r, 3)), pa_open), set()))
+    R.keep.append((lambda r, it=pa_box: it.cells(round(r, 3)), set()))
+    for d in list(b.GetDrawings()):              # the unit's copper and vias (on the board already): clearance for the rest
+        if d.GetClass() == "PCB_SHAPE" and d.GetLayer() == pcbnew.F_Cu:
+            for pts in polyset_pts(d.GetPolyShape()):
+                R.add(Item(d.GetNetname(), "poly", pts, "PA"))
+    for v in list(b.GetTracks()):
+        if v.GetClass() == "PCB_VIA":
+            R.add(Item(v.GetNetname(), "via", B(v.GetPosition()), "PA"))
+    for net, (num, (ex, ey), (nx, ny), fw) in PA_IF.items():
+        R.track(net, ex + nx * (PA_IF_OUT + fw / 2), ey + ny * (PA_IF_OUT + fw / 2), ex, ey, fw)   # over the whole target
     for ref, allowed in UNDER_BODY.items():   # the area inside the pad rows of the ICs
         fp = fps[ref]
         cx, cy = B(fp.GetPosition())
@@ -1305,6 +1309,7 @@ def run(b, nets, fps, fill=True, route=True):
     for net, pins in allnets.items():
         if net == "GND" or net in R.rf_nets:
             continue
+        pins = [(r, n) for r, n in pins if r in fps] + ([("PA", PA_IF[net][0])] if net in PA_IF else [])
         pos = [pad_xy(fps, r, n) for r, n in pins if any(p.GetNumber() == n for p in fps[r].Pads())]
         span = max(math.hypot(a[0] - c[0], a[1] - c[1]) for a in pos for c in pos) if len(pos) > 1 else 0
         order.append((span, net))

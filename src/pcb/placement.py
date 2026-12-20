@@ -27,7 +27,7 @@ PA_C = (32.0, 54.3)              # PA block centre (17.66 x 11.91 mm, both stage
 CAN = (1.45, 15.9, 17.0, 42.7)    # VCO shield can outline (x0, y0, x1, y1), round the VCO unit's copper
 
 PLACE = {
-    # --- LO drop under the can, the PLL tap R213 beside it; RJ2 brings +3.3 V into the can's bottom, RF_FB between its pads
+    # --- LO drop under the can, the PLL tap R213 beside it
     # --- inside the can: the VCO's LDO U3 turned a quarter anticlockwise (owner: U3 set the can's width), its +3.3 V
     # pins north, +2.8 V out at its south-east corner; the east wall as close as the tank's 3 mm keep-clear allows ------
     "U3": (13.7, 38.9, 270),
@@ -35,14 +35,11 @@ PLACE = {
     "C220": (13.9, 41.9, 0),
     "C218": (5.15, 44.9, 270),
     "R213": (3.55, 44.9, 90),
-    "RJ2": (14.35, 45.15, 90),
     "RJ1": (36.26, 26.35, 0),
     # --- SAWs under the mixer, running east to the PA block's RF input; RJ3 takes VG_FINAL over it ---------------------
     "FL1": (10.83, 57.6, 270),     # input pad 1 straight under the mixer's RF pin 5
     "FL2": (14.2, 59.0, 270),
-    "PA1": (PA_C[0], PA_C[1], 270),
-    "J1": (PA_C[0] - 1.175, PA_C[1] + 7.740, 270),   # J1_AT of gen_footprints.py, turned with the block
-    "RJ3": (PA_C[0] - 7.4, PA_C[1] - 6.179, 270),
+    "RJ3": (PA_C[0] - 7.5, PA_C[1] - 6.179, 270),
     "RJ4": (33.0, 34.87, 270),
     # --- IF buffer U10 at the end of the IF chain, turned half a turn: STREAM_B on its east side -----------------------
     "U10": (20.6, 49.7, 180),
@@ -95,7 +92,7 @@ PLACE = {
     "C611": (45.1, 47.8, 90),
     "RJ11": (38.47, 40.0, 0),
     "RJ12": (39.9, 50.3, 90),
-    "R611": (38.6, 48.9, 90),
+    "R611": (38.45, 47.0, 90),     # V_PA divider top, on the V_PA feed's end at the PA unit's east edge
     "R612": (35.6, 35.75, 270),
     "C614": (36.6, 35.75, 270),
     "U7": (48.2, 55.4, 180),

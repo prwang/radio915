@@ -1,0 +1,91 @@
+(footprint "PA_C0402"
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
+	(layer "F.Cu")
+	(property "Reference" "REF**"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(uuid "34bc1cdd-307c-4efb-869d-7276e1554065")
+		(effects
+			(font
+				(size 0.25 0.25)
+				(thickness 0.04)
+			)
+		)
+	)
+	(property "Value" "100p"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "9225e5ba-e810-4f98-9a8d-0c9fb3a1ebd8")
+		(effects
+			(font
+				(size 0.25 0.25)
+				(thickness 0.04)
+			)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "047581b6-04a6-4976-9b09-fb711067de83")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Description" "PA block (V_PA bypass capacitor), field model 40d83d41"
+		(at 0 0 270)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "7e2e107b-b239-4853-8273-94c0998756de")
+		(effects
+			(font
+				(size 0.25 0.25)
+				(thickness 0.04)
+			)
+		)
+	)
+	(attr smd)
+	(duplicate_pad_numbers_are_jumpers no)
+	(fp_poly
+		(pts
+			(xy -0.5 0.25) (xy 0.5 0.25) (xy 0.5 -0.25) (xy -0.5 -0.25)
+		)
+		(stroke
+			(width 0.02)
+			(type solid)
+		)
+		(fill no)
+		(layer "F.CrtYd")
+		(uuid "b1ae45c7-850c-4992-9f5f-e53858b9c1d7")
+	)
+	(fp_poly
+		(pts
+			(xy -0.5 0.25) (xy 0.5 0.25) (xy 0.5 -0.25) (xy -0.5 -0.25)
+		)
+		(stroke
+			(width 0.02)
+			(type solid)
+		)
+		(fill no)
+		(layer "F.Fab")
+		(uuid "804e0cf7-dbf8-4bc6-b7c9-7ba626c111fc")
+	)
+	(pad "1" smd rect
+		(at -0.35 0)
+		(size 0.3 0.5)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(uuid "c4d44c16-36e3-4bba-be99-54c0f213c6c9")
+	)
+	(pad "2" smd rect
+		(at 0.35 0)
+		(size 0.3 0.5)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(uuid "1d3b4bab-ae56-47bc-a531-128a0262468c")
+	)
+	(embedded_fonts no)
+)

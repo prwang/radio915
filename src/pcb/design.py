@@ -55,8 +55,9 @@ SYMS = {
     "UFL": dict(prefix="J", pins=[("1", "SIG", P), ("2", "GND", P)], left=["1"]),
     "CONN11": dict(prefix="J", pins=[(str(i), f"P{i}", P) for i in range(1, 12)], left=[str(i) for i in range(1, 12)]),
     "CONN2": dict(prefix="J", pins=[("1", "+", P), ("2", "-", P)], left=["1", "2"]),
-    "PA_BLOCK": dict(prefix="PA", pins=[("1", "RF_IN", P), ("2", "RF_OUT", P), ("3", "V_PA", PI), ("4", "+3V3_RF", PI),
-                                        ("5", "VG_FINAL", I), ("6", "DRV_TRIM", I)], left=["1", "3", "4", "5", "6"]),
+    "EPC2038": dict(prefix="Q", pins=[("G", "G", I), ("D", "D", P), ("S", "S", P)], left=["G"]),
+    "GRF2013": dict(prefix="U", pins=[("1", "VENABLE", I), ("2", "GND", PI), ("3", "RF_IN", I), ("4", "RF_OUT/VDD", PI),
+                                       ("5", "GND", PI), ("6", "GND", PI), ("7", "PADDLE", PI)], left=["1", "3", "2"]),
     "PWR_FLAG": dict(prefix="#FLG", pins=[("1", "pwr", PO)], left=["1"]),
 }
 
@@ -201,10 +202,10 @@ C("C219", "1u", "+3V3_VCO", G, S2, note="LDO input")
 C("C220", "1u", "+2V8_VCO", G, S2, note="LDO output")
 
 # --- 03 digital IF modulator (PRD 03) --------------------------------------------------------------------------------
-part("U10", "BUF1G", "74LVC1G34", {"1": None, "2": "STREAM_B", "3": G, "4": "IF_DRV", "5": "+3V3_IFW"},
+part("U10", "BUF1G", "74LVC1G34", {"1": None, "2": "STREAM_B", "3": G, "4": "IF_DRV", "5": "+3V3_VCO"},
      "Package_TO_SOT_SMD:SOT-353_SC-70-5", S3, mpn="Nexperia 74LVC1G34GW,125", prd="U10", note="IF buffer")
-C("C301", "100n", "+3V3_IFW", G, S3, note="U10 decoupling (PRD 03 §3)")
-C("C302", "10p", "+3V3_IFW", G, S3, note="U10 decoupling (PRD 03 §3)")
+C("C301", "100n", "+3V3_VCO", G, S3, note="U10 decoupling (PRD 03 §3)")
+C("C302", "10p", "+3V3_VCO", G, S3, note="U10 decoupling (PRD 03 §3)")
 L("L10", "2.2u", "IF_DRV", "IF_A", S3, size="0805", mpn="Coilcraft 0805CS-222XGRC", prd="L10", note="IF filter series")
 C("C10", "47p", "IF_A", "IF", S3, mpn="Murata GRM1555C1H470JA01D", prd="C10", note="IF filter series")
 L("L11", "100n", "IF", G, S3, size="0603", mpn="Coilcraft 0603CS-R10XGRW", prd="L11", note="IF filter shunt")
@@ -219,12 +220,17 @@ part("FL1", "SAW", "SF2098H", {"1": "RF_MIX", "3": "SAW_MID", "2": G, "4": G}, "
 part("FL2", "SAW", "SF2098H", {"1": "SAW_MID", "3": "SAW_OUT", "2": G, "4": G}, "tx915:RFM_SM2016-4", S4,
      mpn="RFMi SF2098H", prd="FL2")
 
-# --- PA block (laid out on another branch): interface pads only ------------------------------------------------------
-part("PA1", "PA_BLOCK", "PA block 17.66x11.91", {"1": "SAW_OUT", "2": "ANT", "3": "V_PA", "4": "+3V3_PA", "5": "VG_PA",
-                                           "6": "DRV_TRIM"}, "tx915:PA_BLOCK", PA,
-     note="GRF2013 driver + EPC2038 final + printed output network: keep-out, laid out on the PA branch")
-part("J1", "UFL", "U.FL antenna", {"1": "ANT", "2": G}, "Connector_Coaxial:U.FL_Hirose_U.FL-R-SMT-1_Vertical", PA,
-     mpn="Hirose U.FL-R-SMT-1(10)", note="antenna port at the board edge")
+# --- PA block: the rigid unit units/pa_block.kicad_pcb (pa_unit.py, the field model of record), placed whole by
+# gen_board.py with pa_unit.place(); its parts with the refs, values and pad nets of units/pa_block.json (values as the
+# unit's footprints carry them, for schematic parity)
+PA_UNIT = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "units", "pa_block.json")))
+PA_SYM = {"Q5": "EPC2038", "U8": "GRF2013", "J1": "UFL"}
+PA_MPN = {"Q5": "EPC EPC2038", "U8": "Guerrilla RF GRF2013", "J1": "Hirose U.FL-R-SMT-1(10)"}
+for _p in PA_UNIT["parts"]:
+    _sym = PA_SYM.get(_p["ref"], _p["ref"][0])
+    part(_p["ref"], _sym, _p["value"], _p["pads"], _p["footprint"], PA, mpn=PA_MPN.get(_p["ref"], ""),
+         note=f"PA block unit: {_p['model']} of the field model (src/geometry/final_stage.py layout())")
+PA_REFS = {_p["ref"] for _p in PA_UNIT["parts"]}
 
 # --- 06 power and bias (PRD 06) --------------------------------------------------------------------------------------
 part("J3", "CONN2", "cell", {"1": "V_CELL", "2": G}, "tx915:PADS_CELL_2x3mm", S6, note="Li-ion cell wire pads (no part)")
@@ -282,18 +288,16 @@ R("R620", "100k", "BUCK_FB", G, S6, mpn="Panasonic ERJ-2RKF1003X", note="feedbac
 R("R621", "100k", "V_CELL", "BUCK_PS", S6, note="PS/SYNC pulled high: power-save mode (TI: 1 kohm to 1 Mohm)")
 L("L604", "1u", "+3V3_BUCK", "+3V3_RF", S6, size="2016", note="post-filter (PRD 06 §1), not selected")
 C("C618", "10u", "+3V3_RF", G, S6, size="0805", note="post-filter (PRD 06 §1)")
-part("U4", "LDO5", "LP5907-2.8", {"1": "+3V3_IFW", "2": G, "3": "+3V3_IFW", "4": None, "5": "+2V8_SYN"},
+part("U4", "LDO5", "LP5907-2.8", {"1": "+3V3_VCO", "2": G, "3": "+3V3_VCO", "4": None, "5": "+2V8_SYN"},
      "Package_TO_SOT_SMD:SOT-23-5", S6, mpn="TI LP5907MFX-2.8/NOPB", prd="U4", note="+2.8 V SYN")
-C("C619", "1u", "+3V3_IFW", G, S6, note="LDO input")
+C("C619", "1u", "+3V3_VCO", G, S6, note="LDO input")
 R("RJ1", "0", "+3V3_IF", "+3V3_RF", S6, size="1206", mpn="Yageo RC1206JR-070RL",
   note="crossing jumper: +3.3 V RF from U2 / U5 to the IF, PLL and PA side; VRM_PG and VRM_EN pass between its pads")
-R("RJ2", "0", "+3V3_IFW", "+3V3_VCO", S6, size="1206", mpn="Yageo RC1206JR-070RL",
-  note="+3.3 V into the VCO can (U3, LO stage)")
 R("RJ3", "0", "VG_FINAL", "VG_PA", S6, size="1206", mpn="Yageo RC1206JR-070RL",
   note="crossing jumper: VG_FINAL into the PA block's west edge; the RF input SAW_OUT passes between its pads")
 R("RJ4", "0", "+3V3_IF", "+3V3_PA", S6, size="1206", mpn="Yageo RC1206JR-070RL",
   note="crossing jumper: +3.3 V to the PA block's driver pad and U14; IDQ_SENSE and VPA_SENSE pass between its pads")
-R("RJ14", "0", "+3V3_IFW", "+3V3_IF", S6, size="1206", mpn="Yageo RC1206JR-070RL",
+R("RJ14", "0", "+3V3_VCO", "+3V3_IF", S6, size="1206", mpn="Yageo RC1206JR-070RL",
   note="crossing jumper: +3.3 V west to the PLL's LDO U4, the IF buffer U10 and the VCO can; VG_TRIM, DRV_TRIM, IDQ_SENSE, STREAM and VPA_SENSE pass between its pads")
 R("RJ7", "0", "PLL_CLK", "PLL_CLK_B", S6, size="0603", mpn="Yageo RC0603JR-070RL",
   note="crossing jumper: PLL_CLK into the PLL's pin 11 over REF_MCU (REF_MCU can only be PH0, below the PLL lines)")
@@ -349,7 +353,7 @@ part("J5", "CONN11", "video MCU, UART, SWD", {"1": "+2V8_DIG", "2": G, "3": "VID
                                               "9": "VID_CS", "10": "SWCLK", "11": "SWDIO"},
      "tx915:PADS_1x11_P1.27mm", S7, note="video MCU SPI (PRD 07 §1.1), test UART (07-HIL) and SWD: wire / pogo pads (no part)")
 
-POWER_FLAGS = ["GND", "V_CELL", "+3V3_RF", "+3V3_IF", "+3V3_IFW", "+3V3_VCO", "+3V3_PA", "+3V3_PA_B", "+5V0_VP_B", "VP_PLL", "V_PA_F", "V_PA", "VDD11", "SMPS_LX"]
+POWER_FLAGS = ["GND", "V_CELL", "+3V3_RF", "+3V3_IF", "+3V3_VCO", "+3V3_PA", "+3V3_PA_B", "+5V0_VP_B", "VP_PLL", "V_PA_F", "V_PA", "VDD11", "SMPS_LX"]
 
 
 def nets():

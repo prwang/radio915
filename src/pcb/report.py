@@ -224,7 +224,7 @@ def detours(path=None):
 
 
 def track_ends():
-    """Stubs ("net antennae"): track ends that touch no pad, via or other track of their net. KiCad's track_dangling
+    """Stubs ("net antennae"): track ends that touch no pad, via, other track or copper polygon (the PA unit) of their net. KiCad's track_dangling
     covers these; this count also checks it independently. Second figure: track ends that stop within 0.1 mm of a pad edge
     instead of running into the pad (connected copper, not a stub; DRC does not flag this class)."""
     import math
@@ -232,6 +232,7 @@ def track_ends():
     tr = [t for t in b.GetTracks() if t.GetClass() == "PCB_TRACK"]
     vias = [t for t in b.GetTracks() if t.GetClass() == "PCB_VIA"]
     pads = [p for f in b.GetFootprints() for p in f.Pads()]
+    polys = [d for d in b.GetDrawings() if d.GetClass() == "PCB_SHAPE" and d.GetLayer() == pcbnew.F_Cu]   # the PA unit's copper
     free = rim = 0
     for t in tr:
         for e in (t.GetStart(), t.GetEnd()):
@@ -252,6 +253,8 @@ def track_ends():
             if any(v.GetNetCode() == n and v.HitTest(e, acc) for v in vias):
                 continue
             if any(o is not t and o.GetNetCode() == n and o.HitTest(e, acc) for o in tr):
+                continue
+            if any(d.GetNetCode() == n and d.GetPolyShape().Collide(e, acc) for d in polys):
                 continue
             free += 1
     print(f"track ends touching nothing: {free}; track ends within 0.1 mm of a pad edge: {rim}")

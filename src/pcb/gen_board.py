@@ -6,6 +6,7 @@ import math
 import os
 import sys
 
+sys.path.append("/usr/lib/python3/dist-packages")      # pcbnew under the venv python (build.sh)
 import pcbnew
 
 import design
@@ -66,6 +67,8 @@ def place_parts(b):
         nets[name] = ni
     fps = {}
     for p in design.PARTS:
+        if p["ref"] in design.PA_REFS:            # the PA block's parts come with its unit (place_pa)
+            continue
         lib, name = p["fp"].split(":")
         path = os.path.join(HERE, "tx915.pretty") if lib == "tx915" else os.path.join(STDLIB, lib + ".pretty")
         fp = pcbnew.FootprintLoad(path, name)
@@ -123,7 +126,7 @@ def overlaps(fps):
     return out
 
 
-FIXED = {"MX1", "FL1", "FL2", "PA1", "J1", "L1", "U1", "U6", "U9", "J3", "Q1", "Q2", "Q3", "Q4"}
+FIXED = {"MX1", "FL1", "FL2", "PA", "L1", "U1", "U6", "U9", "J3", "Q1", "Q2", "Q3", "Q4"}
 
 
 def collide(fa, fb):
@@ -174,13 +177,100 @@ def legalise(fps, gap=0.05, rounds=400):
             return
 
 
+# --- the PA block: the rigid unit units/pa_block.kicad_pcb (BACKLOG #28), placed whole with pa_unit.place() at PA_C,
+# rotation 270 (unit x -> board +y, unit y -> board -x). PA_IF: where each external net's feed of the unit's copper meets the
+# box edge, on the board: net -> (pad number, edge point, outward normal, feed width).
+PA_ROT = 270
+PA_PAD = {"SAW_OUT": "1", "V_PA": "3", "+3V3_PA": "4", "VG_PA": "5", "DRV_TRIM": "6"}
+PA_IF_OUT = 0.3                       # the router's target for a feed: a square as wide as the feed this far outside the box edge
+
+
+def pa_to_board(x, y):
+    """Unit frame [mm] -> board [mm] for the unit at PA_C, rotation 270."""
+    return pl.PA_C[0] - y, pl.PA_C[1] + x
+
+
+def pa_interfaces():
+    hx = design.PA_UNIT["box_mm"][1][0]
+    out = {}
+    for net, num in PA_PAD.items():
+        d = design.PA_UNIT["interfaces"][net]
+        x, y = d["at"]
+        n = (1, 0) if abs(x - hx) < 1e-3 else (-1, 0) if abs(x + abs(design.PA_UNIT["box_mm"][0][0])) < 1e-3 else \
+            (0, 1) if y > 0 else (0, -1)
+        out[net] = (num, pa_to_board(x, y), (-n[1], n[0]), d["width_mm"])
+    return out
+
+
+PA_IF = pa_interfaces()
+
+
+def place_pa(b):
+    """The unit on the board (no edits inside it), and a frame footprint that is not on the board: the unit's box as its
+    courtyard (for the courtyard checks and the router's keep-out) and a target pad outside each feed's end."""
+    import pa_unit
+    n = pa_unit.place(b, (OX + pl.PA_C[0], OY + pl.PA_C[1]), PA_ROT)
+    parts = {p["ref"]: p for p in design.PARTS}
+    for fp in b.GetFootprints():             # the schematic link and fields (no geometry touched)
+        p = parts.get(fp.GetReference())
+        if p is None or p["ref"] not in design.PA_REFS:
+            continue
+        fp.SetPath(pcbnew.KIID_PATH("/" + sym_uuid(p["ref"])))
+        for k, v in (("Description", p["note"]), ("MPN", p["mpn"]), ("PRD_ref", p["prd"]), ("Stage", p["stage"])):
+            fp.SetField(k, v)
+            fp.GetField(k).SetVisible(False)
+    (ux0, uy0), (ux1, uy1) = design.PA_UNIT["box_mm"]
+    xs, ys = zip(*(pa_to_board(x, y) for x, y in ((ux0, uy0), (ux1, uy1))))
+    f = pcbnew.FOOTPRINT(b)
+    f.SetReference("PA")
+    f.SetPosition(P(*pl.PA_C))
+    r = pcbnew.PCB_SHAPE(f, pcbnew.SHAPE_T_RECT)
+    r.SetStart(P(min(xs), min(ys)))
+    r.SetEnd(P(max(xs), max(ys)))
+    r.SetLayer(pcbnew.F_CrtYd)
+    r.SetWidth(mm(0.05))
+    f.Add(r)
+    nets = b.GetNetsByName()
+    for net, (num, (x, y), (nx, ny), w) in PA_IF.items():
+        pd = pcbnew.PAD(f)
+        pd.SetNumber(num)
+        pd.SetAttribute(pcbnew.PAD_ATTRIB_SMD)
+        pd.SetShape(pcbnew.PAD_SHAPE_RECT)
+        pd.SetSize(pcbnew.VECTOR2I(mm(w), mm(w)))
+        ls = pcbnew.LSET()
+        ls.AddLayer(pcbnew.F_Cu)
+        pd.SetLayerSet(ls)
+        pd.SetPosition(P(x + nx * PA_IF_OUT, y + ny * PA_IF_OUT))
+        pd.SetNet(nets[net])
+        f.Add(pd)
+    f.BuildCourtyardCaches()
+    # no ground pour inside the box: L1 there is the field model's copper only
+    z = pcbnew.ZONE(b)
+    z.SetIsRuleArea(True)
+    z.SetDoNotAllowZoneFills(True)
+    z.SetDoNotAllowTracks(False)
+    z.SetDoNotAllowVias(False)
+    z.SetDoNotAllowPads(False)
+    z.SetDoNotAllowFootprints(False)
+    z.SetLayer(pcbnew.F_Cu)
+    z.SetZoneName("PA_block_model_copper_only")
+    ol = z.Outline()
+    ol.NewOutline()
+    for X, Y in ((min(xs), min(ys)), (max(xs), min(ys)), (max(xs), max(ys)), (min(xs), max(ys))):
+        ol.Append(mm(OX + X), mm(OY + Y))
+    b.Add(z)
+    return f, n
+
+
 def build(stage="all"):
-    missing = [p["ref"] for p in design.PARTS if p["ref"] not in pl.PLACE]
+    missing = [p["ref"] for p in design.PARTS if p["ref"] not in pl.PLACE and p["ref"] not in design.PA_REFS]
     if missing:
         sys.exit(f"no placement for {missing}")
     b = new_board()
     outline(b)
     nets, fps = place_parts(b)
+    fps["PA"], n_pa = place_pa(b)
+    print(f"PA unit placed: {n_pa} items at {pl.PA_C}, rotation {PA_ROT}")
     before = {r: fp.GetPosition() for r, fp in fps.items()}
     legalise(fps)
     moved = {r: (round(pcbnew.ToMM(fp.GetPosition().x) - OX, 2), round(pcbnew.ToMM(fp.GetPosition().y) - OY, 2))
